@@ -18,3 +18,6 @@ export const EDITING_TRACES = ['/__cs-movement-course/maps', 'x-cs-movement-cour
 /** Each package manager gets its own ports, because they are tried at the same time. */
 export const FIRST_PORT = 4710;
 export const PORTS_EACH = 10;
+
+/** The id of a copy of the map "Saved in the browser". */
+export const COPY_ID = 'saved-in-the-browser-copy';

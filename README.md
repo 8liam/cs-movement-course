@@ -2,7 +2,7 @@
 
 Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
 
-**This is an early base and it is not on npm yet.** What works now: maps written in TypeScript, played in the browser, and simulated in Node. There is no editor, no map file, no check, no replay and no `npx` command yet. They are in the [plan](docs/plan.md).
+**This is an early base and it is not on npm yet.** What works now: maps written in TypeScript, played in the browser, and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is no editor, no map file, no check and no `npx` command yet. They are in the [plan](docs/plan.md).
 
 ## Try it
 
@@ -63,6 +63,27 @@ const course = await startCourse({ rooms: [first], title: 'My map' });
 With one map the player starts in that map. With two or more there is a hub first, in the order you gave. `startCourse` gives back `openRoom(id)` and `dispose()`, or `null` on a device that can not play.
 
 Every map has a physics world of its own at the origin. The same inputs give the same run whether the map is alone or next to others. One thing differs: a map next to others has a doorway in its front wall, so a run that touches that wall can differ.
+
+## Runs
+
+Every run is recorded as keys and view, with no positions in it. The [replay format](docs/replay-format.md) says how.
+
+| In the game | What it does |
+| --- | --- |
+| V | Watches your best run of this map, and stops watching |
+| Copy link, Save file, Open a run | In the menu. A file can also be dropped on the page |
+| Settings, Ghost | Shows your best run beside you while you play |
+
+In Node, `playReplay` plays a run again and gives its time:
+
+```ts
+import { buildRoom, decodeReplay, playReplay } from 'cs-movement-course';
+
+const replay = await decodeReplay(text);
+const { finished, seconds } = playReplay(buildRoom(first), replay, { hash });
+```
+
+`hash` is the hash of the map you expect. A replay of another map or another version of the physics is an error. A run that finishes proves that its keys lead to the finish. It does not prove that a person pressed them.
 
 ## Work on it
 

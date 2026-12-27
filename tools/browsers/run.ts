@@ -3,9 +3,9 @@ import { chromium, firefox, webkit } from 'playwright-core';
 import type { Browser, BrowserType } from 'playwright-core';
 import { build } from 'vite';
 import { z } from 'zod';
-import { BROWSERS, BUNDLE_NAME, CHECK_TIMEOUT, ENTRY, LAUNCH_TIMEOUT, REFERENCE, SHOWN_LENGTH } from './browsers.config.ts';
+import { BROWSERS, BUNDLE_NAME, CHECK_TIMEOUT, ENTRY, REFERENCE, SHOWN_LENGTH } from './browsers.config.ts';
 import type { Outcome } from './browsers.types.ts';
-import { newestCached } from './find-browser.ts';
+import { launch } from './launch.ts';
 
 /** Runs one line of script somewhere and gives back what comes out. */
 type Evaluate = (script: string) => Promise<unknown>;
@@ -58,17 +58,6 @@ async function answersOf(where: string, evaluate: Evaluate): Promise<ReadonlyMap
 async function inNode(code: string): Promise<Outcome> {
   runInThisContext(code);
   return { where: REFERENCE, ran: true, answers: await answersOf(REFERENCE, async (script) => runInThisContext(script)) };
-}
-
-/** The one this version of Playwright wants, or else the newest one that is there. */
-async function launch(type: BrowserType): Promise<Browser> {
-  try {
-    return await type.launch({ timeout: LAUNCH_TIMEOUT });
-  } catch (error) {
-    const executablePath = newestCached(type);
-    if (executablePath === null) throw error;
-    return type.launch({ timeout: LAUNCH_TIMEOUT, executablePath });
-  }
 }
 
 async function inBrowser(where: (typeof BROWSERS)[number], code: string): Promise<Outcome> {

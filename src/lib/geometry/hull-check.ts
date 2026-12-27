@@ -1,4 +1,4 @@
-import { hullFaces } from './convex';
+import { hullFaces, sortCorners } from './convex';
 import { LEAST_FACES, MERGE_EPSILON, SPREAD_EPSILON } from './geometry.config';
 import type { Face, Point } from './geometry.types';
 import { cross, dot, length, subtract } from './vector';
@@ -42,7 +42,8 @@ export function hullProblem(points: readonly Point[]): HullProblem | null {
     const other = points.findIndex((candidate) => length(subtract(candidate, point)) < MERGE_EPSILON);
     if (other < corner) return { kind: 'same', corner, other };
   }
-  const faces = hullFaces(points);
+  // In the order in which it is laid out, so that the order in the file has no say in it.
+  const faces = hullFaces(sortCorners(points));
   if (faces.length < LEAST_FACES) return { kind: 'flat' };
   const inside = [...points.keys()].filter((index) => !isCorner(faces.filter((face) => face.points.some((point) => point === points[index]))));
   if (inside.length > 0) return { kind: 'inside', corners: inside };

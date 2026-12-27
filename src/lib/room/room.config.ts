@@ -35,7 +35,7 @@ export const KZ_MOVEMENT = {
   stamina: false,
 } as const satisfies MovementSettings;
 
-/** GOKZ's KZTimer mode, with auto bhop. Hops keep up to 380 u/s and ladders climb at 200. */
+/** KZTimer with auto bhop: hops keep up to 380 u/s, ladders climb at 200, and the ground has its friction and acceleration. */
 export const KZT_MOVEMENT = {
   airAccelerate: 100,
   autobhop: true,

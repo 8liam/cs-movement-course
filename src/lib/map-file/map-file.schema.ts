@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MODES } from '../room/room.config';
-import { checkBox, checkHull, checkWedge, checkWindow } from './part-checks';
+import { checkBox, checkHull, checkRamp, checkStairs, checkWedge, checkWindow } from './part-checks';
 import { ID_PATTERN, LIMITS, MAP_VERSION, PRESETS, RISES, SURFACES } from './map-file.config';
 
 /** The + 0 turns a negative zero into a plain one, which JSON has no way to write. */
@@ -44,7 +44,7 @@ const part = z.discriminatedUnion('type', [
     .strictObject({ ...named, type: z.literal('hull'), points: z.array(point).min(LIMITS.corners.min).max(LIMITS.corners.max), ...solid })
     .superRefine(checkHull),
   z.strictObject({ ...named, type: z.literal('column'), at: point, radius: size, height: size, sides: count(LIMITS.sides), ...solid }),
-  z.strictObject({ ...named, type: z.literal('stairs'), ...box, rise, steps: count(LIMITS.steps), ...solid }).superRefine(checkBox),
+  z.strictObject({ ...named, type: z.literal('stairs'), ...box, rise, steps: count(LIMITS.steps), ...solid }).superRefine(checkStairs),
   z
     .strictObject({ ...named, type: z.literal('window'), ...box, hole: z.strictObject({ min: across, max: across }), ...solid })
     .superRefine(checkWindow),
@@ -61,7 +61,7 @@ const part = z.discriminatedUnion('type', [
     width: size,
     steepness,
     back: between(0, LIMITS.coordinate).exactOptional(),
-  }),
+  }).superRefine(checkRamp),
   z.strictObject({ ...named, type: z.literal('ladder'), ...box, ...turned }).superRefine(checkBox),
   z.strictObject({ ...named, type: z.literal('water'), ...box, ...turned }).superRefine(checkBox),
 ]);

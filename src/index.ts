@@ -29,7 +29,7 @@ export { hashInput, mapHash } from './lib/map-file/map-hash';
 export { isMapId, readMap } from './lib/map-file/read-map';
 export { warningsOf } from './lib/map-file/warnings';
 export { writeMap } from './lib/map-file/write-map';
-export { layRamp, rampPieces } from './lib/room/ramp';
+export { layRamp, leastRampLength, rampPieces } from './lib/room/ramp';
 export type { Cursor, Ramp, RampPiece, RampShape, Side } from './lib/room/ramp.types';
 export {
   FLOOR_THICKNESS,

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import type { Point } from '../geometry/geometry.types';
 import { mapWith } from '../testing/map-files';
 import { layMap } from './lay-map';
 import { PHYSICS_VERSION, RULES_VERSION } from '../sandbox/sandbox.config';
@@ -22,6 +23,8 @@ const HASH = mapHash(layMap(BASE));
 
 const editPart = (id: string, change: object): MapFile => ({ ...BASE, parts: BASE.parts.map((part) => (part.id === id ? { ...part, ...change } : part)) });
 const editZone = (id: string, change: object): MapFile => ({ ...BASE, zones: BASE.zones.map((zone) => (zone.id === id ? { ...zone, ...change } : zone)) });
+
+const hull = (corners: readonly Point[], yaw: number): MapFile => ({ ...BASE, parts: [{ id: 'hull', type: 'hull', points: corners, yaw }] });
 
 describe('the hash', () => {
   it('is SHA-256 of the text, in hex', () => {
@@ -71,6 +74,39 @@ describe('the hash', () => {
     ['no finish, so no clock', { ...BASE, zones: BASE.zones.filter(({ type }) => type !== 'finish') }],
   ])('changes with %s', (_what, map) => {
     expect(mapHash(layMap(map))).not.toBe(HASH);
+  });
+
+  it('stays the same with the zones of a kind in another order', () => {
+    const more = (['start', 'finish', 'reset'] as const).map((type, index): MapZone => ({ id: `more-${index}`, type, min: [-9, 0, index], max: [9, 9, index + 1] }));
+    const map: MapFile = { ...BASE, zones: [...BASE.zones, ...more] };
+    expect(mapHash(layMap({ ...map, zones: map.zones.toReversed() }))).toBe(mapHash(layMap(map)));
+    expect(mapHash(layMap(map))).not.toBe(HASH);
+  });
+
+  it('changes with the order of the stages', () => {
+    const zones = [...BASE.zones, { ...STAGE, id: 'next', max: [60, 50, 50] }] as const satisfies readonly MapZone[];
+    expect(mapHash(layMap({ ...BASE, zones: zones.toReversed() }))).not.toBe(mapHash(layMap({ ...BASE, zones })));
+  });
+
+  it('stays the same with the corners of a hull in another order', () => {
+    const points: readonly Point[] = [[0, 0, 0], [160, 5, 0], [10, 0, 140], [150, 2, 150], [40, 90, 40], [110, 99, 90], [60, 90.5, 100]];
+    for (const yaw of [0, 90, 33]) {
+      const wanted = hashInput(layMap(hull(points, yaw)));
+      for (let first = 1; first < points.length; first++) {
+        const turned = [...points.slice(first), ...points.slice(0, first)];
+        expect(hashInput(layMap(hull(turned, yaw)))).toBe(wanted);
+        expect(hashInput(layMap(hull(turned.toReversed(), yaw)))).toBe(wanted);
+      }
+    }
+  });
+
+  it('counts `fallsBelow` only in a map with stages', () => {
+    const plain: MapFile = { ...BASE, zones: BASE.zones.filter(({ type }) => type !== 'stage') };
+    expect(mapHash(layMap({ ...plain, fallsBelow: -500 }))).toBe(mapHash(layMap(plain)));
+  });
+
+  it('changes with half a degree', () => {
+    expect(mapHash(layMap(editPart('one', { yaw: 0.5 })))).not.toBe(HASH);
   });
 
   it('changes with the physics, the rules and with the edge of the map', () => {

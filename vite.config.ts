@@ -7,7 +7,7 @@ export default defineConfig({
   server: { allowedHosts: ['.ts.net'] },
   test: {
     root: '.',
-    include: ['src/**/*.test.ts', 'playground/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'playground/**/*.test.ts', 'tools/**/*.test.ts'],
     environment: 'node',
     maxWorkers: 3,
   },

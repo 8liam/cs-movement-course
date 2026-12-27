@@ -3,14 +3,16 @@ import { chromium, firefox, webkit } from 'playwright-core';
 import type { Browser, BrowserType } from 'playwright-core';
 import { build } from 'vite';
 import { z } from 'zod';
-import { BROWSERS, BUNDLE_NAME, CHECK_TIMEOUT, ENTRY, REFERENCE, SHOWN_LENGTH } from './browsers.config.ts';
-import type { Outcome } from './browsers.types.ts';
+import { BUNDLE_NAME, CHECK_TIMEOUT, ENTRY, REFERENCE } from './browsers.config.ts';
+import type { Answers, BrowserName, Outcome } from './browsers.types.ts';
 import { launch } from './launch.ts';
+import { reportOf } from './report.ts';
+import { wantedBrowsers } from './wanted.ts';
 
 /** Runs one line of script somewhere and gives back what comes out. */
 type Evaluate = (script: string) => Promise<unknown>;
 
-const TYPES = { chromium, firefox, webkit } as const satisfies Record<(typeof BROWSERS)[number], BrowserType>;
+const TYPES = { chromium, firefox, webkit } as const satisfies Record<BrowserName, BrowserType>;
 const answerSchema = z.string();
 const namesSchema = z.array(z.string()).min(1);
 
@@ -55,12 +57,12 @@ async function answersOf(where: string, evaluate: Evaluate): Promise<ReadonlyMap
   return answers;
 }
 
-async function inNode(code: string): Promise<Outcome> {
+async function inNode(code: string): Promise<Answers> {
   runInThisContext(code);
   return { where: REFERENCE, ran: true, answers: await answersOf(REFERENCE, async (script) => runInThisContext(script)) };
 }
 
-async function inBrowser(where: (typeof BROWSERS)[number], code: string): Promise<Outcome> {
+async function inBrowser(where: BrowserName, code: string): Promise<Outcome> {
   let browser: Browser;
   try {
     browser = await launch(TYPES[where]);
@@ -76,22 +78,11 @@ async function inBrowser(where: (typeof BROWSERS)[number], code: string): Promis
   }
 }
 
+const wanted = wantedBrowsers(process.argv.slice(2));
 const code = await bundle();
 const reference = await inNode(code);
-if (!reference.ran) throw new Error(reference.reason);
 const outcomes: Outcome[] = [];
-for (const name of BROWSERS) outcomes.push(await inBrowser(name, code));
-
-const ran = outcomes.filter((outcome) => outcome.ran);
-let different = 0;
-for (const [name, answer] of reference.answers) {
-  const others = ran.filter(({ answers }) => answers.get(name) !== answer);
-  const hasFailed = answer.startsWith('failed in ');
-  if (others.length > 0 || hasFailed) different++;
-  console.log(`${others.length > 0 || hasFailed ? 'DIFFERENT' : 'same     '}  ${name}  ${answer.slice(0, SHOWN_LENGTH)}`);
-  for (const { where, answers } of others) console.log(`             ${where}: ${answers.get(name)?.slice(0, SHOWN_LENGTH) ?? 'no answer'}`);
-}
-console.log(`\nCompared with Node ${process.version}: ${ran.map(({ where }) => where).join(', ') || 'no browser'}.`);
-for (const outcome of outcomes) if (!outcome.ran) console.log(`Not run: ${outcome.where}. ${outcome.reason}`);
-if (different > 0) console.log(`${different} of ${reference.answers.size} checks are not the same everywhere.`);
-if (different > 0 || ran.length === 0) process.exitCode = 1;
+for (const name of wanted) outcomes.push(await inBrowser(name, code));
+const { lines, isGood } = reportOf(reference, outcomes);
+console.log(lines.join('\n'));
+if (!isGood) process.exitCode = 1;

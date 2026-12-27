@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { mapWith } from '../testing/map-files';
+import { layMap } from './lay-map';
+import { WARNING_LIMITS } from './map-file.config';
 import type { MapFile, MapPart, MapZone, Problem } from './map-file.types';
 import { readMap } from './read-map';
+import { warningsOf } from './warnings';
 import { writeMap } from './write-map';
 
 function warnings(map: MapFile): readonly Problem[] {
@@ -15,6 +18,10 @@ const AWAY = { min: [0, 0, -900], max: [100, 100, -800] } as const;
 const withPart = (...parts: readonly MapPart[]): readonly Problem[] => warnings(mapWith({ parts }));
 const withZone = (zone: MapZone, more: Parameters<typeof mapWith>[0] = {}): readonly Problem[] => warnings(mapWith({ ...more, zones: [zone] }));
 const BASE = mapWith();
+
+const stageAt = (id: string, more: object): MapZone => ({ id, type: 'stage', min: [0, 0, 0], max: [9, 90, 9], spawn: { at: [0, 0, 0], yaw: 0 }, ...more });
+const blocked = (map: MapFile): (string | undefined)[] => warnings(map).filter(({ message }) => message.includes('nobody can get into')).map(({ partId }) => partId);
+const lowMap = (more: Parameters<typeof mapWith>[0]): MapFile => mapWith({ killY: -300, ...more });
 
 it('has nothing to say about a good map', () => {
   expect(warnings(BASE)).toEqual([]);
@@ -75,6 +82,20 @@ describe('a zone nobody can be in', () => {
     expect(withZone({ id: 'it', type: 'reset', min: [0, -900, 0], max: [9, -800, 9] }, { killY: -300 }).length).toBe(1);
   });
 
+  it('may be under `killY` as long as its stage has not fallen there yet', () => {
+    const deep = { min: [0, -900, 0], max: [9, -800, 9] } as const;
+    // Before the first stage a player falls at `fallsBelow`.
+    expect(blocked(lowMap({ fallsBelow: -2000, zones: [stageAt('one', deep)] }))).toEqual([]);
+    expect(blocked(lowMap({ zones: [stageAt('one', deep)] }))).toEqual(['one']);
+    // The second counts while the first is played.
+    expect(blocked(lowMap({ zones: [stageAt('one', { fallsBelow: -2000 }), stageAt('two', deep)] }))).toEqual([]);
+    expect(blocked(lowMap({ zones: [stageAt('one', {}), stageAt('two', { ...deep, fallsBelow: -2000 })] }))).toEqual(['two']);
+    // The finish counts in the last, a reset in all of them.
+    const map = lowMap({ zones: [stageAt('one', { fallsBelow: -2000 }), { id: 'trap', type: 'reset', ...deep }] });
+    const low = map.zones.map((zone): MapZone => (zone.type === 'finish' ? { ...zone, ...deep } : zone));
+    expect(blocked({ ...map, zones: low })).toEqual([]);
+  });
+
   it('is not one with a small gap in it, or one that a player reaches from beside it', () => {
     // A slit 33 wide between two blocks, for someone who is 32 wide.
     const slit = [
@@ -98,7 +119,29 @@ describe('two parts in one place', () => {
     ]);
   });
 
+  it('are fine when one is a little to the side', () => {
+    expect(withPart({ id: 'a', ...block }, { id: 'b', type: 'block', min: AWAY.min, max: [100, 100.0001, -800] })).toEqual([]);
+    expect(withPart({ id: 'a', ...block }, { id: 'b', ...block, yaw: 0.0001 })).toEqual([]);
+  });
+
   it('are fine when only their bounds are the same', () => {
     expect(withPart({ id: 'a', ...block }, { id: 'b', type: 'wedge', ...AWAY, rise: 'north', low: 50 })).toEqual([]);
   });
+});
+
+it('stops looking in a map that takes too long, and says so', () => {
+  // Every zone is inside a block, with a hundred edges on each axis around it.
+  const parts = Array.from({ length: 60 }, (_, index): MapPart => ({ id: `p-${index}`, type: 'block', min: [index, index, -900 + index], max: [400 + index, 400 + index, -500 + index] }));
+  const zones = Array.from({ length: 40 }, (_, index): MapZone => ({ id: `z-${index}`, type: 'reset', min: [100, 100, -800], max: [440, 440, -480] }));
+  const map = mapWith({ parts, zones });
+  const room = layMap(map);
+  let tried = 0;
+  const isPositionFree = room.world.isPositionFree.bind(room.world);
+  room.world.isPositionFree = (...place) => {
+    tried++;
+    return isPositionFree(...place);
+  };
+  const found = warningsOf(map, room);
+  expect(tried).toBeLessThanOrEqual(WARNING_LIMITS.positions);
+  expect(found.at(-1)).toEqual({ path: 'zones', message: expect.stringMatching(/^Map: there is too much in it .* \d+ of its zones and spawns were not checked/) as unknown });
 });

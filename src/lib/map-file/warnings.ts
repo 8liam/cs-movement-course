@@ -1,11 +1,12 @@
 import { HULL_DUCK_HEIGHT, HULL_HALF_WIDTH, HULL_STAND_HEIGHT, STANDABLE_NORMAL, vec3 } from '@unsurf/cs-movement';
-import type { Brush, World } from '@unsurf/cs-movement';
+import type { Brush, Vec3, World } from '@unsurf/cs-movement';
 import type { Box, Convex, Point } from '../geometry/geometry.types';
 import type { BuiltRoom } from '../map/map.types';
+import { rampTurn } from '../room/ramp';
 import type { BuiltVolume } from '../room/room.types';
 import { SPAWN_LIFT } from '../sandbox/sandbox.config';
 import { WARNING_LIMITS } from './map-file.config';
-import type { MapFile, MapPart, MapSpawn, Problem } from './map-file.types';
+import type { MapFile, MapPart, MapSpawn, MapZone, Problem } from './map-file.types';
 import { problemAt } from './problems';
 import { WARNING_TEXT } from './problems.config';
 import { subjectOf } from './subject';
@@ -16,8 +17,8 @@ const DUCKED = vec3(HULL_HALF_WIDTH, HULL_DUCK_HEIGHT, HULL_HALF_WIDTH);
 
 function bendsWrong(part: MapPart): boolean {
   if (part.type !== 'ramp') return false;
-  const { face, turn = 0 } = part;
-  return face === 'left' ? turn > 0 : turn < 0;
+  const turn = rampTurn(part);
+  return part.face === 'left' ? turn > 0 : turn < 0;
 }
 
 /** Neither ground nor ramp: a player may stand on it or slide off, depending on the last digit. */
@@ -30,10 +31,36 @@ function isDoubtful({ faces }: Convex): boolean {
   });
 }
 
-function spawnTrouble({ world }: BuiltRoom, { at: [x, y, z] }: MapSpawn, fallsBelow: number): string | null {
+/** Counts the positions that are tried in a map. A stranger decides how many zones there are and how full they are. */
+class Lookout {
+  /** Zones and spawns for which there were none left. */
+  missed = 0;
+  private left: number = WARNING_LIMITS.positions;
+  private readonly world: World;
+
+  constructor(world: World) {
+    this.world = world;
+  }
+
+  /** Asked before each look, with all the positions it may need. */
+  canTry(positions: number): boolean {
+    if (positions <= Math.min(this.left, WARNING_LIMITS.zoneSpots)) return true;
+    this.missed++;
+    return false;
+  }
+
+  isFree(feet: Vec3, maxs: Vec3): boolean {
+    this.left--;
+    return this.world.isPositionFree(feet, MINS, maxs);
+  }
+}
+
+/** What is wrong with a spawn, or null. */
+function spawnTrouble({ world }: BuiltRoom, lookout: Lookout, { at: [x, y, z] }: MapSpawn, fallsBelow: number): string | null {
   const feet = vec3(x, y + SPAWN_LIFT, z);
   if (y < fallsBelow) return WARNING_TEXT.spawnTooLow;
-  if (!world.isPositionFree(feet, MINS, STANDING)) return WARNING_TEXT.spawnBlocked;
+  if (!lookout.canTry(1)) return null;
+  if (!lookout.isFree(feet, STANDING)) return WARNING_TEXT.spawnBlocked;
   if (world.isPointInWater(feet)) return null;
   const { fraction, normal } = world.trace(feet, vec3(x, y - WARNING_LIMITS.drop, z), MINS, STANDING);
   return fraction < 1 && normal !== null && normal.y >= STANDABLE_NORMAL ? null : WARNING_TEXT.spawnInAir;
@@ -45,17 +72,19 @@ function* spread(low: number, high: number): Generator<number> {
 }
 
 /**
- * Is there room for a ducked player anywhere in a zone? A player who fits somewhere also fits pushed
+ * Is there no room for a ducked player anywhere in a zone? A player who fits somewhere also fits pushed
  * toward the low end of each axis, up to a solid or the end of the zone, so those spots are enough to try.
+ * False as well when they are too many to look at.
  */
-function hasRoom(world: World, { min, max }: Box, killY: number): boolean {
-  const { gap, zoneSpots } = WARNING_LIMITS;
-  const low: Point = [min[0] - HULL_HALF_WIDTH + gap, Math.max(min[1] - HULL_DUCK_HEIGHT + gap, killY), min[2] - HULL_HALF_WIDTH + gap];
+function isBlocked(world: World, lookout: Lookout, { min, max }: Box, fallsBelow: number): boolean {
+  const { gap, zoneGrid } = WARNING_LIMITS;
+  const low: Point = [min[0] - HULL_HALF_WIDTH + gap, Math.max(min[1] - HULL_DUCK_HEIGHT + gap, fallsBelow), min[2] - HULL_HALF_WIDTH + gap];
   const high: Point = [max[0] + HULL_HALF_WIDTH - gap, max[1] - gap, max[2] + HULL_HALF_WIDTH - gap];
-  if (low[1] > high[1]) return false;
-  const isFree = (x: number, y: number, z: number): boolean => world.isPositionFree(vec3(x, y, z), MINS, DUCKED);
+  if (low[1] > high[1]) return true;
+  if (!lookout.canTry(zoneGrid ** 3)) return false;
+  const isFree = (x: number, y: number, z: number): boolean => lookout.isFree(vec3(x, y, z), DUCKED);
   for (const y of spread(low[1], high[1])) {
-    for (const x of spread(low[0], high[0])) for (const z of spread(low[2], high[2])) if (isFree(x, y, z)) return true;
+    for (const x of spread(low[0], high[0])) for (const z of spread(low[2], high[2])) if (isFree(x, y, z)) return false;
   }
   const near = [...world.solids, ...world.ladders].filter(
     (brush: Brush) =>
@@ -72,21 +101,28 @@ function hasRoom(world: World, { min, max }: Box, killY: number): boolean {
     spots(1, ({ max: { y } }) => y, 0),
     spots(2, ({ max: { z } }) => z, HULL_HALF_WIDTH),
   ];
-  if (xs.length * ys.length * zs.length > zoneSpots) return true;
-  return ys.some((y) => xs.some((x) => zs.some((z) => isFree(x, y, z))));
+  if (!lookout.canTry(xs.length * ys.length * zs.length)) return false;
+  return !ys.some((y) => xs.some((x) => zs.some((z) => isFree(x, y, z))));
 }
 
-function rounded(values: readonly number[]): string {
-  // The + 0 makes a rounded negative zero the same as a plain one.
-  return values.map((value) => Number(value.toFixed(WARNING_LIMITS.decimals)) + 0).join(' ');
+/**
+ * The heights at which a player has fallen, at the times at which a zone does something. A stage counts right
+ * after the one before it, a finish after the last, and the others always.
+ */
+function fallBefore({ definition: { killY, lowest = killY }, stages }: BuiltRoom, zone: MapZone, stage: number): number {
+  const falls = stages.length === 0 ? [killY] : [lowest, ...stages.map((each) => each.lowest)];
+  if (zone.type === 'stage') return falls[stage] ?? killY;
+  if (zone.type === 'finish') return falls.at(-1) ?? killY;
+  return Math.min(killY, ...falls);
 }
 
 function boundsText({ brush: { min, max } }: Convex): string {
-  return rounded([min.x, min.y, min.z, max.x, max.y, max.z]);
+  return [min.x, min.y, min.z, max.x, max.y, max.z].join(' ');
 }
 
-function planesText({ brush }: Convex): string {
-  return brush.planes.map(({ normal, dist }) => rounded([normal.x, normal.y, normal.z, dist])).toSorted().join(' ');
+/** A convex solid is its corners. */
+function cornersText({ faces }: Convex): string {
+  return [...new Set(faces.flatMap(({ points }) => points.map((point) => point.join(' '))))].toSorted().join(' ');
 }
 
 function partText(pieces: readonly Convex[], toText: (piece: Convex) => string): string {
@@ -114,7 +150,7 @@ function samePlaces({ solids, ladders, water }: BuiltRoom): string[][] {
     else known.push(piece);
   }
   return groupBy(pieces, ([, own]) => partText(own, boundsText))
-    .flatMap((group) => (group.length < 2 ? [] : groupBy(group, ([, own]) => partText(own, planesText))))
+    .flatMap((group) => (group.length < 2 ? [] : groupBy(group, ([, own]) => partText(own, cornersText))))
     .filter((group) => group.length > 1)
     .map((group) => group.map(([partId]) => partId));
 }
@@ -126,9 +162,13 @@ export function warningsOf(map: MapFile, room: BuiltRoom): Problem[] {
     warnings.push(problemAt(map, path, () => text));
   };
   const { killY, lowest = killY } = room.definition;
+  const lookout = new Lookout(room.world);
+  const checkSpawn = (path: readonly PropertyKey[], spawn: MapSpawn, fallsBelow: number): void => {
+    const text = spawnTrouble(room, lookout, spawn, fallsBelow);
+    if (text !== null) warn(path, text);
+  };
 
-  const spawnText = spawnTrouble(room, map.spawn, map.zones.some(({ type }) => type === 'stage') ? Math.max(killY, lowest) : killY);
-  if (spawnText !== null) warn(['spawn'], spawnText);
+  checkSpawn(['spawn'], map.spawn, room.stages.length > 0 ? Math.max(killY, lowest) : killY);
   const doubtful = new Set(room.solids.filter(isDoubtful).map(({ partId }) => partId));
   const copies = new Map(samePlaces(room).flatMap(([first = '', ...others]) => others.map((id) => [id, first] as const)));
   for (const [index, part] of map.parts.entries()) {
@@ -139,12 +179,14 @@ export function warningsOf(map: MapFile, room: BuiltRoom): Problem[] {
     const other = map.parts.findIndex(({ id }) => id === first);
     warn(['parts', index], WARNING_TEXT.samePlace(subjectOf('parts', other, map.parts[other])));
   }
+  let stage = 0;
   for (const [index, zone] of map.zones.entries()) {
-    if (!hasRoom(room.world, zone, killY)) warn(['zones', index], WARNING_TEXT.zoneBlocked);
+    if (isBlocked(room.world, lookout, zone, fallBefore(room, zone, stage))) warn(['zones', index], WARNING_TEXT.zoneBlocked);
     if (zone.type !== 'stage') continue;
-    const text = spawnTrouble(room, zone.spawn, zone.fallsBelow ?? killY);
-    if (text !== null) warn(['zones', index, 'spawn'], text);
+    stage++;
+    checkSpawn(['zones', index, 'spawn'], zone.spawn, zone.fallsBelow ?? killY);
   }
+  if (lookout.missed > 0) warnings.push({ path: 'zones', message: WARNING_TEXT.unchecked(lookout.missed) });
   if (!map.zones.some(({ type }) => type === 'start')) warnings.push({ path: 'zones', message: WARNING_TEXT.noStart });
   if (!map.zones.some(({ type }) => type === 'finish')) warnings.push({ path: 'zones', message: WARNING_TEXT.noFinish });
   return warnings;

@@ -1,6 +1,7 @@
 import { cos, sin } from '@unsurf/cs-movement';
 import { describe, expect, it } from 'vitest';
 import type { Box, Convex, Point } from '../geometry/geometry.types';
+import { turnPoint } from '../geometry/turn';
 import { cross, dot, subtract } from '../geometry/vector';
 import { mapWith } from '../testing/map-files';
 import { layMap, partBounds } from './lay-map';
@@ -54,6 +55,8 @@ function holds(part: MapPart, [x, y, z]: Point): boolean {
 function ofPart<Piece extends { readonly partId?: string }>(pieces: readonly Piece[]): Piece[] {
   return pieces.filter(({ partId }) => partId === 'part');
 }
+
+const cornersOf = (part: MapPart): Point[] => layPart(part).solids.flatMap(({ faces }) => faces.flatMap(({ points }) => points));
 
 const COLUMN_AREA = (6 / 2) * 32 * 32 * sin(Math.PI / 3);
 const PARTS: readonly (readonly [name: string, part: MapPart, volume: number, bounds: Box, solids: number])[] = [
@@ -149,6 +152,14 @@ describe('ramps', () => {
     expect(end[2]).toBeCloseTo(30 - radius, 6);
     expect(ridge.length).toBe(countSolids(quarter) + 1);
     expect(rampRidge(RAMP).length).toBe(2);
+  });
+
+  it('are exact at quarter turns, like other parts', () => {
+    const ramp: RampPart = { ...RAMP, at: [0, 0, 0], length: 1024, fall: 0.25 };
+    for (const turns of [1, 2, 3] as const) {
+      const wanted = cornersOf(ramp).map((point) => turnPoint(point, turns).join(' '));
+      expect(new Set(cornersOf({ ...ramp, yaw: turns * 90 }).map((point) => point.join(' ')))).toEqual(new Set(wanted));
+    }
   });
 
   it('go through every point of their ridge', () => {

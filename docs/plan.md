@@ -53,7 +53,7 @@ There are three answers, and "impossible" is not one of them:
 2. **Proven by the bot.** It finished within the limits of a hand, and the replay is there.
 3. **Not proven yet.** With the stage or jump where it got stuck.
 
-The check has two passes. A fast search with perfect inputs finds a route. Then a bot with human limits learns that route piece by piece and plays it with the errors a person makes. The share of plays that work gives the difficulty of each stage.
+The search has the limits of a hand from the start: it tries whole moves, one stage at a time, and joins the stages into one run. After that it can play the easiest way it knows with the errors a person makes. The share of tries that work gives each stage a label: easy, medium or hard. `easy` means that an easy way exists, and that way can be a skip. The labels do not put hard levels in order. See [check.md](check.md).
 
 ### Leaderboard
 
@@ -69,7 +69,8 @@ Text in an issue or pull request comes from strangers. It never becomes part of 
 - **Replays in the game, 27 December 2026.** A script played the sample map in Chromium with real key and mouse events. Its link gave the same finish tick and the same checksum in Chromium, Firefox, WebKit and Node. Sizes are in [replay-format.md](replay-format.md).
 - **Search without human limits.** With one adapter for all rooms and 40 seconds each, `possible` finished the demo's Bhop, KZ and Surf rooms. It did not finish the four harder levels it was tried on and reached 1% to 32% of the way.
 - **Search with human limits.** It finished none of the three easy rooms in 40 or 55 seconds. The demo's trained bots do finish them within such limits, but each one needs a list of moves written by hand.
-- **Open.** `possible` warned that some moments in three rooms did not repeat. A separate test of 9,657 moments found none. This has to be explained before its results are trusted.
+- **The check, 28 December 2026.** It proved all 12 fixture maps, 10 of them with each of three seeds, and the three rooms for beginners in about a second. The numbers are in [check.md](check.md#what-was-measured).
+- **Moments that did not repeat.** `possible` warned of them in three rooms. A plan kept the planned length of a move that was refused, so it was cut at the wrong tick. The fix is in [a pull request](https://github.com/8liam/possible/pull/3). The check in this package has a search of its own and does not use `possible`.
 
 ## Build order
 

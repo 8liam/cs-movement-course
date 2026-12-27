@@ -1,5 +1,7 @@
 /** From the feet of a player who stands to the eyes. */
 export const EYE_HEIGHT = 64;
+/** Shown in place of the best times: the editor shows none. */
+export const NO_BEST = { any: undefined, pro: undefined } as const;
 /** Goes back to the editor. So does Esc. */
 export const PLAY_KEY = 'KeyP';
 

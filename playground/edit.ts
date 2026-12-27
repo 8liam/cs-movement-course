@@ -1,11 +1,11 @@
 import { memoryStore, startEditor } from '../src/editor/editor';
-import type { Editor } from '../src/editor/editor';
+import type { Editor, LoadChecker } from '../src/editor/editor';
 import { emptyMap, writeMap } from '../src/index';
 import type { MapFile } from '../src/index';
 import { MODES } from '../src/lib/room/room.config';
 import { z } from 'zod';
 import { fixtureText } from './fixture-maps';
-import { BROKEN_MAP, EDIT_STORAGE, FIELD, NEW_PREFIX, NO_MAPS } from './playground.config';
+import { BROKEN_MAP, CHECKERS, CHECKER_QUERY, EDIT_STORAGE, FIELD, NEW_PREFIX, NO_MAPS } from './playground.config';
 
 const savedSchema = z.record(z.string(), z.string());
 
@@ -29,6 +29,12 @@ async function firstText(id: string): Promise<Readonly<Record<string, string>>> 
   return { [id]: Number.isInteger(count) && count > 0 ? writeMap(fieldOf(count)) : await fixtureText(id) };
 }
 
+function wantedChecker(): { readonly loadChecker?: LoadChecker | null } {
+  const wanted = new URLSearchParams(location.search).get(CHECKER_QUERY);
+  if (wanted === CHECKERS.none) return { loadChecker: null };
+  return wanted === CHECKERS.pretend ? { loadChecker: async () => (await import('../src/lib/testing/pretend-checker')).pretendChecker() } : {};
+}
+
 /** Opens a fixture in the editor. Saving works, but the file on the disk stays as it is. */
 export async function editFixture(id: string): Promise<Editor> {
   const place = EDIT_STORAGE + id;
@@ -46,6 +52,7 @@ export async function editFixture(id: string): Promise<Editor> {
   addEventListener('hashchange', () => location.reload());
   return startEditor({
     store,
+    ...wantedChecker(),
     ...(isThere ? { open: named } : {}),
     onOpen: (open) => {
       if (open !== null && open !== named) history.replaceState(null, '', `#${open}`);

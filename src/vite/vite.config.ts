@@ -12,6 +12,8 @@ export const GAME_MODULE = 'cs-movement-course/page';
 export const WORKSHOP_MODULE = 'cs-movement-course/workshop';
 /** The seam to the editor, and the only place that names it. */
 export const EDITOR_MODULE = 'cs-movement-course/editor';
+/** What the threads of the check run. Only the editor starts them. */
+export const CHECK_MODULE = 'cs-movement-course/check-thread';
 
 /** Changes that come together are looked at once. */
 export const SETTLE_TIME = 50;

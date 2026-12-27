@@ -8,6 +8,13 @@ export const PHYSICS_PACKAGE = '@unsurf/cs-movement';
 
 export const TASKS = ['dev', 'build', 'preview'] as const;
 export type Task = (typeof TASKS)[number];
+export const CHECK_TASK = 'check';
+
+/** For the check, when nothing else is asked for. It leaves one core for whoever sits there. */
+export const CHECK_DEFAULTS = { ticks: 64, seed: 1, patience: 120, mostThreads: 8 } as const;
+/** Whole numbers that can be asked for. */
+export const CHECK_RANGES = { seed: [0, 1_000_000], patience: [1, 86_400], threads: [1, 64] } as const;
+export const TICK_RATES = [64, 128] as const;
 
 export const DEFAULTS = { title: 'My map', mode: 'bhop', slug: 'my-map' } as const;
 
@@ -43,6 +50,15 @@ In a project:
   ${COMMAND} dev        work on the maps       --port <number>, --open
   ${COMMAND} build      make the site in dist/
   ${COMMAND} preview    look at the built site  --port <number>, --open
+  ${COMMAND} check [map]
+                                looks for a run through a map, or through all of them, that a hand can do
+
+  --ticks <number>    64 or 128 ticks a second (${CHECK_DEFAULTS.ticks})
+  --patience <number> seconds before it gives up on a map (${CHECK_DEFAULTS.patience})
+  --seed <number>     another one may find what this one did not (${CHECK_DEFAULTS.seed})
+  --threads <number>  how many searches run at once
+  --hard              also measures how hard each stage is, which takes minutes
+  --save              writes the run to <map>.replay.json, which the game can open
 
   --help, --version
 `;
@@ -70,5 +86,8 @@ export const CLI_TEXT = {
   editor: 'The editor is at the address below. Ctrl+C stops it.',
   physics: (asked: string, used: string, install: string) =>
     `package.json has ${PHYSICS_PACKAGE} ${asked}, but this version of ${COMMAND} plays with ${used}. To put that right, type:\n  ${install}`,
+  number: (option: string, value: string, [least, most]: readonly [number, number]) => `"${value}" does not work for --${option}. Use a whole number from ${least} to ${most}.`,
+  ticks: (value: string) => `"${value}" does not work for --ticks. Use 64 or 128.`,
+  tooManyMaps: `That is more than one map. Leave the name out to check all of them.`,
   failed: (task: string, reason: string) => `${task} did not work. ${reason}`,
 } as const;

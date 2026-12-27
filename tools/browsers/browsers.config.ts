@@ -16,3 +16,5 @@ export const REVISION = /^(?<name>[a-z_]+)-(?<revision>\d+)$/;
 
 /** How much of an answer is shown, when it is not the same everywhere. */
 export const SHOWN_LENGTH = 80;
+/** A browser that can not show an empty page in this time (in milliseconds) hangs. It is started again, this many times in all. */
+export const FIRST_PAGE = { timeout: 10_000, tries: 4 } as const;

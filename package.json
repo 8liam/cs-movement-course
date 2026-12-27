@@ -48,6 +48,10 @@
       "types": "./dist/editor.d.ts",
       "default": "./dist/editor.js"
     },
+    "./check-thread": {
+      "types": "./dist/check-thread.d.ts",
+      "default": "./dist/check-thread.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -59,6 +63,7 @@
     "browsers": "node tools/browsers/run.ts",
     "e2e:project": "node tools/project/run.ts",
     "e2e:editor": "node tools/editor-tour/run.ts",
+    "e2e:check": "node tools/check/run.ts",
     "e2e:board": "node tools/board/run.ts",
     "prepack": "npm run build"
   },

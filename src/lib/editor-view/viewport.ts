@@ -167,6 +167,14 @@ export class Viewport {
     this.redraw();
   }
 
+  /** Looks at a place in the map from above, whatever is selected. */
+  lookAt(box: Box, pitch: number): void {
+    const { map, hidden } = this.editor;
+    this.camera.lookDown(pitch);
+    this.camera.focus(box, (middle, wanted) => inSight(map, middle, wanted, (key) => hidden.has(key)));
+    this.redraw();
+  }
+
   /** Moves the camera so that what is selected is in the picture, without turning it. */
   reveal(): void {
     const { map, selection, hidden } = this.editor;

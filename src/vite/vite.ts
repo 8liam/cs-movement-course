@@ -11,7 +11,7 @@ import type { MapWatch } from './map-watch';
 import { buildScript, mapModuleId, mapScript, pageHtml, workshopScript } from './page';
 import { buildProblem, notesText, readProject } from './project';
 import type { Project } from './project';
-import { CHUNK_WARNING, EDITOR_MODULE, INDEX_FILE, MAP_MODULE, PAGE_SCRIPT, PLUGIN_NAME, PLUGIN_TEXT, TOKEN_BYTES, WORKSHOP_MODULE } from './vite.config';
+import { CHECK_MODULE, CHUNK_WARNING, EDITOR_MODULE, INDEX_FILE, MAP_MODULE, PAGE_SCRIPT, PLUGIN_NAME, PLUGIN_TEXT, TOKEN_BYTES, WORKSHOP_MODULE } from './vite.config';
 
 interface Paths {
   readonly root: string;
@@ -102,7 +102,7 @@ export function course(): Plugin {
       command === 'serve'
         ? {
             // Vite would find these only when the page asks for them, and load the page twice.
-            optimizeDeps: { entries: [], include: [WORKSHOP_MODULE, EDITOR_MODULE] },
+            optimizeDeps: { entries: [], include: [WORKSHOP_MODULE, EDITOR_MODULE, CHECK_MODULE] },
             // By itself Vite lets every other server on this computer read the page, and the token is in there.
             server: { cors: server?.cors ?? false },
           }

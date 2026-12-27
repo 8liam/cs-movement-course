@@ -29,6 +29,19 @@ There is no `index.html` and no `vite.config.ts`, because the package can supply
 
 `cs-movement-course dev`, `build` and `preview` run Vite with the plugin. They are the scripts of a project.
 
+`cs-movement-course check [map]` looks for a run through a map that a hand can do. The map is the name of its file without `.json`. Without a name it checks all of them, one after the other. What its answers mean is in [check.md](check.md).
+
+| Option | What it does | Without it |
+| --- | --- | --- |
+| `--ticks 64` or `--ticks 128` | The tick rate of the run | 64 |
+| `--patience <seconds>` | When it gives up on a map | 120 |
+| `--seed <number>` | Searches with other random numbers | 1 |
+| `--threads <number>` | Searches at once | One less than the computer has cores, at most 8 |
+| `--hard` | Also measures how hard each stage is | It does not |
+| `--save` | Writes the run to `<map>.replay.json` in the project, over an older one of that name. The game can open it | It writes nothing |
+
+It ends with 0 when it finds no run, because that says nothing certain about the map. It ends with 1 when a file is no good map, or has no start or no finish.
+
 `--package <spec>` or `CS_MOVEMENT_COURSE_PACKAGE` takes the package from another place, such as a file from `npm pack`.
 
 ## Versions

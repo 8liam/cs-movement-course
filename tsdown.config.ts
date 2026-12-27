@@ -1,5 +1,10 @@
 import { defineConfig } from 'tsdown';
 
+/** The worker of the editor: only an import of our own package, by its name. So Vite prepares what is behind it before a page asks, like the rest of the editor. */
+const WORKER_FILE = 'check-worker.js';
+const WORKER_SOURCE = './browser-worker.ts';
+const WORKER_CODE = "import 'cs-movement-course/check-thread';\n";
+
 const CSS_IMPORT = /^import ["'][^"']+\.css["'];\n/gm;
 
 export default defineConfig({
@@ -13,6 +18,9 @@ export default defineConfig({
     page: 'src/page/page.ts',
     workshop: 'src/workshop/workshop.ts',
     editor: 'src/editor/editor.ts',
+    // The threads of the check: for browsers and for Node.
+    'check-thread': 'src/check/browser-thread.ts',
+    'check-node': 'src/check/node-thread.ts',
   },
   platform: 'neutral',
   target: 'es2023',
@@ -25,6 +33,13 @@ export default defineConfig({
     { from: 'src/editor/editor.css', to: 'dist/editor' },
   ],
   plugins: [
+    {
+      name: 'check-worker',
+      transform: (code, id) => (id.endsWith('browser-checker.ts') ? { code: code.replace(WORKER_SOURCE, `./${WORKER_FILE}`), map: null } : null),
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: WORKER_FILE, source: WORKER_CODE });
+      },
+    },
     {
       // TypeScript refuses a css import in a project without types for it, so the types go without.
       name: 'types-without-css',

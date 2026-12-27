@@ -10,5 +10,8 @@ export default defineConfig({
     include: ['src/**/*.test.ts', 'playground/**/*.test.ts', 'tools/**/*.test.ts'],
     environment: 'node',
     maxWorkers: 3,
+    // The machines of GitHub take about ten times as long for the searches. This only ends a test that hangs.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 });

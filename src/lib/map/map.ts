@@ -1,14 +1,9 @@
 import { World } from '@unsurf/cs-movement';
-import { boxCorners, convexFromPoints } from '../geometry/convex';
-import type { Box, Convex } from '../geometry/geometry.types';
+import type { Box } from '../geometry/geometry.types';
 import { portalExit, portalZone } from '../room/portal';
 import { layOutRoom } from '../room/room-builder';
 import type { RoomDefinition, Spawn, ZoneKind } from '../room/room.types';
 import type { BuiltRoom, SandboxMap } from './map.types';
-
-function toConvex(box: Box): Convex {
-  return convexFromPoints(boxCorners(box));
-}
 
 function fullSpawn({ at, yaw, pitch = 0 }: Spawn): Required<Spawn> {
   return { at, yaw, pitch };
@@ -18,9 +13,7 @@ function fullSpawn({ at, yaw, pitch = 0 }: Spawn): Required<Spawn> {
 export function buildRoom(definition: RoomDefinition): BuiltRoom {
   const geometry = layOutRoom(definition);
   const zonesOf = (kind: ZoneKind): Box[] => geometry.zones.filter((zone) => zone.kind === kind);
-  const solids = geometry.solids.map(({ points, ...look }) => ({ ...convexFromPoints(points), ...look }));
-  const ladders = geometry.ladders.map(toConvex);
-  const water = geometry.water.map(toConvex);
+  const { solids, ladders, water } = geometry;
   const world = new World();
   world.solids.push(...solids.map(({ brush }) => brush));
   world.ladders.push(...ladders.map(({ brush }) => brush));

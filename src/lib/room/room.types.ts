@@ -1,4 +1,4 @@
-import type { Box, Point } from '../geometry/geometry.types';
+import type { Box, Convex, Point } from '../geometry/geometry.types';
 import type { MODES } from './room.config';
 
 /** The name of a map. Free to choose, but no two maps in a course share one. */
@@ -15,10 +15,22 @@ export interface Ruling {
   readonly laid: number;
 }
 
-export interface SolidShape {
+/** A solid, a ladder or a body of water, ready to be played and drawn. */
+export interface BuiltVolume extends Convex {
+  /** The part of a map file it belongs to. */
+  readonly partId?: string;
+}
+
+export interface BuiltSolid extends BuiltVolume {
   readonly ruling?: Ruling;
-  readonly points: readonly Point[];
   readonly surface: Surface;
+}
+
+/** All that takes up space. */
+export interface LaidParts {
+  readonly solids: readonly BuiltSolid[];
+  readonly ladders: readonly BuiltVolume[];
+  readonly water: readonly BuiltVolume[];
 }
 
 /**
@@ -75,10 +87,7 @@ export interface Label {
 }
 
 /** Everything in a room, in room coordinates. Physics and rendering both read this and nothing else. */
-export interface RoomGeometry {
-  readonly solids: readonly SolidShape[];
-  readonly ladders: readonly Box[];
-  readonly water: readonly Box[];
+export interface RoomGeometry extends LaidParts {
   readonly zones: readonly Zone[];
   /** In the order they are played, without the first: that one starts at the spawn. */
   readonly stages: readonly Stage[];
@@ -167,6 +176,8 @@ export interface RoomBuilder {
   ladder(min: Point, max: Point): void;
   /** Swimmable volume, not solid. Its top is the surface. */
   water(min: Point, max: Point): void;
+  /** Things that are laid out already, after what is there. */
+  add(parts: LaidParts): void;
   zone(kind: ZoneKind, min: Point, max: Point): void;
   stage(stage: Stage): void;
   portal(portal: Portal): void;

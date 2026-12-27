@@ -1,3 +1,5 @@
+import { LEAST_PIECE } from '../room/ramp.config';
+
 /** The version of the format this package reads and writes. */
 export const MAP_VERSION = 1;
 
@@ -31,7 +33,7 @@ export const LIMITS = {
   fall: 10,
   steepness: 100,
   /** A side shorter than this is as good as none. */
-  leastSize: 0.01,
+  leastSize: LEAST_PIECE,
   signSize: 1024,
   airAccelerate: 10_000,
   prespeed: 3500,

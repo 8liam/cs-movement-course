@@ -2,7 +2,8 @@ import type { z } from 'zod';
 import { LIMITS } from './map-file.config';
 import { KNOWN_KEYS } from './map-file.schema';
 import type { Problem } from './map-file.types';
-import { ACROSS_NAMES, AXIS_NAMES, EXPECTED_TEXT, PROBLEM_TEXT, SHOWN_LENGTH, SUBJECTS } from './problems.config';
+import { ACROSS_NAMES, AXIS_NAMES, EXPECTED_TEXT, PROBLEM_TEXT, SHOWN_LENGTH, SHOWN_VALUES, SUBJECTS } from './problems.config';
+import { quoted, safeText } from './safe-text';
 import { isListKey, isRecord, subjectOf } from './subject';
 
 type Issue = z.core.$ZodIssue;
@@ -16,7 +17,7 @@ function valueAt(raw: unknown, path: Path): unknown {
 
 /** `parts[3].min[0]` */
 export function pathText(path: Path): string {
-  return path.map((key, index) => (typeof key === 'number' ? `[${key}]` : `${index === 0 ? '' : '.'}${String(key)}`)).join('');
+  return path.map((key, index) => (typeof key === 'number' ? `[${key}]` : `${index === 0 ? '' : '.'}${safeText(String(key), SHOWN_LENGTH)}`)).join('');
 }
 
 /** `min x`, `corner 3 y` or `hole max across`. */
@@ -30,9 +31,12 @@ function labelOf(path: Path): string {
   return words.join(' ');
 }
 
+/** Never what is in a list or an object: a stranger decides how deep that goes. */
 function shown(value: unknown): string {
-  const text = typeof value === 'number' ? String(value) : (JSON.stringify(value) ?? typeof value);
-  return text.length > SHOWN_LENGTH ? `${text.slice(0, SHOWN_LENGTH)}...` : text;
+  if (typeof value === 'string') return quoted(value, SHOWN_LENGTH);
+  if (Array.isArray(value)) return SHOWN_VALUES.list(value.length);
+  if (typeof value === 'object' && value !== null) return SHOWN_VALUES.object;
+  return String(value);
 }
 
 function oneOf(values: readonly unknown[]): string {
@@ -82,9 +86,9 @@ function knownKeys(raw: unknown, path: Path): readonly string[] {
   const last = path.at(-1);
   if (last === undefined) return KNOWN_KEYS.map;
   if (last === 'spawn' || last === 'movement' || last === 'hole') return KNOWN_KEYS[last];
-  const type = String(valueAt(raw, [...path, 'type']));
   if (path[0] === 'signs') return KNOWN_KEYS.signs;
-  return (path[0] === 'zones' ? KNOWN_KEYS.zones : KNOWN_KEYS.parts)[type] ?? [];
+  const type = valueAt(raw, [...path, 'type']);
+  return typeof type === 'string' ? ((path[0] === 'zones' ? KNOWN_KEYS.zones : KNOWN_KEYS.parts)[type] ?? []) : [];
 }
 
 /** A union gives the complaints of each of its options. Those about the kind of value that is there are the ones that help. */
@@ -102,11 +106,10 @@ export function problemAt(raw: unknown, path: Path, toText: (label: string) => s
     return { path: pathText(path), message: `${SUBJECTS.map}: ${toText(labelOf(path))}` };
   }
   const item = valueAt(raw, [list, index]);
-  const known = list === 'signs' ? {} : KNOWN_KEYS[list];
-  const subject = subjectOf(list, index, item, (type) => Object.hasOwn(known, type));
+  const subject = subjectOf(list, index, item);
   const id = isRecord(item) ? item['id'] : undefined;
   return {
-    ...(typeof id === 'string' && id !== '' ? { partId: id } : {}),
+    ...(typeof id === 'string' && id !== '' && safeText(id, LIMITS.id) === id ? { partId: id } : {}),
     path: pathText(path),
     message: `${subject}: ${toText(labelOf(rest))}`,
   };
@@ -119,7 +122,7 @@ function toProblems(issue: Issue, raw: unknown): Problem[] {
   if (issue.code === 'custom') return [problemAt(raw, path, () => issue.message)];
   if (issue.code === 'unrecognized_keys') {
     const known = knownKeys(raw, path);
-    return issue.keys.map((key) => problemAt(raw, [...path, key], () => PROBLEM_TEXT.unknownKey(key, known)));
+    return issue.keys.map((key) => problemAt(raw, [...path, key], () => PROBLEM_TEXT.unknownKey(quoted(key, SHOWN_LENGTH), known)));
   }
   // An empty id is told once.
   if (issue.code === 'invalid_format' && value === '') return [];

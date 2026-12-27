@@ -55,8 +55,8 @@ function edgeOf(map: MapFile, parts: Box | null): Box {
   };
 }
 
-function layAll({ parts }: MapFile): LaidParts {
-  const laid = parts.map(layPart);
+/** Many parts as one, in their order. */
+export function joinParts(laid: readonly LaidParts[]): LaidParts {
   return {
     solids: laid.flatMap(({ solids }) => solids),
     ladders: laid.flatMap(({ ladders }) => ladders),
@@ -64,12 +64,11 @@ function layAll({ parts }: MapFile): LaidParts {
   };
 }
 
-/** A map file as a room of a course. The file has been checked by `readMap`, and `id` is its name without `.json`. */
-export function roomOf(id: RoomId, map: MapFile): RoomDefinition {
+/** The same as `roomOf`, for parts that are laid out already. */
+export function roomWith(id: RoomId, map: MapFile, laid: LaidParts): RoomDefinition {
   const { title, mode, movement, spawn, zones, signs } = map;
   const plan: PresetPlan = typeof movement === 'string' ? PRESET_PLANS[movement] : { settings: movement };
   const prespeed = map.prespeed === undefined ? plan.prespeed : (map.prespeed ?? undefined);
-  const laid = layAll(map);
   const parts = partBounds(laid);
   const killY = map.killY ?? (parts?.min[1] ?? spawn.at[1]) - KILL_ROOM;
   const has = (type: 'start' | 'finish'): boolean => zones.some((zone) => zone.type === type);
@@ -102,6 +101,11 @@ export function roomOf(id: RoomId, map: MapFile): RoomDefinition {
       }
     },
   };
+}
+
+/** A map file as a room of a course. The file has been checked by `readMap`, and `id` is its name without `.json`. */
+export function roomOf(id: RoomId, map: MapFile): RoomDefinition {
+  return roomWith(id, map, joinParts(map.parts.map(layPart)));
 }
 
 /** Everything the game needs to play and draw a map file. */

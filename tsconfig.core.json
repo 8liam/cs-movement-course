@@ -1,0 +1,6 @@
+{
+  // The headless half has to run in Node, so here there is no DOM to lean on.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": ["node"] },
+  "include": ["src/index.ts"]
+}

@@ -20,6 +20,8 @@ function trailOf({ simulator: { room }, surfaces }: Lab, replay: Replay): readon
   const { sandbox } = player;
   const touched: Touch[] = [];
   while (player.step()) {
+    // What it touches on the tick of the finish is behind the end: a search never gets there.
+    if (sandbox.run.phase === 'finished') break;
     const surface = surfaceUnder(surfaces, { body: bodyOf(sandbox.player) });
     const { stage } = sandbox.run;
     const last = touched.at(-1);

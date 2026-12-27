@@ -18,6 +18,9 @@ function isAbove({ min, max }: Box, point: Readonly<Vec3>): boolean {
   return point.x >= min[0] && point.x <= max[0] && point.z >= min[2] && point.z <= max[2];
 }
 
+/** What a run has gathered, with nothing on the clock yet. */
+const NEW_RUN = { ticks: 0, teleports: 0, stage: 0, falls: 0, splits: [] } as const satisfies Omit<RunState, 'phase'>;
+
 export function applyMovement(settings: Settings, movement: MovementSettings): void {
   settings.airAccelerate = movement.airAccelerate;
   settings.autobhop = movement.autobhop;
@@ -37,7 +40,7 @@ export function applyMovement(settings: Settings, movement: MovementSettings): v
 export class Sandbox {
   readonly map: SandboxMap;
   readonly settings: Settings;
-  readonly run: RunState = { phase: 'idle', seconds: 0, teleports: 0, stage: 0, falls: 0 };
+  readonly run: RunState = { phase: 'idle', ...NEW_RUN };
   readonly jumps = new JumpTracker();
   readonly prestrafe = new KztPrestrafe();
   private currentPlayer: PlayerController;
@@ -47,7 +50,7 @@ export class Sandbox {
   private movementOverride: MovementSettings | null = null;
   private checkpoint: Checkpoint | null = null;
   /** The run a player fell out of into the start zone. A teleport goes on with it. */
-  private parkedRun: Pick<RunState, 'seconds' | 'teleports'> | null = null;
+  private parkedRun: Omit<RunState, 'phase'> | null = null;
 
   constructor(map: SandboxMap, events: SandboxEvents = {}) {
     const [first] = map.rooms;
@@ -70,6 +73,16 @@ export class Sandbox {
     return this.currentRoom;
   }
 
+  /** Finished and back in the start. A run begins on the spawn, so the clock waits for that. */
+  get needsRespawn(): boolean {
+    return this.run.phase === 'finished' && this.isAtStart();
+  }
+
+  /** The clock in seconds, exactly: both tick rates are powers of two. */
+  get seconds(): number {
+    return this.run.ticks / this.settings.tickRate;
+  }
+
   private get movement(): MovementSettings {
     return this.movementOverride ?? this.currentRoom.definition.settings;
   }
@@ -80,12 +93,13 @@ export class Sandbox {
 
   /**
    * Movement settings to use in every room, or null to let each room pick its
-   * own. Ends the run and the jump in progress: they began under other settings.
+   * own. Puts the player on the spawn: the run and the jump in progress began
+   * under other settings.
    */
   overrideMovement(movement: MovementSettings | null): void {
-    this.forgetRun();
     this.movementOverride = movement;
     applyMovement(this.settings, this.movement);
+    this.moveToSpawn();
   }
 
   /** Jumps to the start of a room. */
@@ -142,7 +156,8 @@ export class Sandbox {
 
   /**
    * Back to the checkpoint, standing still. The run it was set in goes on, even
-   * after its finish or a fall into the start zone. False without a checkpoint.
+   * after a walk into the start zone. A finished one stays finished. False
+   * without a checkpoint.
    */
   teleport(): boolean {
     const { checkpoint, player, run } = this;
@@ -157,7 +172,12 @@ export class Sandbox {
       player.currEye = player.eyeHeight;
     }
     this.jumps.cancel();
-    if (checkpoint.inStart) return true;
+    if (checkpoint.inStart) {
+      // Back in the start, so the run is over right away, even if this very tick leaves the zone again.
+      if (run.phase === 'running') this.arm();
+      return true;
+    }
+    if (run.phase === 'finished') return true;
     if (this.parkedRun !== null) {
       Object.assign(run, this.parkedRun);
       this.parkedRun = null;
@@ -165,8 +185,6 @@ export class Sandbox {
     } else if (run.phase === 'armed') {
       // The checkpoint was set without a run, so there is none to go on with.
       run.phase = 'idle';
-    } else if (run.phase === 'finished') {
-      run.phase = 'running';
     }
     run.teleports++;
     return true;
@@ -180,13 +198,13 @@ export class Sandbox {
       return;
     }
     this.jumps.beforeTick(player);
-    this.startRules.beforeTick(player);
+    this.startRules.beforeTick(player, this.isAtStart());
     if (this.movement.prestrafe === 'kzt') this.prestrafe.beforeTick(player, dt);
     player.tick(dt);
     this.startRules.afterTick(player, dt, this.isAtStart(), this.currentRoom.definition.prespeed);
     const landed = this.jumps.afterTick(player);
     if (landed) this.scoreJump();
-    this.followPlayer(dt);
+    this.followPlayer();
   }
 
   private scoreJump(): void {
@@ -197,8 +215,10 @@ export class Sandbox {
   }
 
   /** Rooms, zones, clock and falls, from where the player now is. */
-  private followPlayer(dt: number): void {
+  private followPlayer(): void {
     const { origin } = this.player;
+    // First of all, so that no way out of this function loses a tick.
+    this.moveClock();
     if (!isAbove(this.currentRoom.bounds, origin)) {
       this.fall('fell');
       return;
@@ -216,7 +236,20 @@ export class Sandbox {
       this.fall('fell');
       return;
     }
-    this.updateRun(dt);
+    this.updateRun();
+  }
+
+  /** Starts the clock on leaving the start, and counts this tick. */
+  private moveClock(): void {
+    const { run } = this;
+    if (run.phase === 'armed' && !this.isTouching('start')) {
+      run.phase = 'running';
+      // One from an earlier run would skip part of this one.
+      if (this.checkpoint?.inStart === false) this.checkpoint = null;
+      this.parkedRun = null;
+    }
+    if (run.phase === 'running') run.ticks++;
+    if (this.parkedRun !== null) this.parkedRun.ticks++;
   }
 
   /** Back to the start of the stage, or of the room when there is no run in one. */
@@ -248,7 +281,8 @@ export class Sandbox {
     if (touched > run.stage + 1) return false;
     if (touched > run.stage) {
       run.stage = touched;
-      this.events.onStage?.(touched, run.seconds);
+      run.splits = [...run.splits, run.ticks];
+      this.events.onStage?.(touched, this.seconds);
       const stage = this.currentRoom.stages[touched - 1];
       if (stage?.isWarp === true) this.warp(stage.spawn);
     }
@@ -269,43 +303,34 @@ export class Sandbox {
     return this.currentRoom.definition.score === 'time' && this.isTouching('start');
   }
 
-  private updateRun(dt: number): void {
+  /** The start and the finish. */
+  private updateRun(): void {
     const { run } = this;
+    if (run.phase === 'finished') return;
     if (this.isTouching('start')) {
-      this.parkRun(dt);
-      run.phase = 'armed';
-      run.seconds = 0;
-      run.teleports = 0;
-      run.stage = 0;
-      run.falls = 0;
+      this.parkRun();
+      this.arm();
       return;
     }
-    if (run.phase === 'armed') {
-      run.phase = 'running';
-      // One from an earlier run would skip part of this one.
-      if (this.checkpoint?.inStart === false) this.checkpoint = null;
-      this.parkedRun = null;
-    }
     if (run.phase !== 'running') return;
-    run.seconds += dt;
     if (!this.isTouching('finish') || run.stage < this.currentRoom.stages.length) return;
     run.phase = 'finished';
     const { score, id } = this.currentRoom.definition;
     if (score !== 'time') return;
-    const { seconds, teleports, falls } = run;
-    this.events.onScore?.({ roomId: id, value: seconds, teleports, falls });
+    const { teleports, falls } = run;
+    this.events.onScore?.({ roomId: id, value: this.seconds, teleports, falls });
+  }
+
+  private arm(): void {
+    Object.assign(this.run, { phase: 'armed', ...NEW_RUN } satisfies RunState);
   }
 
   /** In the start zone, before the clock goes back to zero. A run with a checkpoint may still go on. */
-  private parkRun(dt: number): void {
-    const { run, parkedRun, checkpoint } = this;
-    if (parkedRun !== null) {
-      parkedRun.seconds += dt;
-      return;
-    }
-    if (run.phase === 'armed' || run.phase === 'idle') return;
+  private parkRun(): void {
+    const { run: { phase, ...gathered }, checkpoint } = this;
+    if (phase !== 'running') return;
     if (checkpoint === null || checkpoint.inStart) return;
-    this.parkedRun = { seconds: run.seconds, teleports: run.teleports };
+    this.parkedRun = gathered;
   }
 
   /** Does the player's hull overlap a zone of this kind in the current room? */
@@ -340,14 +365,16 @@ export class Sandbox {
   }
 
   private moveToSpawn(): void {
-    this.placeAt(this.currentRoom.spawn);
+    this.placeAt(this.currentRoom.spawn, true);
     // The physics compares times, which rounds differently later on. From zero, a run repeats exactly.
     this.player.time = 0;
+    // A jump key held through a restart counts as pressed again, as it does for a new player.
+    this.player.oldJump = false;
     this.forgetRun();
   }
 
-  private placeAt({ at: [x, y, z], yaw, pitch }: Required<Spawn>): void {
-    this.placePlayer([x, y + SPAWN_LIFT, z], yaw, pitch);
+  private placeAt({ at: [x, y, z], yaw, pitch }: Required<Spawn>, isSpawn = false): void {
+    this.placePlayer([x, y + SPAWN_LIFT, z], yaw, pitch, isSpawn);
   }
 
   /**
@@ -355,7 +382,7 @@ export class Sandbox {
    * spawn, so the position is written after it. Both ends of the frame
    * interpolation move too, or the view would sweep across the map.
    */
-  private placePlayer([x, y, z]: Point, yaw: number, pitch: number): void {
+  private placePlayer([x, y, z]: Point, yaw: number, pitch: number, isSpawn = false): void {
     const { player } = this;
     player.respawn();
     for (const target of [player.origin, player.prevPos, player.currPos]) {
@@ -367,16 +394,13 @@ export class Sandbox {
     player.yaw = yaw;
     player.pitch = pitch;
     this.prestrafe.reset(player);
+    this.events.onPlace?.({ yaw, pitch, isSpawn });
   }
 
   private forgetRun(): void {
     this.jumps.cancel();
     this.checkpoint = null;
     this.parkedRun = null;
-    this.run.phase = 'idle';
-    this.run.seconds = 0;
-    this.run.teleports = 0;
-    this.run.stage = 0;
-    this.run.falls = 0;
+    Object.assign(this.run, { phase: 'idle', ...NEW_RUN } satisfies RunState);
   }
 }

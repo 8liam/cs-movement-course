@@ -51,18 +51,19 @@ describe('a map with stages', () => {
     const sandbox = running({ onStage: (stage) => reached.push(stage) });
     placeOnPad(sandbox, 0);
     expect(reached).toEqual([1]);
-    const { seconds } = sandbox.run;
+    const { ticks } = sandbox.run;
     fallDown(sandbox);
     expect(sandbox.player.origin.y).toBeCloseTo(heightOf(0), -1);
     expect(sandbox.run).toMatchObject({ phase: 'running', stage: 1, falls: 1 });
-    expect(sandbox.run.seconds).toBeGreaterThanOrEqual(seconds);
+    // The tick of the fall is on the clock like every other.
+    expect(sandbox.run.ticks).toBe(ticks + 1);
   });
 
   it('starts over after a fall in the first stage', () => {
     const sandbox = running();
     fallDown(sandbox);
     sandbox.tick(TEST_DT);
-    expect(sandbox.run).toMatchObject({ phase: 'armed', seconds: 0, stage: 0, falls: 0 });
+    expect(sandbox.run).toMatchObject({ phase: 'armed', ticks: 0, stage: 0, falls: 0 });
   });
 
   it('counts a pad that someone flies over, and leaves the speed alone', () => {

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { mapWith } from '../testing/map-files';
 import { layMap } from './lay-map';
-import { PHYSICS_VERSION } from './map-file.config';
+import { PHYSICS_VERSION, RULES_VERSION } from '../sandbox/sandbox.config';
 import type { MapFile, MapPart, MapZone } from './map-file.types';
 import { hashInput, mapHash } from './map-hash';
 
@@ -73,9 +73,10 @@ describe('the hash', () => {
     expect(mapHash(layMap(map))).not.toBe(HASH);
   });
 
-  it('changes with the physics and with the edge of the map', () => {
+  it('changes with the physics, the rules and with the edge of the map', () => {
     const room = layMap(BASE);
-    expect(hashInput(room, '0.0.1')).not.toBe(hashInput(room));
+    expect(hashInput(room, { physics: '0.0.1', rules: RULES_VERSION })).not.toBe(hashInput(room));
+    expect(hashInput(room, { physics: PHYSICS_VERSION, rules: RULES_VERSION + 1 })).not.toBe(hashInput(room));
     const { min, max } = room.bounds;
     expect(hashInput({ ...room, bounds: { min, max: [max[0] + 1, max[1], max[2]] } })).not.toBe(hashInput(room));
     expect(hashInput({ ...room, bounds: { min, max: [max[0], max[1] + 1, max[2]] } })).toBe(hashInput(room));

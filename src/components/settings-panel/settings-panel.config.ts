@@ -25,3 +25,6 @@ export const PRESTRAFES: readonly { label: string; prestrafe: Prestrafe }[] = [
 ];
 
 export const SCORE_NOTE = 'Best scores only count with per-room settings. A reload goes back to them.';
+
+export const GHOST = { label: 'Ghost', note: 'Your best run beside you' } as const;
+export const RESTART_NOTE = 'A run has one sensitivity, tick rate and movement. Changing them starts it over.';

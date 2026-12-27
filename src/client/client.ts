@@ -6,6 +6,7 @@ import type { NoticeKind } from '../components/notice/notice.config';
 import { Game } from '../lib/game/game';
 import { courseRooms } from '../lib/hub/course-rooms';
 import { buildMap } from '../lib/map/map';
+import { mapHash } from '../lib/map-file/map-hash';
 import { el } from '../utils/dom';
 import { ROOT_CLASS, SIGN_FONT } from './client.config';
 import type { Course, CourseOptions } from './client.types';
@@ -20,7 +21,8 @@ function findBlocker(): NoticeKind | null {
 
 /**
  * Puts a course on the page and opens its menu. An address that ends in the id of a map, like
- * `/#my-map`, opens that one. On a device that can not play it shows why, and resolves to null.
+ * `/#my-map`, opens that one. One that ends in `#run=` and a replay shows that run. On a device
+ * that can not play it shows why, and resolves to null.
  */
 export async function startCourse({ rooms, title, parent = document.body }: CourseOptions): Promise<Course | null> {
   const map = buildMap(courseRooms(rooms));
@@ -35,10 +37,11 @@ export async function startCourse({ rooms, title, parent = document.body }: Cour
   // The signs in the rooms are painted with this font, so it has to be there first.
   // Without it the fallback font will do.
   await document.fonts.load(SIGN_FONT).catch(() => []);
+  const hashes = new Map(map.rooms.map((room) => [room.definition.id, mapHash(room)] as const));
   const canvas = el('canvas', 'view');
   root.append(canvas);
-  const game = new Game(canvas, root, map, title);
-  game.openRoom(location.hash.slice(1));
+  const game = new Game({ canvas, overlay: root, map, hashes, title });
+  game.openAddress(location.hash);
   return {
     openRoom: (id) => game.openRoom(id),
     dispose: () => {

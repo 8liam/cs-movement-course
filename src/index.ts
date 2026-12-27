@@ -1,5 +1,6 @@
 export type { Box, Convex, Face, Point } from './lib/geometry/geometry.types';
 export { courseRooms } from './lib/hub/course-rooms';
+export { UNIT_RANGE } from './lib/input/view-angles.config';
 export { buildMap, buildRoom } from './lib/map/map';
 export type { BuiltPortal, BuiltRoom, BuiltStage, SandboxMap } from './lib/map/map.types';
 export { emptyMap } from './lib/map-file/empty-map';
@@ -66,4 +67,17 @@ export type {
   ZoneKind,
 } from './lib/room/room.types';
 export { Sandbox } from './lib/sandbox/sandbox';
-export type { JumpState, ResetReason, RunPhase, RunState, SandboxEvents } from './lib/sandbox/sandbox.types';
+export { PHYSICS_VERSION, RULES_VERSION } from './lib/sandbox/sandbox.config';
+export type { JumpState, ResetReason, RunPhase, RunState, SandboxEvents, ScoreEvent } from './lib/sandbox/sandbox.types';
+export { LiveRun } from './lib/replay/live-run';
+export type { Hands, LiveEvents, LiveOptions } from './lib/replay/live-run';
+export { checkBelongs, playReplay } from './lib/replay/play-replay';
+export { judgeRun } from './lib/replay/judge-run';
+export { FILE_ENDING, REPLAY_LIMITS, REPLAY_VERSION } from './lib/replay/replay.config';
+export type { JudgeProblem, ReplayProblem } from './lib/replay/replay.config';
+export type { JudgeOptions, Judgement, PlayOptions, PlayResult, RecorderState, Replay, RunAbout } from './lib/replay/replay.types';
+export { decodeReplay, encodeReplay, fromReplayFile, toReplayFile } from './lib/replay/replay-codec';
+export { ReplayError } from './lib/replay/replay-error';
+export { ReplayPlayer } from './lib/replay/replay-player';
+export type { ReplayHeader } from './lib/replay/replay-schema';
+export { RunRecorder } from './lib/replay/run-recorder';

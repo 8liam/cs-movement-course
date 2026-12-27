@@ -2,7 +2,7 @@ import type { Sandbox } from '../sandbox/sandbox';
 import { FUZZ_HOLD_TICKS, FUZZ_SECONDS, TEST_DT } from './testing.config';
 
 /** Small seeded generator (mulberry32), so a failing walk can be replayed. */
-function seededRandom(seed: number): () => number {
+export function seededRandom(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state + 0x6d2b79f5) | 0;

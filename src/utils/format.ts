@@ -8,8 +8,9 @@ export function whole(value: number): string {
   return WHOLE[Math.max(0, Math.min(LARGEST, Math.round(value)))] ?? '0';
 }
 
+/** Rounds up, so it never says that a run was faster than it was. Every time on the screen goes through here. */
 export function seconds(value: number): string {
-  return value.toFixed(2);
+  return (Math.ceil(value * 100) / 100).toFixed(2);
 }
 
 export function score(value: number, kind: ScoreKind): string {

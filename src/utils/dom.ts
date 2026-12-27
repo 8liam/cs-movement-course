@@ -10,6 +10,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+export function button(className: string, text: string, onClick: () => void): HTMLButtonElement {
+  const node = el('button', className, text);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
+}
+
 /** Text that is written every frame but touches the page only when it changes. */
 export class LiveText {
   readonly node: HTMLElement;

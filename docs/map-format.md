@@ -130,7 +130,7 @@ What the file does not say comes from the rest of it:
 
 A replay and a board belong to one version of a map. The hash is SHA-256, in hex, over one canonical text of everything that decides a run and nothing else:
 
-- the version of the hash itself and the exact version of `@unsurf/cs-movement`
+- the version of the hash itself, the exact version of `@unsurf/cs-movement`, and the version of the rules that the sandbox adds: the clock, stages, falls, checkpoints and the start
 - the movement settings, whether there is a clock, `prespeed`, `checkpoints`, `killY` and `fallsBelow`, with the defaults filled in
 - the spawn, and every solid, ladder and body of water as its bounds and brush planes, in order
 - the zones, with the spawn, `fallsBelow` and `isWarp` of each stage

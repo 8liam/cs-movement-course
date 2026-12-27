@@ -1,3 +1,4 @@
+import { HULL_HALF_WIDTH } from '@unsurf/cs-movement';
 import { describe, expect, it } from 'vitest';
 import { SURF_PRESPEED } from '../room/room.config';
 import type { RoomDefinition } from '../room/room.types';
@@ -27,6 +28,13 @@ function jump(sandbox: Sandbox, speed: number): void {
   player.input.jump = false;
 }
 
+/** So close to the end of the start that one tick leads out of it. */
+function moveToEdge({ player, room }: Sandbox): void {
+  const [zone] = room.zones.start;
+  if (zone === undefined) throw new Error('No start.');
+  player.origin.z = zone.min[2] - HULL_HALF_WIDTH + 1;
+}
+
 describe('the start rules', () => {
   it('keep the speed of a run-up into one jump', () => {
     const sandbox = standing(HOP_ROOM);
@@ -50,5 +58,35 @@ describe('the start rules', () => {
     sandbox.player.velocity.z = -TOO_FAST;
     sandbox.tick(TEST_DT);
     expect(sandbox.player.horizontalSpeed).toBeLessThanOrEqual(SURF_PRESPEED + 0.01);
+  });
+
+  it('take the extra speed of a hop in the very tick that leaves the start', () => {
+    const sandbox = standing(HOP_ROOM);
+    const { player } = sandbox;
+    jump(sandbox, 0);
+    expect(tickUntil(sandbox, 2, () => player.onGround)).not.toBeNull();
+    moveToEdge(sandbox);
+    jump(sandbox, TOO_FAST);
+    expect(player.onGround).toBe(false);
+    expect(sandbox.run).toMatchObject({ phase: 'running', ticks: 1 });
+    expect(player.horizontalSpeed).toBeLessThanOrEqual(HOP_SPEED + 0.01);
+  });
+
+  it('hold a surfer to the prespeed in the tick that leaves, and leave alone what the air gives after it', () => {
+    const sandbox = standing(SURF_ROOM);
+    const { player } = sandbox;
+    jump(sandbox, SURF_PRESPEED);
+    moveToEdge(sandbox);
+    // Straight ahead at the limit, with a strafe to the side: a tick of that gains speed.
+    const ahead = { x: 0, z: -SURF_PRESPEED };
+    Object.assign(player.velocity, ahead);
+    player.yaw = 0;
+    player.input.left = true;
+    sandbox.tick(TEST_DT);
+    expect(sandbox.run).toMatchObject({ phase: 'running', ticks: 1 });
+    expect(player.horizontalSpeed).toBeLessThanOrEqual(SURF_PRESPEED + 0.01);
+    Object.assign(player.velocity, ahead);
+    sandbox.tick(TEST_DT);
+    expect(player.horizontalSpeed).toBeGreaterThan(SURF_PRESPEED + 0.5);
   });
 });

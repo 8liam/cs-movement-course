@@ -48,7 +48,8 @@ describe('the boards on GitHub', () => {
     let [status, body] = [200, fileText(BOARD)];
     const { ask, asked } = server(() => new Response(body, { status }));
     const source = createBoardSource('some/maps', ask, () => time);
-    await source.board(HASH);
+    // The second one does not wait for the first.
+    await Promise.all([source.board(HASH), source.board(HASH)]);
     await source.board(HASH);
     expect(asked).toHaveLength(1);
     time += SOURCE_KEEP_MS;

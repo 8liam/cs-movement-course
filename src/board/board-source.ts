@@ -51,7 +51,7 @@ function parse<Content>(text: string | null, schema: z.ZodMiniType<Content>): Fo
 
 /** Reads boards from a repository on GitHub, which is written as `owner/repository`. Never throws. */
 export function createBoardSource(repository: string, ask: Fetch = (address, options) => fetch(address, options), now: () => number = Date.now): BoardSource {
-  const boards = new Map<string, { readonly until: number; readonly found: Found<Board> }>();
+  const boards = new Map<string, { readonly until: number; readonly found: Promise<Found<Board>> }>();
 
   async function get<Content>(path: string, limit: number, schema: z.ZodMiniType<Content>): Promise<Found<Content>> {
     try {
@@ -69,15 +69,20 @@ export function createBoardSource(repository: string, ask: Fetch = (address, opt
     }
   }
 
+  async function getBoard(hash: string): Promise<Found<Board>> {
+    const found = await get(`${BOARDS_FOLDER}/${hash}`, BOARD_LIMITS.boardFile, boardSchema);
+    // No answer may be over in a moment. Anything else stays the same for a while.
+    if (!found.ok && found.reason === 'offline') boards.delete(hash);
+    return found.ok && found.value.hash !== hash ? { ok: false, reason: 'broken' } : found;
+  }
+
   return {
-    board: async (hash) => {
+    board: (hash) => {
       const kept = boards.get(hash);
       if (kept !== undefined && kept.until > now()) return kept.found;
-      const found = await get(`${BOARDS_FOLDER}/${hash}`, BOARD_LIMITS.boardFile, boardSchema);
-      const checked: Found<Board> = found.ok && found.value.hash !== hash ? { ok: false, reason: 'broken' } : found;
-      // No answer may be over in a moment. Anything else stays the same for a while.
-      if (checked.ok || checked.reason !== 'offline') boards.set(hash, { until: now() + SOURCE_KEEP_MS, found: checked });
-      return checked;
+      const found = getBoard(hash);
+      boards.set(hash, { until: now() + SOURCE_KEEP_MS, found });
+      return found;
     },
     run: (hash, list, person) => get(`${RUNS_FOLDER}/${hash}/${list}/${person}`, BOARD_LIMITS.runFile, runFileSchema),
     formAddress: (map) => `${SITE_ADDRESS}/${repository}/issues/new?${new URLSearchParams({ template: FORM_FILE, title: FORM_TITLE + map, map }).toString()}`,

@@ -85,6 +85,8 @@ const { finished, seconds } = playReplay(buildRoom(first), replay, { hash });
 
 `hash` is the hash of the map you expect. A replay of another map or another version of the physics is an error. A run that finishes proves that its keys lead to the finish. It does not prove that a person pressed them.
 
+`playReplay` is for watching. For a leaderboard use `judgeRun(room, replay, { hash })`, which also refuses what the game would never record, and says why.
+
 ## Work on it
 
 | Command | What it does |

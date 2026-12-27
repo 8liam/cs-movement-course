@@ -9,15 +9,16 @@ It proves that the inputs lead to the finish by the rules, and how many ticks it
 - The view in the game is always `base + counts * unit`, in degrees. `base` is the yaw and pitch that a spawn, a stage, a gate or a teleport set, `counts` is a whole number, and `unit` is the degrees for one count of the mouse. The game plays with exactly that value. Fractions of a count that a browser reports are carried over to the next move.
 - Pitch stops at the last whole count inside 89 degrees up and down.
 - `unit` comes from the sensitivity when the run starts. Changing the sensitivity, the tick rate or the movement settings puts the player back on the spawn.
-- The game and a replay go through the same code for a tick (`RunDriver`), in the same order: the turn, the checkpoint, the teleport, then the physics with the keys. So in the game a checkpoint or teleport waits for the next tick, and a tick takes one of them.
+- The game and a replay go through the same code for a tick (`RunDriver`), in the same order: the turn, the checkpoint, the teleport, then the physics with the keys. So in the game a checkpoint or teleport waits for the next tick, and each tick takes one command. Two presses take two ticks, in their order.
 - Being put on the spawn leaves nothing behind of what came before. A jump key that is still held counts as pressed again.
+- The rules that the sandbox adds to the physics have a number, `RULES_VERSION` in `src/lib/sandbox/sandbox.config.ts`: the clock, stages, gates, falls, checkpoints and the start rules. It goes up when the same keys would give another result, and it is part of the hash of a map. So a change of the rules gives every map a new hash, and old replays and boards stay with the old one.
 - A map is a physics world of its own at its own origin, and is laid out without the functions that differ between browsers. See [map-format.md](map-format.md).
 
 ## When it is recorded
 
-From the last time the player was put on the spawn to the tick of the finish. Every restart begins a new one. A fall back to a stage, a checkpoint and a teleport are part of the run. Only maps that are scored by time are recorded.
+From the last time the player was put on the spawn to the tick of the finish. Every restart begins a new one. After a finish the start does not start the clock again until the player was on the spawn (R, a reset or the menu), so every time that counts has a replay. A fall back to a stage, a checkpoint and a teleport are part of the run. Only maps that are scored by time are recorded.
 
-Past the limit of ticks nothing is kept, and the game says so. The clock goes on.
+Past the limit of ticks nothing is kept, and the game says so. The clock goes on, but such a run is no score and no best. The same goes for a page that can not make the hash of a map: browsers only do that on https and localhost.
 
 ## What is in it
 
@@ -36,13 +37,19 @@ A header, as JSON. A key that is not in this list is an error:
 
 Then three tracks, one after the other. Each covers exactly `ticks` ticks:
 
-- **Keys.** Pairs of varints: how many ticks, and the keys held in them as bits. forward 1, back 2, left 4, right 8, jump 16, duck 32, walk 64, set checkpoint 128, teleport 256. The last two act once in every tick that has them, before its physics. In a map without checkpoints they do nothing.
+- **Keys.** Pairs of varints: how many ticks, and the keys held in them as bits. forward 1, back 2, left 4, right 8, jump 16, duck 32, walk 64, set checkpoint 128, teleport 256. The last two act once in every tick that has them, before its physics. The game writes at most one of them in a tick, and none in a map without checkpoints. There they do nothing when a replay is watched, and `judgeRun` refuses it.
 - **Yaw.** For each tick one varint. 0 is no turn. Anything else is the turn in counts minus the turn of the last tick that had one, as zigzag, plus 1. Positive turns left.
 - **Pitch.** The same. Positive turns up.
 
 A varint has seven bits in each byte, lowest first, and at most four bytes. Each number has one spelling: zeros in front are an error. Zigzag makes 0, -1, 1, -2, 2 into 0, 1, 2, 3, 4.
 
 A varint with the length of the header, the header and the tracks are one block of bytes. It is compressed with raw deflate, and the CRC-32 of the compressed bytes follows as four bytes, lowest first. The CRC finds a link that was cut off or mistyped before anything is unpacked. It is no protection against someone who means harm. All of it is written as base64url without padding where text is needed. In a file it is `{ "format": "cs-movement-course/replay", "version": 1, "data": "..." }`, and the name ends in `.replay.json`. In a link it is the part after `#run=`.
+
+A JSON object should not have the same key twice. If the header or the file does, the last one counts, as in `JSON.parse`, and nothing says so. Use the header that `decodeReplay` gives and never search the text for a value.
+
+## Changing the format
+
+Any new key, bit or track needs a new `version`. A reader looks at the version first and picks the decoder that belongs to it. A decoder never guesses: what it does not know is an error. A version that is newer than the reader is an error that says to update. The file around a replay has a `version` of its own, with the same rule.
 
 ## Reading one from a stranger
 
@@ -56,9 +63,39 @@ A varint with the length of the header, the header and the tracks are one block 
 
 ## The time
 
-The official time is the clock in ticks: from the tick in which the player leaves the start, to the tick that reaches the finish, both counted. Divided by the tick rate it is the seconds the game shows, without rounding. Walking back into the start and teleporting out of it goes on with the same run, and that time counts too.
+The official time is the clock in ticks. It is continuous: the tick in which the player leaves the start counts, the tick that reaches the finish counts, and every tick between them counts exactly once. A tick with a fall, a gate, a teleport, a reset zone or a new stage is a tick like any other.
 
-`playReplay` also gives the clock at each stage, the falls, the teleports, the tick in which the clock started, and a checksum over the position, speed and view after every tick. Two plays with the same checksum went the same way.
+- Walking back into the start ends the run. With a checkpoint from that run the player can teleport out and goes on with it: stage, falls, splits and teleports are as they were, and the ticks in the start are on the clock.
+- A stage or a finish that is touched in the tick that leaves the start counts.
+- The speed limits of the start hold for the tick that leaves it too. Speed gained in the air after that tick is the player's.
+- The clock at a stage has the tick in it that reached the stage.
+
+Seconds are ticks divided by the tick rate, which a computer does exactly for 64 and 128. The game shows two digits and always rounds up, so no run looks faster than it was. Compare ticks and not the digits.
+
+`playReplay` also gives the clock at each stage, the falls, the teleports, the tick in which the clock started, and a checksum over the position, speed and view after every tick. The checksum is for finding differences, such as a browser that plays a run in another way. It has 32 bits and anyone can compute it, so it proves nothing.
+
+## Boards
+
+`judgeRun(room, replay, { hash })` decides whether a run may stand on a board. `hash` is the hash of `room`, which the board makes itself. It never comes from the replay. `playReplay` is for watching, and lets more through.
+
+The answer is `{ ok: true, ticks, tickRate, teleports, falls, stages, checksum }`, or `{ ok: false, reason, message }`:
+
+| `reason` | What is wrong |
+| --- | --- |
+| `broken` | `decodeReplay` would not have given this replay |
+| `other-map` | Another hash |
+| `other-physics` | Another version of the physics |
+| `own-movement` | It has a `movement`, even if it is the one of the map |
+| `sensitivity` | A `unit` that the sensitivity setting can not make: under 0.0022 or over 0.176 |
+| `no-clock` | The map has no start or no finish, or is not scored by time |
+| `no-checkpoints` | A checkpoint or teleport in a map that has none |
+| `two-commands` | A checkpoint and a teleport in the same tick |
+| `no-finish` | The keys do not lead to the finish |
+| `left-over` | There are ticks after the finish |
+
+There is no limit on how fast the view turns. Fast flicks are legal.
+
+64 and 128 ticks have boards of their own: the physics goes differently, and ticks of one are not ticks of the other. `tickRate` says which board a run is for.
 
 ## How long a link gets
 

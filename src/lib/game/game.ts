@@ -1,3 +1,4 @@
+import { createBoardSource } from '../../board/board-source';
 import { CHECKPOINT_TEXT } from '../../components/checkpoint-panel/checkpoint-panel.config';
 import { Hud } from '../../components/hud/hud.component';
 import type { FrameStats } from '../../components/hud/hud.component';
@@ -38,6 +39,7 @@ import { bestOf, keepBest, loadSaved, storeSaved } from '../storage/storage';
 import type { PersonalSettings, RoomBest } from '../storage/storage';
 import { aimView, startView } from './aim-view';
 import { REVOKE_MS, RUN_IN_ADDRESS, fileNameOf } from './game.config';
+import { Leaderboard } from './leaderboard';
 import { RoomPreviews } from './room-previews';
 import { describeMovement, describeScore } from './run-text';
 import { RunShelf, readRun } from './run-shelf';
@@ -65,6 +67,12 @@ function problemOf(error: unknown): string {
   return error instanceof ReplayError ? error.message : REPLAY_MESSAGES.broken;
 }
 
+/** The other page gets no hold of this one. */
+function openPage(address: string): void {
+  const page = window.open(address, '_blank');
+  if (page !== null) page.opener = null;
+}
+
 export interface GameOptions {
   readonly canvas: HTMLCanvasElement;
   readonly overlay: HTMLElement;
@@ -72,6 +80,8 @@ export interface GameOptions {
   /** The hash of each room, by its id. A room without one plays, but keeps no runs. */
   readonly hashes: ReadonlyMap<RoomId, string>;
   readonly title: string;
+  /** The repository with the boards, as `owner/repository`. False for none. */
+  readonly leaderboard: string | false;
 }
 
 /** Ties the headless sandbox to the page: frames, mouse, keys, menu and HUD. */
@@ -86,6 +96,7 @@ export class Game {
   private readonly menu: Menu;
   private readonly panel: SettingsPanel;
   private readonly runPanel: RunPanel;
+  private readonly leaderboard: Leaderboard;
   private readonly keys = new KeyState();
   private readonly mouse = new MouseLook();
   private readonly guard = new ShortcutGuard(browserPage());
@@ -106,7 +117,7 @@ export class Game {
   private picturesDue = true;
   private isDisposed = false;
 
-  constructor({ canvas, overlay, map, hashes, title }: GameOptions) {
+  constructor({ canvas, overlay, map, hashes, title, leaderboard }: GameOptions) {
     this.canvas = canvas;
     this.map = map;
     this.hashes = hashes;
@@ -138,6 +149,17 @@ export class Game {
       onSave: (run) => this.saveFile(run),
       onOpen: (file) => void this.openFile(file),
     });
+    this.leaderboard = new Leaderboard(leaderboard === false ? null : createBoardSource(leaderboard), {
+      say: (message) => this.menu.say(message),
+      watch: (run) => {
+        // The menu may be gone by the time the run is there.
+        if (this.mode === 'menu' && !this.isDisposed) this.startWatching(run);
+      },
+      onRival: () => this.haunt(),
+      tickRate: () => this.saved.personal.tickRate,
+      copy: (text) => navigator.clipboard.writeText(text),
+      open: openPage,
+    });
     this.view = startView(this.sandbox);
     this.previews = new RoomPreviews(map, this.stage, canvas);
     this.menu = new Menu({
@@ -146,6 +168,7 @@ export class Game {
       pictureOf: (id) => this.previews.canvasOf(id),
       settingsPanel: this.panel.root,
       runPanel: this.runPanel.root,
+      boardPanel: this.leaderboard.panel.root,
       handlers: { onPlay: () => this.play(), onRoom: (id) => this.playRoom(id) },
     });
     overlay.append(this.hud.root, this.menu.root);
@@ -208,6 +231,7 @@ export class Game {
   private showMenu(): void {
     this.menu.show(this.sandbox.room.definition.id, (room) => this.bestOf(room).pro);
     this.runPanel.show(this.shelf.of(this.hashOf(this.sandbox.room)));
+    void this.leaderboard.enter(this.sandbox.room, this.hashOf(this.sandbox.room));
   }
 
   /** Starts once the browser hands over the mouse (see onLockChange). */
@@ -464,6 +488,7 @@ export class Game {
     this.ghost = null;
     this.hud.showWatchHint(false);
     const hash = this.hashOf(room);
+    void this.leaderboard.enter(room, hash);
     if (hash !== undefined) await this.shelf.load(room, hash);
     if (room === this.sandbox.room) this.showRuns();
   }
@@ -484,15 +509,17 @@ export class Game {
     const runs = this.shelf.of(this.hashOf(this.sandbox.room));
     this.hud.showWatchHint(runs.best !== null);
     this.runPanel.show(runs);
+    this.leaderboard.showOwn(runs);
     this.haunt();
   }
 
-  /** The best run as a ghost, unless the player wants none. */
+  /** The run that the player picked to race as a ghost, or else their best one, unless they want none. */
   private haunt(): void {
     const { room } = this.sandbox;
-    const { best } = this.shelf.of(this.hashOf(room));
-    const lead = best?.result.firstTickRunning ?? null;
-    this.ghost = best === null || lead === null || !this.saved.personal.ghost ? null : new Ghost(room, best.replay, lead);
+    const hash = this.hashOf(room);
+    const run = this.leaderboard.rivalIn(hash) ?? (this.saved.personal.ghost ? this.shelf.of(hash).best : null);
+    const lead = run?.result.firstTickRunning ?? null;
+    this.ghost = run === null || lead === null ? null : new Ghost(room, run.replay, lead);
   }
 
   private toggleWatching(): void {

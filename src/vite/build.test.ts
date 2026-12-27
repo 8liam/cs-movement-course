@@ -57,6 +57,18 @@ it('puts each map into a file of its own, and the title on the page', async () =
   expect(files.get('index.html')).toContain('<title>A &lt;b&gt; &amp; &quot;c&quot;</title>');
 });
 
+async function codeWith(config: string): Promise<string> {
+  await writeFile(join(folder.root, 'course.config.ts'), `export default ${config};\n`);
+  return [...(await buildProject()).files.values()].join('\n');
+}
+
+it('has the leaderboard of the settings, or none', async () => {
+  expect(await codeWith('{ title: "A", leaderboard: "someone/their-maps" }')).toContain('someone/their-maps');
+  const text = await codeWith('{ title: "A", leaderboard: false }');
+  expect(text).not.toContain('someone/their-maps');
+  expect(text).not.toContain('cs-movement-maps');
+});
+
 it('uses the page of the owner when there is one', async () => {
   await writeFile(join(folder.root, 'index.html'), '<p>Mine</p><script type="module" src="/@cs-movement-course/page.js"></script>');
   const { files, modules } = await buildProject();

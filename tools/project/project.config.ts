@@ -19,5 +19,7 @@ export const EDITING_TRACES = ['/__cs-movement-course/maps', 'x-cs-movement-cour
 export const FIRST_PORT = 4710;
 export const PORTS_EACH = 10;
 
+/** Where a site looks for its leaderboard. */
+export const BOARD_ADDRESSES = 'https://raw.githubusercontent.com/**';
 /** The id of a copy of the map "Saved in the browser". */
 export const COPY_ID = 'saved-in-the-browser-copy';

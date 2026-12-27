@@ -6,7 +6,8 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     client: 'src/client/client.ts',
-    // The command and the plugin run in Node. What the plugin puts on a page are the three after it.
+    // The boards, the command and the plugin run in Node. What the plugin puts on a page are the three after it.
+    board: 'src/board/board.ts',
     cli: 'src/cli/cli.ts',
     vite: 'src/vite/vite.ts',
     page: 'src/page/page.ts',

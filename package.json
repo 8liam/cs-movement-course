@@ -28,6 +28,10 @@
       "types": "./dist/client.d.ts",
       "default": "./dist/client.js"
     },
+    "./board": {
+      "types": "./dist/board.d.ts",
+      "default": "./dist/board.js"
+    },
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"
@@ -55,6 +59,7 @@
     "browsers": "node tools/browsers/run.ts",
     "e2e:project": "node tools/project/run.ts",
     "e2e:editor": "node tools/editor-tour/run.ts",
+    "e2e:board": "node tools/board/run.ts",
     "prepack": "npm run build"
   },
   "dependencies": {

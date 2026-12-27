@@ -13,6 +13,7 @@ export interface MenuOptions {
   readonly pictureOf: (id: RoomId) => HTMLCanvasElement;
   readonly settingsPanel: HTMLElement;
   readonly runPanel: HTMLElement;
+  readonly boardPanel: HTMLElement;
   readonly handlers: MenuHandlers;
 }
 

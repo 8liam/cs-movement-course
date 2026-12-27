@@ -40,13 +40,14 @@ npx --package=./cs-movement-course-0.0.0.tgz cs-movement-course ../my-map --pack
 
 ## The package
 
-There are four entries to use, and the command `cs-movement-course`. (`page` and `workshop` are what the plugin puts on a page.)
+There are five entries to use, and the command `cs-movement-course`. (`page` and `workshop` are what the plugin puts on a page.)
 
 | Import | Runs in | What it has |
 | --- | --- | --- |
 | `cs-movement-course` | Node and browsers | Building maps and simulating them, tick by tick. No DOM and no three.js |
 | `cs-movement-course/client` | Browsers, through a bundler such as Vite | `startCourse`, which puts the whole game on the page |
 | `cs-movement-course/editor` | Browsers, through a bundler | `startEditor`, the map editor. A project has it by itself while you work on it, and a finished site never does |
+| `cs-movement-course/board` | Node | Judges runs from GitHub issues and keeps [leaderboards](docs/leaderboard.md) as files |
 | `cs-movement-course/vite` | Node | `course()`, the Vite plugin that makes a site from a folder of maps |
 
 ### Map files
@@ -130,6 +131,12 @@ A replay of another map or another version of the physics is an error. A run tha
 
 `playReplay` is for watching. For a leaderboard use `judgeRun(room, replay, { hash })`, which also refuses what the game would never record, and says why.
 
+## Leaderboard
+
+A site shows the best runs of each map that is in [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps). You can watch them, race one as a ghost, and submit your own with a GitHub account. A workflow there plays every run again before it gets a place. That proves that the keys lead to the finish, not that a person pressed them.
+
+`leaderboard` in `course.config.ts` names another repository, or is `false` for none. [docs/leaderboard.md](docs/leaderboard.md) says how it works and what it does not stop.
+
 ## Work on it
 
 | Command | What it does |
@@ -141,6 +148,7 @@ A replay of another map or another version of the physics is an error. A run tha
 | `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes and random play. It uses the browsers that Playwright has installed. One that is missing is an error. `npm run browsers -- --browsers chromium,firefox` runs only those |
 | `npm run build` | The package, in `dist/` |
 | `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, and saves a map. Takes about 10 seconds |
+| `npm run e2e:board` | Builds a site with a leaderboard, and watches, races, plays and submits a run in Chromium. GitHub is never asked. Takes about 20 seconds |
 
 `/leaks.html` in the playground rebuilds a map 200 times and says whether GPU memory grew.
 

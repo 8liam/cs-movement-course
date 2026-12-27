@@ -602,6 +602,51 @@
     background: #fff;
   }
 
+  .board {
+    width: min(620px, 100%);
+  }
+
+  .board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .board-head h2 {
+    margin-right: 10px;
+    font-size: 24px;
+    line-height: 1.1;
+    font-weight: 600;
+  }
+
+  .board-runs {
+    list-style: none;
+  }
+
+  .board-runs .run {
+    margin-bottom: 4px;
+  }
+
+  .run > .board-name {
+    min-width: 190px;
+    overflow-wrap: anywhere;
+  }
+
+  .run > .board-time {
+    min-width: 74px;
+    text-align: right;
+  }
+
+  .board-submit:empty {
+    display: none;
+  }
+
+  .board a {
+    color: inherit;
+  }
+
   .message:not(:empty) {
     order: 1;
     max-width: 60ch;
@@ -613,7 +658,7 @@
     display: none;
   }
 
-  .sheet:has(.message:not(:empty)) :is(.actions, .runs) {
+  .sheet:has(.message:not(:empty)) :is(.actions, .runs, .board) {
     order: 2;
   }
 

@@ -8,10 +8,9 @@ const SOURCES = import.meta.glob<string>(['../{geometry,hub,map,map-file,replay,
 });
 /**
  * Browsers differ in the last digits of these, so a replay would drift. The
- * library has a sin and cos that do not. Math.atan2 may stay: it only sorts
- * the corners of a face.
+ * library has a sin and cos that do not.
  */
-const ENGINE_DEPENDENT = /Math\.(a?sinh?|a?cosh?|tanh?|exp|expm1|log\w*|pow|cbrt|hypot)\(/;
+const ENGINE_DEPENDENT = /Math\.(a?sinh?|a?cosh?|a?tanh?|atan2|exp|expm1|log\w*|pow|cbrt|hypot)\(/;
 const LEAST_FILES = 30;
 const ALLOWED_IMPORT = /^(@unsurf\/cs-movement|zod(\/mini)?|@noble\/hashes\/[\w.-]+|\.\/[\w.-]+|\.\.\/(geometry|hub|map|map-file|replay|room|sandbox)\/[\w.-]+|\.\.\/input\/view-angles(\.config)?)$/;
 

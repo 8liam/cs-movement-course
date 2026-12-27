@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import type { Board } from './board-file';
+import { fileText } from './board-file';
+import { BOARD_LIMITS } from './board-file.config';
+import { createBoardSource } from './board-source';
+import type { Fetch } from './board-source';
+import { SOURCE_KEEP_MS } from './board-source.config';
+import { makeBoard } from './make-board';
+
+const HASH = 'a'.repeat(64);
+const BOARD = makeBoard('hops', HASH, []);
+
+/** Answers with this, and keeps what it was asked. */
+function server(answer: () => Response | Promise<Response>): { readonly ask: Fetch; readonly asked: string[]; readonly options: RequestInit[] } {
+  const asked: string[] = [];
+  const options: RequestInit[] = [];
+  return {
+    asked,
+    options,
+    ask: async (address, option) => {
+      asked.push(address);
+      options.push(option);
+      return answer();
+    },
+  };
+}
+
+function withEntry(entry: Record<string, unknown>): unknown {
+  const good = { user: { id: 1, login: 'a' }, ticks: 10, falls: 0, teleports: 0, issue: 1, day: '2026-12-27' };
+  return { ...BOARD, lists: { ...BOARD.lists, '64': { count: 1, runs: [{ ...good, ...entry }] } } };
+}
+
+describe('the boards on GitHub', () => {
+  it('are asked for by hash, without anything about the player', async () => {
+    const { ask, asked, options } = server(() => new Response(fileText(BOARD)));
+    const source = createBoardSource('some/maps', ask);
+    expect(await source.board(HASH)).toEqual({ ok: true, value: BOARD });
+    await source.run(HASH, '64-teleports', 5);
+    expect(asked).toEqual([
+      `https://raw.githubusercontent.com/some/maps/main/boards/${HASH}.json`,
+      `https://raw.githubusercontent.com/some/maps/main/runs/${HASH}/64-teleports/5.json`,
+    ]);
+    expect(options[0]).toMatchObject({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' });
+  });
+
+  it('are kept for five minutes, also when there is none, and asked for again after no answer', async () => {
+    let time = 0;
+    let [status, body] = [200, fileText(BOARD)];
+    const { ask, asked } = server(() => new Response(body, { status }));
+    const source = createBoardSource('some/maps', ask, () => time);
+    await source.board(HASH);
+    await source.board(HASH);
+    expect(asked).toHaveLength(1);
+    time += SOURCE_KEEP_MS;
+    [status, body] = [429, ''];
+    expect(await source.board(HASH)).toEqual({ ok: false, reason: 'offline' });
+    [status, body] = [404, '404: Not Found'];
+    expect(await source.board(HASH)).toEqual({ ok: false, reason: 'missing' });
+    expect(await source.board(HASH)).toEqual({ ok: false, reason: 'missing' });
+    expect(asked).toHaveLength(3);
+  });
+
+  it('are offline when nobody answers', async () => {
+    const source = createBoardSource('some/maps', () => Promise.reject(new TypeError('Failed to fetch')));
+    expect(await source.board(HASH)).toEqual({ ok: false, reason: 'offline' });
+  });
+
+  const other: Board = { ...BOARD, hash: 'b'.repeat(64) };
+  it.each<readonly [string, unknown]>([
+    ['another board', other],
+    ['another version', { ...BOARD, version: 2 }],
+    ['HTML as a name', withEntry({ user: { id: 1, login: '<img src=x>' } })],
+    ['a path as a person', withEntry({ user: { id: '../1', login: 'a' } })],
+    ['no time', withEntry({ ticks: 0 })],
+    ['a map with a path in it', { ...BOARD, map: '../x' }],
+    ['no lists', { ...BOARD, lists: {} }],
+    ['nothing', null],
+  ])('are broken with %s', async (_, content) => {
+    const source = createBoardSource('some/maps', server(() => new Response(JSON.stringify(content))).ask);
+    expect(await source.board(HASH)).toEqual({ ok: false, reason: 'broken' });
+  });
+
+  it('are broken when they are no JSON, or too large, and then are not read to the end', async () => {
+    const page = createBoardSource('some/maps', server(() => new Response('<html>')).ask);
+    expect(await page.board(HASH)).toEqual({ ok: false, reason: 'broken' });
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        sent += 65_536;
+        controller.enqueue(new Uint8Array(65_536).fill(32));
+      },
+    });
+    const source = createBoardSource('some/maps', server(() => new Response(endless)).ask);
+    expect(await source.board(HASH)).toEqual({ ok: false, reason: 'broken' });
+    expect(sent).toBeLessThan(BOARD_LIMITS.boardFile * 2);
+  });
+
+  it('have a form with the map filled in', () => {
+    const address = new URL(createBoardSource('some/maps').formAddress('hops'));
+    expect(address.origin + address.pathname).toBe('https://github.com/some/maps/issues/new');
+    expect(Object.fromEntries(address.searchParams)).toEqual({ template: 'run.yml', title: 'Run on hops', map: 'hops' });
+  });
+});

@@ -42,6 +42,7 @@ export class SaveKeeper {
   /** How many of them are in the file. */
   private savedChanges = 0;
   private isSaving = false;
+  private writing: Promise<void> = Promise.resolve();
   private isDisposed = false;
 
   constructor(options: SaveOptions) {
@@ -92,7 +93,15 @@ export class SaveKeeper {
       this.finish();
       return;
     }
-    await this.write(text);
+    this.writing = this.write(text);
+    await this.writing;
+  }
+
+  /** Saves, and waits for it, also when it was busy with that. Is all work of the person in the file then? */
+  async flush(): Promise<boolean> {
+    if (this.isSaving) await this.writing;
+    await this.save();
+    return !this.hasOwnWork;
   }
 
   /** Writes the copy in the browser now. For a page that is about to go away. */

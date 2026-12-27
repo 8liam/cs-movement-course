@@ -96,7 +96,7 @@ export function changeCommands({ editor, viewport, say }: Workbench): readonly C
     { id: 'duplicate', group: 'Change', does: 'Duplicate, right behind it', keys: [{ key: 'd', command: true }], run: duplicate },
     { ...copying, id: 'copy', does: 'Copy. Works between maps and in messages', keys: [{ key: 'c', command: true }] },
     { ...copying, id: 'cut', does: 'Cut', keys: [{ key: 'x', command: true }] },
-    { ...copying, id: 'paste', does: 'Paste under the pointer', keys: [{ key: 'v', command: true }] },
+    { ...copying, id: 'paste', does: 'Paste under the pointer', keys: [{ key: 'v', command: true, shift: false }] },
     { ...copying, id: 'paste-there', does: 'Paste in the same place', keys: [{ key: 'v', command: true, shift: true }] },
     { id: 'delete', group: 'Change', does: 'Delete', keys: [{ code: 'Delete' }, { code: 'Backspace' }], run: remove },
     { id: 'earlier', group: 'Change', does: 'Earlier in the list. For stages: played earlier', keys: [{ code: 'Comma' }], shownKeys: ',', run: reorder(-1) },

@@ -1,5 +1,6 @@
 import type { BuiltRoom } from '../map/map.types';
 import { PHYSICS_VERSION } from '../replay/replay.config';
+import { RULES_VERSION } from '../sandbox/sandbox.config';
 
 /**
  * Stands in for the `mapHash` of map files, and goes when that is there. SHA-256
@@ -9,6 +10,7 @@ export async function roomHash({ definition, spawn, bounds, solids, ladders, wat
   const { settings, prespeed = null, checkpoints = false, killY, lowest = null, score } = definition;
   const text = JSON.stringify([
     PHYSICS_VERSION,
+    RULES_VERSION,
     [settings.airAccelerate, settings.autobhop, settings.bhopSpeedClamp, settings.prestrafe, settings.stamina],
     [prespeed, checkpoints, killY, lowest, score],
     [spawn.at, spawn.yaw, spawn.pitch, bounds.min, bounds.max],

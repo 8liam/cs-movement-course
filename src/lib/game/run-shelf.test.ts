@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildRoom } from '../map/map';
 import type { BuiltRoom } from '../map/map.types';
 import { LiveRun } from '../replay/live-run';
 import type { Replay } from '../replay/replay.types';
 import { KZ_MOVEMENT } from '../room/room.config';
 import type { RoomDefinition } from '../room/room.types';
+import { RULES_VERSION } from '../sandbox/sandbox.config';
 import { ReplayStore } from '../storage/replay-store';
 import { PLAIN_ROOM } from '../testing/fixtures';
 import { roomHash } from './room-hash';
@@ -39,6 +40,11 @@ function run(room: BuiltRoom, hash: string, { slow = false, own = false } = {}):
 }
 
 describe('RunShelf', () => {
+  afterEach(() => {
+    vi.doUnmock('../sandbox/sandbox.config');
+    vi.resetModules();
+  });
+
   it('keeps the fastest run beyond the page, and the last one until then', async () => {
     const entries = new Map<string, string>();
     const store = new ReplayStore(() => ({
@@ -79,5 +85,16 @@ describe('RunShelf', () => {
     const hash = await roomHash(buildRoom(SHORT));
     expect(await roomHash(buildRoom({ ...SHORT, title: 'Other' }))).toBe(hash);
     expect(await roomHash(buildRoom({ ...SHORT, killY: -300 }))).not.toBe(hash);
+  });
+
+  it('has another hash under other rules', async () => {
+    const room = buildRoom(SHORT);
+    vi.resetModules();
+    vi.doMock('../sandbox/sandbox.config', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../sandbox/sandbox.config')>()),
+      RULES_VERSION: RULES_VERSION + 1,
+    }));
+    const { roomHash: underOtherRules } = await import('./room-hash');
+    expect(await underOtherRules(room)).not.toBe(await roomHash(room));
   });
 });

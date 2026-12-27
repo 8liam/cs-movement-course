@@ -1,0 +1,54 @@
+import type { MovementSettings } from './room.types';
+
+export const WALL_THICKNESS = 16;
+export const FLOOR_THICKNESS = 16;
+export const DOOR_WIDTH = 128;
+export const DOOR_HEIGHT = 128;
+/** Text floats this far off its surface so the two never flicker. */
+export const LABEL_LIFT = 0.5;
+export const LABEL_SIZE = 24;
+
+/** What a map is about. */
+export const MODES = ['bhop', 'surf', 'kz'] as const;
+
+/** The id of the generated hall. No map may use it. */
+export const HUB_ID = 'hub';
+
+/** Auto-bhop servers: strong air control, no speed cap. */
+export const FREE_MOVEMENT = {
+  airAccelerate: 100,
+  autobhop: true,
+  bhopSpeedClamp: false,
+  prestrafe: 'free',
+  stamina: false,
+} as const satisfies MovementSettings;
+
+/** What surf timers let a player start with. */
+export const SURF_PRESPEED = 260;
+
+/** The library's defaults, tuned like a KZ server. */
+export const KZ_MOVEMENT = {
+  airAccelerate: 100,
+  autobhop: true,
+  bhopSpeedClamp: true,
+  prestrafe: 'free',
+  stamina: false,
+} as const satisfies MovementSettings;
+
+/** GOKZ's KZTimer mode, with auto bhop. Hops keep up to 380 u/s and ladders climb at 200. */
+export const KZT_MOVEMENT = {
+  airAccelerate: 100,
+  autobhop: true,
+  bhopSpeedClamp: false,
+  prestrafe: 'kzt',
+  stamina: false,
+} as const satisfies MovementSettings;
+
+/** What a stock CS:GO server runs. */
+export const STOCK_MOVEMENT = {
+  airAccelerate: 12,
+  autobhop: false,
+  bhopSpeedClamp: true,
+  prestrafe: 'off',
+  stamina: true,
+} as const satisfies MovementSettings;

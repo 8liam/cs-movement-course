@@ -189,6 +189,10 @@ export class Viewport {
     return this.landingAt(this.pointer ?? this.middle);
   }
 
+  get isFromAbove(): boolean {
+    return this.camera.mode === 'top';
+  }
+
   landingInFront(): Landing {
     return this.landingAt(this.middle);
   }
@@ -362,7 +366,7 @@ export class Viewport {
       return { at: pointOn(ray, distance), normal, yaw, ...(top === null ? {} : { top }) };
     }
     const [x, y, z] = camera.isFlat ? camera.rayAt(spot).from : pointOn(ray, REACH.usual);
-    return { at: [x, snap(y, editor.grid), z], normal: [0, 1, 0], yaw };
+    return { at: [x, snap(y, editor.grid), z], normal: [0, 1, 0], yaw, isInAir: true };
   }
 
   /** What the camera looks at, for the flat views to begin with. */

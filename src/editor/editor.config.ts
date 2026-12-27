@@ -11,6 +11,8 @@ export const SHELL_TEXT = {
   again: 'Try again',
   gone: (id: string) => `There is no map with the id "${id}".`,
 
+  inAir: (height: number) => `There is nothing below, so it is at height ${height}. Change that under Place, Y.`,
+
   draft: 'There is work that was not saved',
   draftOf: (time: string) => `The browser kept a copy of this map from ${time}. The file does not have it.`,
   draftOld: 'The file was changed since then. Take the copy and undo once to get back to the file.',

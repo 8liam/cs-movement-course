@@ -22,3 +22,5 @@ export const OVERVIEW_PITCH = -50;
 export const SIGHT_ROOM = 24;
 /** Where the camera of a new map stands from its spawn: back, aside and up, and how it looks down. */
 export const FIRST_LOOK = { eyes: 64, back: 420, aside: 260, up: 300, pitch: -26, yaw: 26 } as const;
+/** What counts as in view: pixels from the edge of the picture, and how much of its width or height it takes at least. */
+export const IN_VIEW = { edge: 16, least: 0.2 } as const;

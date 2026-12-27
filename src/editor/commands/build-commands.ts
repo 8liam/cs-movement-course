@@ -19,7 +19,8 @@ export function buildCommands({ editor, viewport, context, say }: Workbench): re
     }
     const { item } = thing;
     const result = editor.change(STEPS.chain, (map) => chainRamp(map, item, keepsBend));
-    if (!result.ok) say(result.message);
+    if (result.ok) viewport.reveal();
+    else say(result.message);
   };
   const tool = (id: string) => (): void => context.useTool(viewport.tools.current.id === id ? undefined : id);
   const newCorner = (): void => {

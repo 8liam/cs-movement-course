@@ -167,6 +167,15 @@ export class Viewport {
     this.redraw();
   }
 
+  /** Moves the camera so that what is selected is in the picture, without turning it. */
+  reveal(): void {
+    const { map, selection, hidden } = this.editor;
+    const box = boundsOfAll(this.editor.selected());
+    if (box === null) return;
+    this.camera.reveal(box, (middle, wanted) => inSight(map, middle, wanted, (key) => selection.has(key) || hidden.has(key)));
+    this.redraw();
+  }
+
   /** Where a new thing goes: under the pointer, or in front of the camera when it is not over the picture. */
   landing(): Landing {
     return this.landingAt(this.pointer ?? this.middle);

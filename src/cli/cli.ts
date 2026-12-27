@@ -2,7 +2,7 @@
 import { argv, cwd, env, exit, stdin, stdout } from 'node:process';
 import { PlainError, readArguments } from './arguments';
 import type { Wish } from './arguments';
-import { CLI_TEXT, EXIT, HELP, PACKAGE_VARIABLE } from './cli.config';
+import { CHECK_TASK, CLI_TEXT, EXIT, HELP, PACKAGE_VARIABLE } from './cli.config';
 import { makeProject } from './make-project';
 import { OWN } from './own-package';
 import { managerOf } from './package-manager';
@@ -23,6 +23,12 @@ async function carryOut(wish: Wish): Promise<void> {
     case 'task':
       await runTask(wish, { root: cwd(), manager, say });
       return;
+    case 'check': {
+      // Only now, because everything else can do without the search.
+      const { runCheck } = await import('./run-check');
+      process.exitCode = await runCheck(wish, { root: cwd(), say });
+      return;
+    }
     case 'make': {
       const mayAsk = !wish.yes && stdin.isTTY && stdout.isTTY && (wish.folder === undefined || wish.mode === undefined);
       const questions = mayAsk ? openQuestions(stdin, stdout) : null;
@@ -36,6 +42,11 @@ async function carryOut(wish: Wish): Promise<void> {
   }
 }
 
+function nameOf(wish: Wish): string {
+  if (wish.do === 'task') return wish.task;
+  return wish.do === 'check' ? CHECK_TASK : 'Making the project';
+}
+
 let wish: Wish | null = null;
 try {
   wish = readArguments(argv.slice(2));
@@ -43,7 +54,7 @@ try {
 } catch (error) {
   const reason = error instanceof Error ? error.message : String(error);
   const isPlain = error instanceof PlainError;
-  console.error(isPlain || wish === null ? reason : CLI_TEXT.failed(wish.do === 'task' ? wish.task : 'Making the project', reason));
+  console.error(isPlain || wish === null ? reason : CLI_TEXT.failed(nameOf(wish), reason));
   // Vite may have left something open, and nothing is waited for any more.
   exit(isPlain ? error.exitCode : EXIT.failed);
 }

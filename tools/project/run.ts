@@ -12,7 +12,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
 import { launch } from '../browsers/launch.ts';
-import { ADDRESS, BROWSER_ARGS, COMMAND_TIMEOUT, EDITING_TRACES, FIRST_PORT, MANAGERS, NEEDED_MANAGER, PAGE_TIMEOUT, PORTS_EACH } from './project.config.ts';
+import { ADDRESS, BOARD_ADDRESSES, BROWSER_ARGS, COMMAND_TIMEOUT, EDITING_TRACES, FIRST_PORT, MANAGERS, NEEDED_MANAGER, PAGE_TIMEOUT, PORTS_EACH } from './project.config.ts';
 
 type Manager = (typeof MANAGERS)[number];
 
@@ -85,6 +85,8 @@ async function open(browser: Browser, url: string): Promise<{ readonly page: Pag
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  // A site asks GitHub for its leaderboard. What GitHub says today is nothing to test here.
+  await page.route(BOARD_ADDRESSES, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
   await page.goto(url);
   return { page, errors };
 }
@@ -111,6 +113,8 @@ async function checkSite(browser: Browser, project: string, port: number, title:
     assert.equal(await page.title(), title);
     assert.equal(await page.locator('.cs-movement-course .rooms .cell').count(), maps > 1 ? maps : 0);
     assert.equal(await page.locator('.cs-movement-workshop').count(), 0);
+    // A hub has no board of its own.
+    if (maps === 1) await page.locator('.cs-movement-course .board', { hasText: 'The leaderboard can not be read.' }).waitFor();
     const answer = await fetch(`${server.url}/__cs-movement-course/maps`, { method: 'POST', body: '{"do":"list"}' });
     assert.ok(!answer.ok, 'The finished site answers at the address for saving.');
     assert.deepEqual(errors, []);

@@ -18,3 +18,6 @@ export const EDITING_TRACES = ['/__cs-movement-course/maps', 'x-cs-movement-cour
 /** Each package manager gets its own ports, because they are tried at the same time. */
 export const FIRST_PORT = 4710;
 export const PORTS_EACH = 10;
+
+/** Where a site looks for its leaderboard. */
+export const BOARD_ADDRESSES = 'https://raw.githubusercontent.com/**';

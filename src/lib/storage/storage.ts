@@ -13,6 +13,8 @@ const personalSchema = z.object({
     DEFAULT_SETTINGS.fov,
   ),
   tickRate: z.catch(z.union(TICK_RATES.map((rate) => z.literal(rate))), DEFAULT_TICK_RATE),
+  /** The best run as a second player beside this one. */
+  ghost: z.catch(z.boolean(), true),
 });
 
 const scoreSchema = z.number().check(z.positive());

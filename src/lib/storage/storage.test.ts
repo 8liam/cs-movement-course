@@ -4,7 +4,7 @@ import { bestOfAll, defaultSaved, parseSaved } from './storage';
 describe('parseSaved', () => {
   it('reads back what was stored', () => {
     const saved = {
-      personal: { sensitivity: 2.2, fov: 100, tickRate: 64 },
+      personal: { sensitivity: 2.2, fov: 100, tickRate: 64, ghost: false },
       best: { bhop: 11.5, kz: 31 },
       bestWithTeleports: { kz: 28.5 },
     };

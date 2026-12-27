@@ -5,6 +5,8 @@ export interface CourseOptions {
   readonly rooms: readonly RoomDefinition[];
   /** Shown in the menu. */
   readonly title: string;
+  /** The repository on GitHub that has the boards, as `owner/repository`. No board, and no request to GitHub, when left out or false. */
+  readonly leaderboard?: string | false;
   /** Where the course goes. It covers the window in any case. The body of the page when left out. */
   readonly parent?: HTMLElement;
 }

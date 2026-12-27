@@ -24,7 +24,7 @@ export class Menu {
   private readonly cells: readonly MenuCell[];
 
   constructor(options: MenuOptions) {
-    const { title, rooms: [first, ...others], pictureOf, settingsPanel, runPanel, handlers } = options;
+    const { title, rooms: [first, ...others], pictureOf, settingsPanel, runPanel, boardPanel, handlers } = options;
     if (first === undefined) throw new Error('A menu needs at least one room.');
     this.play = button('play', MENU_TEXT.play, handlers.onPlay);
     this.settings = button('quiet', MENU_TEXT.settings, () => this.showDrawer(this.drawer.hidden !== false));
@@ -62,6 +62,7 @@ export class Menu {
         el('div', 'actions', this.play, ...toHub, this.settings),
         this.message,
         runPanel,
+        boardPanel,
       ),
     );
     this.root = el('main', 'menu', header, this.drawer);

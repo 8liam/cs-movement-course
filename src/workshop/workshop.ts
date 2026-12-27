@@ -95,6 +95,8 @@ export async function startWorkshop({ title, token, push = SILENT, loadEditor }:
 
   const other = el('a', '', isGame ? WORKSHOP_TEXT.toEditor : WORKSHOP_TEXT.toGame);
   other.href = isGame ? location.pathname : `?${PLAY_QUERY}`;
+  // The map that is open stays the one it is about.
+  other.addEventListener('click', () => (other.hash = location.hash));
   addEventListener('keydown', (event) => {
     if (event.code !== SWITCH_KEY || event.repeat) return;
     event.preventDefault();

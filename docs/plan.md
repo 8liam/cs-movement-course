@@ -70,7 +70,7 @@ Text in an issue or pull request comes from strangers. It never becomes part of 
 - **Search without human limits.** With one adapter for all rooms and 40 seconds each, `possible` finished the demo's Bhop, KZ and Surf rooms. It did not finish the four harder levels it was tried on and reached 1% to 32% of the way.
 - **Search with human limits.** It finished none of the three easy rooms in 40 or 55 seconds. The demo's trained bots do finish them within such limits, but each one needs a list of moves written by hand.
 - **The check, 28 December 2026.** It proved all 12 fixture maps, 10 of them with each of three seeds, and the three rooms for beginners in about a second. The numbers are in [check.md](check.md#what-was-measured).
-- **Open.** `possible` warned that some moments in three rooms did not repeat. A separate test of 9,657 moments found none. This has to be explained before its results are trusted.
+- **Moments that did not repeat.** `possible` warned of them in three rooms. A plan kept the planned length of a move that was refused, so it was cut at the wrong tick. The fix is in [a pull request](https://github.com/8liam/possible/pull/3). The check in this package has a search of its own and does not use `possible`.
 
 ## Build order
 

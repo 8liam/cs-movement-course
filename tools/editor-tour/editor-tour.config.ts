@@ -1,4 +1,6 @@
 export const SIZES = { small: { width: 1280, height: 720 }, large: { width: 1920, height: 1080 } } as const;
+/** Pixels: from how far a handle is grabbed, and between two places that are tried. */
+export const GRIP = { reach: 8, step: 2 } as const;
 /** Milliseconds until something has to be there. */
 export const PAGE_TIMEOUT = 15_000;
 export const PLAY_TIMEOUT = 8_000;

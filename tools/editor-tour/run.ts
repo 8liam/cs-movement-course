@@ -5,142 +5,14 @@
  */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { chromium } from 'playwright-core';
-import type { Browser, Locator, Page } from 'playwright-core';
+import type { Browser } from 'playwright-core';
 import { createServer } from 'vite';
 import { z } from 'zod';
-import { newestCached } from '../browsers/find-browser.ts';
-import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, HOPS, JUMP_AT, HOP_X, PAGE_TIMEOUT, PLAY_TIMEOUT, SHOTS_FOLDER, SIZES } from './editor-tour.config.ts';
+import { DRAG, FINISH_BY, HOPS, JUMP_AT, HOP_X, PLAY_TIMEOUT, SIZES } from './editor-tour.config.ts';
+import { Hands, done, launchFull, part, shots } from './hands.ts';
+import { precise } from './precise.ts';
 
-const [folder = join(tmpdir(), SHOTS_FOLDER)] = process.argv.slice(2);
-const shots = resolve(folder);
-const startedAt = performance.now();
-
-function done(what: string): void {
-  console.log(`ok  ${((performance.now() - startedAt) / 1000).toFixed(1).padStart(5)} s  ${what}`);
-}
-
-async function launchFull(): Promise<Browser> {
-  const options = { channel: CHANNEL, args: BROWSER_ARGS };
-  try {
-    return await chromium.launch(options);
-  } catch (error) {
-    const executablePath = newestCached(chromium);
-    if (executablePath === null) throw error;
-    return chromium.launch({ args: BROWSER_ARGS, executablePath });
-  }
-}
-
-const partSchema = z.object({ id: z.string(), type: z.string(), min: z.tuple([z.number(), z.number(), z.number()]).optional() });
-const mapSchema = z.object({ title: z.string(), parts: z.array(partSchema), zones: z.array(partSchema) });
-type SeenMap = z.infer<typeof mapSchema>;
-const placeSchema = z.object({ x: z.number(), y: z.number(), z: z.number(), onGround: z.boolean(), phase: z.string() });
-const spotSchema = z.object({ x: z.number(), y: z.number() });
 const framesSchema = z.object({ gaps: z.array(z.number()), work: z.array(z.number()) });
-
-/** One open page of the editor, and hands on it. */
-class Hands {
-  readonly page: Page;
-  readonly errors: string[] = [];
-
-  private constructor(page: Page) {
-    this.page = page;
-    page.setDefaultTimeout(PAGE_TIMEOUT);
-    page.on('pageerror', (error) => this.errors.push(error.message));
-    page.on('console', (message) => {
-      if (message.type() === 'error') this.errors.push(message.text());
-    });
-  }
-
-  static async open(browser: Browser, url: string, size: { readonly width: number; readonly height: number } = SIZES.small): Promise<Hands> {
-    const context = await browser.newContext({ viewport: size, permissions: ['clipboard-read', 'clipboard-write'] });
-    const hands = new Hands(await context.newPage());
-    await hands.page.goto(url);
-    return hands;
-  }
-
-  async ready(): Promise<this> {
-    await this.page.locator('.ed-page').waitFor();
-    await this.page.waitForFunction('document.querySelector(".ed-place")?.textContent !== ""');
-    return this;
-  }
-
-  async shot(name: string): Promise<void> {
-    await this.page.waitForTimeout(200);
-    await this.page.screenshot({ path: join(shots, `${name}.png`) });
-  }
-
-  button(name: string): Locator {
-    return this.page.getByRole('button', { name, exact: true });
-  }
-
-  /** Types a number into a field, the way it is done after looking at it. */
-  async type(label: string, text: string): Promise<void> {
-    await this.page.getByLabel(label, { exact: true }).click();
-    await this.page.keyboard.press('ControlOrMeta+a');
-    await this.page.keyboard.type(text);
-    await this.page.keyboard.press('Enter');
-  }
-
-  async key(...keys: readonly string[]): Promise<void> {
-    for (const key of keys) await this.page.keyboard.press(key);
-  }
-
-  /** What the list of the map shows as selected. The options of a menu are options too. */
-  get chosen(): Locator {
-    return this.page.locator('[role="option"][aria-selected="true"]');
-  }
-
-  /** Clicks into nothing, so that the keys mean the map again. */
-  async leaveField(): Promise<void> {
-    await this.page.keyboard.press('Escape');
-  }
-
-  async pick(name: string): Promise<void> {
-    await this.page.getByRole('option', { name }).first().click();
-  }
-
-  async drag(from: { readonly x: number; readonly y: number }, to: { readonly x: number; readonly y: number }): Promise<void> {
-    await this.page.mouse.move(from.x, from.y);
-    await this.page.mouse.down();
-    await this.page.mouse.move(to.x, to.y, { steps: 8 });
-    await this.page.mouse.up();
-  }
-
-  async map(): Promise<SeenMap> {
-    return mapSchema.parse(await this.page.evaluate('window.editor.workspace.editor.map'));
-  }
-
-  /** Where a point of the map is on the page. */
-  async spot(point: readonly number[]): Promise<{ readonly x: number; readonly y: number }> {
-    return spotSchema.parse(await this.page.evaluate(`(() => {
-      const { viewport } = window.editor.workspace;
-      const { x, y } = viewport.camera.project(${JSON.stringify(point)});
-      const { left, top } = viewport.root.getBoundingClientRect();
-      return { x: x + left, y: y + top };
-    })()`));
-  }
-
-  async player(): Promise<z.infer<typeof placeSchema>> {
-    return placeSchema.parse(await this.page.evaluate(`(() => {
-      const { player: { currPos: { x, y, z }, onGround }, run: { phase } } = window.editor.workspace.playing.sandbox;
-      return { x, y, z, onGround, phase };
-    })()`));
-  }
-
-  async close(): Promise<void> {
-    assert.deepEqual(this.errors, []);
-    await this.page.context().close();
-  }
-}
-
-function part(map: SeenMap, id: string): z.infer<typeof partSchema> {
-  const found = map.parts.find((entry) => entry.id === id);
-  assert.ok(found, `There is no part ${id}.`);
-  return found;
-}
 
 async function build(hands: Hands): Promise<void> {
   const { page } = hands;
@@ -415,7 +287,7 @@ try {
   const url = server.resolvedUrls?.local[0];
   assert.ok(url, 'The server has no address.');
   browser = await launchFull();
-  await Promise.all([course(browser, url), files(browser, url)]);
+  await Promise.all([course(browser, url), files(browser, url), precise(browser, url)]);
   // Alone, or the others would be in the numbers.
   await measure(browser, url);
   done(`all of it. Pictures in ${shots}`);

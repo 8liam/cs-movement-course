@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestOfAll, defaultSaved, parseSaved } from './storage';
+import { bestOf, defaultSaved, keepBest, parseSaved } from './storage';
 
 describe('parseSaved', () => {
   it('reads back what was stored', () => {
@@ -40,10 +40,10 @@ describe('parseSaved', () => {
   });
 });
 
-describe('bestOfAll', () => {
+describe('bestOf', () => {
   it('knows no score for a map with an awkward name', () => {
-    expect(bestOfAll(defaultSaved(), 'constructor')).toBeUndefined();
-    expect(bestOfAll(parseSaved('{"best":{}}'), 'toString')).toBeUndefined();
+    expect(bestOf(defaultSaved(), 'constructor').any).toBeUndefined();
+    expect(bestOf(parseSaved('{"best":{}}'), 'toString').any).toBeUndefined();
   });
 
   it.each([
@@ -53,6 +53,31 @@ describe('bestOfAll', () => {
     ['a faster run with teleports', { kz: 31 }, { kz: 28 }, 28],
     ['a faster run without', { kz: 25 }, { kz: 28 }, 25],
   ])('picks the best with %s', (_, best, bestWithTeleports, expected) => {
-    expect(bestOfAll({ best, bestWithTeleports }, 'kz')).toBe(expected);
+    expect(bestOf({ best, bestWithTeleports }, 'kz').any).toBe(expected);
+  });
+});
+
+describe('keepBest', () => {
+  const [before, after] = ['a'.repeat(64), 'b'.repeat(64)];
+
+  it('starts over when the map changes, and keeps nothing for a room without a hash', () => {
+    const saved = defaultSaved();
+    expect(keepBest(saved, before, 'time', { value: 10, teleports: 0 })).toBe(true);
+    expect(keepBest(saved, before, 'time', { value: 11, teleports: 0 })).toBe(false);
+    expect(bestOf(saved, after)).toEqual({ any: undefined, pro: undefined });
+    expect(keepBest(saved, after, 'time', { value: 11, teleports: 0 })).toBe(true);
+    expect(bestOf(saved, before)).toEqual({ any: 10, pro: 10 });
+    expect(keepBest(saved, undefined, 'time', { value: 1, teleports: 0 })).toBe(false);
+  });
+
+  it('counts a run with teleports only when it beats every other, and a longer jump as better', () => {
+    const saved = defaultSaved();
+    keepBest(saved, before, 'time', { value: 10, teleports: 0 });
+    expect(keepBest(saved, before, 'time', { value: 10, teleports: 1 })).toBe(false);
+    expect(keepBest(saved, before, 'time', { value: 9, teleports: 1 })).toBe(true);
+    expect(keepBest(saved, before, 'time', { value: 9.5, teleports: 0 })).toBe(true);
+    expect(bestOf(saved, before)).toEqual({ any: 9, pro: 9.5 });
+    keepBest(saved, after, 'distance', { value: 240, teleports: 0 });
+    expect(keepBest(saved, after, 'distance', { value: 250, teleports: 0 })).toBe(true);
   });
 });

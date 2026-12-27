@@ -1,4 +1,5 @@
 import type { MoveAction } from '../../lib/input/input.config';
+import { seconds } from '../../utils/format';
 
 export const KEY_CAPS: readonly { action: MoveAction; cap: string }[] = [
   { action: 'forward', cap: 'W' },
@@ -14,6 +15,11 @@ export const WATCH_HINT = 'V  WATCH IT';
 
 /** In the start zone after a finish. */
 export const RESPAWN_HINT = 'Press R for a new run';
+
+/** The stage that was reached, with the clock at that moment. */
+export function stageReached(stage: number, time: number): string {
+  return `STAGE ${stage}  ${seconds(time)} s`;
+}
 
 /** Pro is a run without a single teleport, in a room with checkpoints. */
 export const BEST_NAMES = { any: 'BEST', pro: 'PRO' } as const;

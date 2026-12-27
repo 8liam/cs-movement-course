@@ -1,8 +1,7 @@
 import type { BuiltRoom } from '../../lib/map/map.types';
 import type { Sandbox } from '../../lib/sandbox/sandbox';
 import type { RunPhase } from '../../lib/sandbox/sandbox.types';
-import { bestOfAll } from '../../lib/storage/storage';
-import type { BestScores } from '../../lib/storage/storage';
+import type { RoomBest } from '../../lib/storage/storage';
 import { LiveFlag, LiveText, el } from '../../utils/dom';
 import { score, seconds, signed, whole } from '../../utils/format';
 import { CheckpointPanel } from '../checkpoint-panel/checkpoint-panel.component';
@@ -102,25 +101,25 @@ export class Hud {
     this.jump.set('JUMP 0');
   }
 
-  showRoom({ definition }: BuiltRoom, scores: BestScores): void {
+  showRoom({ definition }: BuiltRoom, best: RoomBest): void {
     this.title.set(definition.title);
     this.goal.set(definition.goal);
     this.hint.set(definition.hint);
     this.checkpoints.root.hidden = definition.checkpoints !== true;
     this.clockBox.hidden = definition.score === 'none';
-    this.showBest(definition, scores);
+    this.showBest(definition, best);
     this.phase = 'idle';
     this.clock.set(definition.score === 'distance' ? '0.0' : '0.00');
   }
 
   showBest(
-    { id, score: kind, checkpoints }: BuiltRoom['definition'],
-    scores: BestScores,
+    { score: kind, checkpoints }: BuiltRoom['definition'],
+    { any, pro }: RoomBest,
   ): void {
     const line = (name: string, value: number | undefined): string =>
       `${name} ${value === undefined ? 'none yet' : score(value, kind)}`;
-    const lines = [line(BEST_NAMES.any, bestOfAll(scores, id))];
-    if (checkpoints === true) lines.push(line(BEST_NAMES.pro, scores.best[id]));
+    const lines = [line(BEST_NAMES.any, any)];
+    if (checkpoints === true) lines.push(line(BEST_NAMES.pro, pro));
     this.best.set(lines.join('\n'));
   }
 

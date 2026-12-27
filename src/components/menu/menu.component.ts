@@ -1,6 +1,5 @@
 import type { BuiltRoom } from '../../lib/map/map.types';
 import type { RoomId } from '../../lib/room/room.types';
-import type { Saved } from '../../lib/storage/storage';
 import { button, el } from '../../utils/dom';
 import { score } from '../../utils/format';
 import { CONTROLS, DRAWER_ID, MENU_TEXT } from './menu.config';
@@ -73,10 +72,10 @@ export class Menu {
     this.showDrawer(false);
   }
 
-  show(currentRoom: RoomId, best: Saved['best']): void {
+  show(currentRoom: RoomId, bestOf: (room: BuiltRoom) => number | undefined): void {
     for (const { id, node, best: label, room } of this.cells) {
       node.classList.toggle('on', id === currentRoom);
-      const value = best[id];
+      const value = bestOf(room);
       label.textContent = value === undefined ? '' : score(value, room.definition.score);
     }
     this.root.hidden = false;

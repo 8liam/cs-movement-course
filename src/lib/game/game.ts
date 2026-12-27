@@ -1,6 +1,7 @@
 import { CHECKPOINT_TEXT } from '../../components/checkpoint-panel/checkpoint-panel.config';
 import { Hud } from '../../components/hud/hud.component';
 import type { FrameStats } from '../../components/hud/hud.component';
+import { stageReached } from '../../components/hud/hud.config';
 import { MENU_TEXT } from '../../components/menu/menu.config';
 import { Menu } from '../../components/menu/menu.component';
 import { RunPanel } from '../../components/run-panel/run-panel.component';
@@ -32,8 +33,8 @@ import type { Replay } from '../replay/replay.types';
 import type { MovementSettings, RoomId } from '../room/room.types';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { ScoreEvent } from '../sandbox/sandbox.types';
-import { bestOfAll, loadSaved, storeSaved } from '../storage/storage';
-import type { PersonalSettings } from '../storage/storage';
+import { bestOf, keepBest, loadSaved, storeSaved } from '../storage/storage';
+import type { PersonalSettings, RoomBest } from '../storage/storage';
 import { aimView, startView } from './aim-view';
 import { REVOKE_MS, RUN_IN_ADDRESS, fileNameOf } from './game.config';
 import { RoomPreviews } from './room-previews';
@@ -213,7 +214,7 @@ export class Game {
   }
 
   private showMenu(): void {
-    this.menu.show(this.sandbox.room.definition.id, this.saved.best);
+    this.menu.show(this.sandbox.room.definition.id, (room) => this.bestOf(room).pro);
     this.runPanel.show(this.shelf.of(this.hashOf(this.sandbox.room)));
   }
 
@@ -413,7 +414,7 @@ export class Game {
   private showRoom(room: BuiltRoom): void {
     const { settings } = room.definition;
     const active = this.override ?? settings;
-    this.hud.showRoom(room, this.saved);
+    this.hud.showRoom(room, this.bestOf(room));
     this.hud.showTuning(describeMovement(active));
     this.panel.showMovement(this.override, active);
     void this.loadRuns(room);
@@ -436,35 +437,35 @@ export class Game {
     this.requestFrame();
   }
 
-  /** Every run can be the best. Runs without teleports also have a best of their own. */
-  private keepScore({ roomId, value, teleports, falls }: ScoreEvent): void {
-    const { definition } = this.sandbox.room;
-    const { score: kind, checkpoints } = definition;
-    const isPro = teleports === 0;
-    const best = isPro ? this.saved.best[roomId] : bestOfAll(this.saved, roomId);
-    const isBetter = best === undefined || (kind === 'distance' ? value > best : value < best);
-    const counts = this.override === null && isBetter;
-    if (counts) {
-      (isPro ? this.saved.best : this.saved.bestWithTeleports)[roomId] = value;
+  private keepScore(event: ScoreEvent): void {
+    const { value, teleports, falls } = event;
+    const { room } = this.sandbox;
+    const { score: kind, checkpoints } = room.definition;
+    const isBest = this.override === null && keepBest(this.saved, this.hashOf(room), kind, event);
+    if (isBest) {
       storeSaved(this.saved);
-      this.hud.showBest(definition, this.saved);
+      this.hud.showBest(room.definition, this.bestOf(room));
     }
     const parts = [score(value, kind)];
     if (falls > 0) parts.push(count(falls, 'FALL'));
-    if (!isPro) parts.push(count(teleports, 'TELEPORT'));
+    if (teleports > 0) parts.push(count(teleports, 'TELEPORT'));
     else if (checkpoints === true) parts.push('PRO RUN');
-    if (counts) parts.push('NEW BEST');
+    if (isBest) parts.push('NEW BEST');
     this.hud.announce(parts.join('  '));
   }
 
   private announceStage(stage: number, seconds: number): void {
-    this.hud.announce(`STAGE ${stage + 1}  ${score(seconds, 'time')}`);
+    this.hud.announce(stageReached(stage, seconds));
   }
 
   // -- Runs -----------------------------------------------------------------
 
   private hashOf({ definition }: BuiltRoom): string | undefined {
     return this.hashes.get(definition.id);
+  }
+
+  private bestOf(room: BuiltRoom): RoomBest {
+    return bestOf(this.saved, this.hashOf(room));
   }
 
   private async loadRuns(room: BuiltRoom): Promise<void> {
@@ -528,7 +529,7 @@ export class Game {
       },
     });
     this.closeMenu('watching');
-    this.hud.showRoom(room, this.saved);
+    this.hud.showRoom(room, this.bestOf(room));
     this.hud.showWatchHint(false);
     this.hud.showWatching([watching(finished, seconds), RUN_TEXT.stop, meaning(finished, seconds)]);
   }
@@ -537,7 +538,7 @@ export class Game {
     if (this.watch === null) return;
     this.watch = null;
     this.hud.showWatching([]);
-    this.hud.showRoom(this.sandbox.room, this.saved);
+    this.hud.showRoom(this.sandbox.room, this.bestOf(this.sandbox.room));
     this.hud.showWatchHint(this.shelf.of(this.hashOf(this.sandbox.room)).best !== null);
   }
 

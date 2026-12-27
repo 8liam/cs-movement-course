@@ -563,6 +563,82 @@
     max-height: min(420px, calc(100vh - 320px));
   }
 
+  .ed-check-panel > .ed-button {
+    display: flex;
+    gap: 7px;
+  }
+
+  .ed-check-short {
+    padding-left: 7px;
+    border-left: 1px solid var(--edge);
+    color: var(--glass-soft);
+  }
+
+  [data-tone='done'] .ed-check-short {
+    color: #13693c;
+    font-weight: 600;
+  }
+
+  [data-tone='open'] .ed-check-short {
+    color: #964500;
+    font-weight: 600;
+  }
+
+  @media (width < 1400px) {
+    .ed-top {
+      gap: 6px;
+    }
+
+    /* The list of maps has it too. */
+    .ed-top h1 small {
+      display: none;
+    }
+
+    .ed-top .ed-button:not(.ed-play) {
+      padding-inline: 8px;
+    }
+  }
+
+  .ed-check-block + .ed-check-block {
+    margin-top: 14px;
+  }
+
+  .ed-check-block h2 {
+    margin-bottom: 4px;
+    font-size: 19px;
+  }
+
+  .ed-check-block p + p {
+    margin-top: 6px;
+  }
+
+  .ed-check-block .ed-actions {
+    margin-top: 8px;
+  }
+
+  .ed-check-progress {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  .ed-hardness {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 8px;
+    list-style: none;
+  }
+
+  .ed-hardness-line {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ed-hardness small {
+    color: var(--glass-soft);
+    font-size: 15px;
+  }
+
   .ed-warned {
     border-color: #be5800;
     color: #964500;
@@ -1007,7 +1083,7 @@
       border: 0;
     }
 
-    /* Nothing of a try is kept, so there is no best. */
+    /* The best times belong to the game. Here it only counts that somebody got to the finish. */
     .clock-best {
       display: none;
     }

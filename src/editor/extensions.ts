@@ -7,6 +7,7 @@ import { moveHandles } from '../lib/editor-view/move-handles';
 import { rampHandles } from '../lib/editor-view/ramp-handles';
 import { selectTool } from '../lib/editor-view/select-tool';
 import { sizeHandles } from '../lib/editor-view/size-handles';
+import { stuckLayer } from '../lib/editor-view/stuck-layer';
 import { textTool } from '../lib/editor-view/text-tool';
 import { turnHandles } from '../lib/editor-view/turn-handles';
 import { warningLayer } from '../lib/editor-view/warning-layer';
@@ -26,7 +27,7 @@ import { PANELS } from './panels';
 export const EXTENSIONS: EditorExtensions = {
   tools: [selectTool, cornerTool, measureTool, ...zoneTools, textTool],
   handles: [moveHandles, sizeHandles, turnHandles, rampHandles, holeHandles, copyHandles],
-  layers: [...BASE_LAYERS, warningLayer, copyLayer],
+  layers: [...BASE_LAYERS, warningLayer, stuckLayer, copyLayer],
   commands: [viewCommands, changeCommands, buildCommands, drawCommands],
   panels: [...PANELS, copyPanel, lineUpPanel, cornerPanel],
 };

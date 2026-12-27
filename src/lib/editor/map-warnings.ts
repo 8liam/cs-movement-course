@@ -1,14 +1,11 @@
-import { joinParts, roomWith } from '../map-file/lay-map';
-import { DEFAULTS } from '../map-file/map-file.config';
 import type { MapFile, MapZone, Problem } from '../map-file/map-file.types';
 import { WARNING_TEXT } from '../map-file/problems.config';
 import { isListKey, subjectOf } from '../map-file/subject';
 import { warningsOf } from '../map-file/warnings';
-import { buildRoom } from '../map/map';
-import { laidPart } from './bounds';
 import type { ThingKey } from './editor.types';
+import { laidRoom } from './laid-room';
 import type { MapEditor } from './map-editor';
-import { WARNING_TIMES } from './map-warnings.config';
+import { RestLook } from './rest-look';
 import { spawnKey, thingsOf } from './things';
 
 /** Something worth a look. */
@@ -41,26 +38,16 @@ function toWarning(map: MapFile, { path, message }: Problem): MapWarning {
 
 /** Everything in a map that is worth a look. It is slow where the map is large. */
 export function findWarnings(map: MapFile): readonly MapWarning[] {
-  const laid = joinParts(map.parts.map((part) => laidPart(part).laid));
-  return warningsOf(map, buildRoom(roomWith(DEFAULTS.id, map, laid))).map((problem) => toWarning(map, problem));
+  return warningsOf(map, laidRoom(map)).map((problem) => toWarning(map, problem));
 }
 
 /** Looks at the map again a moment after it changed, and never while something is dragged. */
 export class MapWarnings {
-  private readonly editor: MapEditor;
   private readonly listeners = new Set<() => void>();
-  private seen: MapFile | null = null;
-  private timer: ReturnType<typeof setTimeout> | undefined;
   private found: readonly MapWarning[] = [];
-  /** Milliseconds the last look took. */
-  workMs = 0;
 
   constructor(editor: MapEditor) {
-    this.editor = editor;
-    editor.subscribe(({ map }) => {
-      if (map) this.plan();
-    });
-    this.look();
+    new RestLook(editor, (map) => this.look(map)).look();
   }
 
   /** Those of a moment ago. What they are about may be gone by now. */
@@ -73,20 +60,8 @@ export class MapWarnings {
     return () => this.listeners.delete(listener);
   }
 
-  private plan(): void {
-    clearTimeout(this.timer);
-    if (this.editor.isDragging) return;
-    this.timer = setTimeout(() => this.look(), Math.min(WARNING_TIMES.most, Math.max(WARNING_TIMES.rest, this.workMs * WARNING_TIMES.share)));
-  }
-
-  private look(): void {
-    const { map, isDragging } = this.editor;
-    // Letting go comes with a change, and that plans the next look.
-    if (isDragging || map === this.seen) return;
-    const start = performance.now();
-    this.seen = map;
+  private look(map: MapFile): void {
     this.found = findWarnings(map);
-    this.workMs = performance.now() - start;
     for (const listener of this.listeners) listener();
   }
 }

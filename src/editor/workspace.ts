@@ -18,19 +18,29 @@ import { newItem } from '../lib/editor/new-items';
 import type { NewKind } from '../lib/editor/new-items.config';
 import { SaveKeeper } from '../lib/editor/save-keeper';
 import type { SaveState } from '../lib/editor/save-keeper';
+import { PersonCheck } from '../lib/editor/person-check';
+import type { CheckSurroundings, FinishedRun } from '../lib/editor/person-check.types';
 import { Playtest } from '../lib/editor-view/playtest';
+import { RunWatch } from '../lib/editor-view/run-watch';
 import type { Command } from '../lib/editor-view/tool.types';
 import { Viewport } from '../lib/editor-view/viewport';
+import { readRun } from '../lib/game/run-shelf';
+import type { BuiltRoom } from '../lib/map/map.types';
+import { layMap } from '../lib/map-file/lay-map';
+import { mapHash } from '../lib/map-file/map-hash';
 import type { MapFile } from '../lib/map-file/map-file.types';
 import { readMap } from '../lib/map-file/read-map';
 import { writeMap } from '../lib/map-file/write-map';
 import type { MapStore, StoredMap } from '../lib/map-store/map-store.types';
+import { ReplayError } from '../lib/replay/replay-error';
+import type { Replay } from '../lib/replay/replay.types';
 import { button, el } from '../utils/dom';
 import { listenToClipboard } from './clipboard-keys';
 import { STEPS } from './commands/commands.config';
 import { SHELL_TEXT } from './editor.config';
 import type { EditorExtensions, MapDesk, Panel, PanelPlace, PlayPlace, Workbench } from './extensions.types';
 import { commandFor, typingIn } from './keyboard';
+import type { EditorRuns } from './player-runs';
 
 export interface WorkspaceOptions {
   readonly root: HTMLElement;
@@ -42,6 +52,8 @@ export interface WorkspaceOptions {
   /** Work from before a crash that the person wants back. */
   readonly draft: MapFile | null;
   readonly extensions: EditorExtensions;
+  readonly around: CheckSurroundings;
+  readonly runs: EditorRuns;
 }
 
 /** Everything around one open map: the picture, the panels, the keys, saving and playing. */
@@ -53,7 +65,9 @@ export class Workspace {
   private readonly page = el('div', 'ed-page');
   private readonly keeper: SaveKeeper;
   private readonly commands: readonly Command[];
-  private readonly panels: readonly Panel[];
+  private readonly panels: ReadonlyMap<string, Panel>;
+  private readonly check: PersonCheck;
+  private readonly runs: EditorRuns;
   private readonly top: TopBar;
   private readonly status: StatusBar;
   private readonly palette: Palette;
@@ -63,13 +77,16 @@ export class Workspace {
   private readonly toast = new Toast();
   private readonly help: HTMLDialogElement;
   private readonly listeners = new AbortController();
-  private playtest: Playtest | null = null;
+  /** The game or a run has the picture. */
+  private playtest: Playtest | RunWatch | null = null;
   private isAsking = false;
 
-  constructor({ root, store, maps, drafts, file, map, draft, extensions }: WorkspaceOptions) {
+  constructor({ root, store, maps, drafts, file, map, draft, extensions, around, runs }: WorkspaceOptions) {
     this.root = root;
     const editor = new MapEditor(map);
     this.editor = editor;
+    this.runs = runs;
+    this.check = new PersonCheck(editor, around);
     this.keeper = new SaveKeeper({ store, drafts, file, textOf: () => writeMap(editor.map), onState: (state) => this.onSaving(state) });
     this.status = new StatusBar(editor);
     this.viewport = new Viewport(editor, extensions, {
@@ -93,6 +110,9 @@ export class Workspace {
       run: (command) => this.run(command),
       save: () => this.keeper.save(),
       play: (from) => this.play(from),
+      check: this.check,
+      watch: (run, by) => this.watch(run, by),
+      openPanel: (id) => this.panels.get(id)?.open?.(),
       showHelp: () => this.help.showModal(),
     };
     this.commands = extensions.commands.flatMap((make) => make(this.bench));
@@ -118,8 +138,8 @@ export class Workspace {
     });
     this.settings = new MapSettings(editor, note);
     this.help = buildHelp(this.commands, isMac);
-    const added = extensions.panels.map(({ place, make }) => ({ place, panel: make(this.bench) }));
-    this.panels = added.map(({ panel }) => panel);
+    const added = extensions.panels.map(({ id, place, make }) => ({ id, place, panel: make(this.bench) }));
+    this.panels = new Map(added.map(({ id, panel }) => [id, panel]));
     const at = (wanted: PanelPlace): HTMLElement[] => added.flatMap(({ place, panel }) => (place === wanted ? [panel.root] : []));
     this.top.more.append(...at('top'));
     this.page.append(
@@ -141,14 +161,15 @@ export class Workspace {
   dispose(): void {
     this.playtest?.end();
     this.listeners.abort();
-    for (const panel of this.panels) panel.dispose?.();
+    for (const panel of this.panels.values()) panel.dispose?.();
+    this.check.dispose();
     this.keeper.dispose();
     this.viewport.dispose();
     this.page.remove();
   }
 
-  /** The try that goes on, for scripts and tests. */
-  get playing(): Playtest | null {
+  /** The try or the run that goes on, for scripts and tests. */
+  get playing(): Playtest | RunWatch | null {
     return this.playtest;
   }
 
@@ -210,7 +231,7 @@ export class Workspace {
     this.inspector.show();
     this.settings.show();
     this.status.showEditor();
-    for (const panel of this.panels) panel.update?.(change);
+    for (const panel of this.panels.values()) panel.update?.(change);
     if (editor.isDragging) return;
     this.palette.show(editor.map.mode);
     this.list.show();
@@ -247,9 +268,7 @@ export class Workspace {
     if (this.playtest !== null) return;
     const { viewport, editor, root } = this;
     const start = from === 'spawn' ? null : from === 'camera' ? viewport.playSpot() : from;
-    const { stage, canvas } = viewport.lend();
-    root.classList.add('is-playing');
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const { stage, canvas } = this.takeOver();
     this.playtest = new Playtest({
       stage,
       canvas,
@@ -257,14 +276,50 @@ export class Workspace {
       map: editor.map,
       id: this.bench.id,
       from: start,
+      onFinish: (room, replay) => void this.keepRun(room, replay),
       onEnd: () => {
-        this.playtest = null;
-        root.classList.remove('is-playing');
-        viewport.takeBack();
-        for (const panel of this.panels) panel.onPlay?.(false);
+        this.giveBack();
+        for (const panel of this.panels.values()) panel.onPlay?.(false);
       },
     });
-    for (const panel of this.panels) panel.onPlay?.(true);
+    for (const panel of this.panels.values()) panel.onPlay?.(true);
+  }
+
+  private async keepRun(room: BuiltRoom, replay: Replay): Promise<void> {
+    await this.runs.keep(room, replay);
+    await this.check.refresh();
+  }
+
+  private async watch({ text }: FinishedRun, by: 'player' | 'bot'): Promise<void> {
+    const { root } = this;
+    const room = layMap(this.editor.map, this.bench.id);
+    const run = await readRun(room, mapHash(room), text).catch((error: unknown) => (error instanceof ReplayError ? error.message : SHELL_TEXT.noRun));
+    if (typeof run === 'string') {
+      this.toast.say(run);
+      return;
+    }
+    // Something else may have begun meanwhile.
+    if (!this.isFree || this.listeners.signal.aborted) return;
+    const { stage } = this.takeOver();
+    await new Promise<void>((settle) => {
+      this.playtest = new RunWatch({ stage, parent: root, room, run, by, onEnd: () => {
+        this.giveBack();
+        settle();
+      } });
+    });
+  }
+
+  /** Only the picture stays on the page. */
+  private takeOver(): ReturnType<Viewport['lend']> {
+    this.root.classList.add('is-playing');
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    return this.viewport.lend();
+  }
+
+  private giveBack(): void {
+    this.playtest = null;
+    this.root.classList.remove('is-playing');
+    this.viewport.takeBack();
   }
 
   // -- Saving -----------------------------------------------------------------

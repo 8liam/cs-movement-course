@@ -1,6 +1,6 @@
 # The editor
 
-`cs-movement-course/editor` has one function, `startEditor({ store, open?, parent?, onOpen? })`. It shows the map with the id `open`, or the first one in the store, and saves through the [`MapStore`](../src/lib/map-store/map-store.types.ts). In a project it opens by itself, see [project.md](project.md). `onOpen` hears the id of each map that comes on the page, and the workshop puts it in the address. In this repository `npm run dev` has it at `/?edit=bhop`, on any map in `fixtures/maps`, with a store that lives in the browser tab. `?edit=new-bhop`, `new-surf` and `new-kz` start small, `?edit=1000` is large, `?edit=none` and `?edit=broken` show what happens then.
+`cs-movement-course/editor` has one function, `startEditor({ store, open?, parent?, onOpen?, loadChecker? })`. It shows the map with the id `open`, or the first one in the store, and saves through the [`MapStore`](../src/lib/map-store/map-store.types.ts). In a project it opens by itself, see [project.md](project.md). `onOpen` hears the id of each map that comes on the page, and the workshop puts it in the address. In this repository `npm run dev` has it at `/?edit=bhop`, on any map in `fixtures/maps`, with a store that lives in the browser tab. `?edit=new-bhop`, `new-surf` and `new-kz` start small, `?edit=1000` is large, `?edit=none` and `?edit=broken` show what happens then.
 
 ## How it is built
 
@@ -22,7 +22,7 @@ Sums go through `exact.ts`, which adds what is written: 0.1 and 0.2 make 0.3. On
 
 The picture is only drawn when something changed. `LiveMap` gives the renderer the parts that are new, and it builds those again. Shadows wait until a drag ends.
 
-Playing builds the room from the map and runs it with the game's own `LiveRun`, input and HUD.
+Playing builds the room from the map and runs it with the game's own `LiveRun`, input and HUD. A run from the spawn to the finish is kept, in the same place as those of the game.
 
 `SaveKeeper` saves a moment after the last change. What is not saved is also in localStorage, by map. When the file was changed outside and there is work here, the person chooses.
 
@@ -38,7 +38,7 @@ Everything is a list in [`src/editor/extensions.ts`](../src/editor/extensions.ts
 | Something with a key or a button | `Command` | The next ramp |
 | Something on the page | `PanelSource` | The list of maps, the stages (`panels.ts`), rows and copies (`build-panels.ts`) |
 
-A command is in the help by itself. A tool is taken in hand with `useTool(id)` of the `ToolContext`, and `useTool()` goes back to selecting. A tool may have `start` and `stop` for when it is taken and put away. A panel with the place `above` stands over the fields of what is selected. One with `isInBar: false` has no button at the top, because something else starts it.
+A command is in the help by itself. A tool is taken in hand with `useTool(id)` of the `ToolContext`, and `useTool()` goes back to selecting. A tool may have `start` and `stop` for when it is taken and put away. A panel with the place `above` stands over the fields of what is selected. One with `isInBar: false` has no button at the top, because something else starts it. A panel with `open` can be opened by a command, with `openPanel(id)` of the `Workbench`.
 
 A handle can have a `label`, one or two words beside the pointer that rests on it. While it is pulled, `note` says what the number is now, on as many lines as it needs. When `update` of a drag gives false, `drag.problem` says why.
 
@@ -137,6 +137,25 @@ Copies are one step of undo, however many there are. Their step is added as it i
 
 **Text.** T, or a text tile, writes on the floor or the wall that is clicked. A double click on text in the picture changes it.
 
+## Can it be done?
+
+The button beside the warnings, or B, says whether somebody has shown that the map can be finished. It never stops anyone from saving, playing or sharing.
+
+| It says | When |
+| --- | --- |
+| Done by a player | Somebody finished this very map in this browser, in the game or in the editor. A try that began at a stage or at the camera does not count |
+| Done by the bot | The search found a way within the limits of a hand. It takes the easiest one, so watching it also shows a skip that nobody meant |
+| Not shown yet | The search gave up. The picture shows how far it got and where it wanted to go. That does not mean that it can not be done |
+| The map changed | There was an answer for the map before the last change |
+
+`PersonCheck` in `src/lib/editor` keeps the answers by the hash of the map while the page is open. So undo brings an answer back, and a new title or text changes nothing. The hash is made a moment after a change and never during a drag. One check runs at a time, for the map as it was when it began, and leaving the map ends it. The first search takes at most 60 seconds, and each one after that has twice as long and another seed.
+
+"How hard is it?" measures each stage along the run of the player, or else that of the bot. The panel shows easy, medium or hard and the count behind it, and no finer scale.
+
+`check-card.ts` turns what is known into words and buttons, without a page. `RunWatch` shows a run in the editor with the `Watch` of the game.
+
+The engine is a `Checker` from `src/check/check.types.ts`. It goes in at one place, `LOAD_CHECKER` in [`src/editor/checker.ts`](../src/editor/checker.ts), and is loaded when it is first used. `startEditor` takes another one as `loadChecker`, or null for none. Without an engine there is no button until a player has finished the map. `?edit=new-bhop&checker=pretend` in the playground has one that plays with a script and makes up how hard it is.
+
 ## Trying it
 
-`npm run e2e:editor` starts Chromium, Firefox and WebKit. In each it builds a course with mouse and keyboard, breaks files, and builds a chain of bent ramps, a row of blocks, a free shape and a hole, and makes a small bhop, surf and KZ map from "New map" on. It plays the maps to the finish and surfs the chain, and in Chromium it measures a drag in a map of 1,000 parts. The WebKit of Playwright does not give the mouse to a page, so nothing is played there. A folder after `--` keeps the pictures, and `--browsers` picks browsers: `npm run e2e:editor -- shots --browsers firefox`.
+`npm run e2e:editor` starts Chromium, Firefox and WebKit. In each it builds a course with mouse and keyboard, breaks files, and builds a chain of bent ramps, a row of blocks, a free shape and a hole, makes a small bhop, surf and KZ map from "New map" on, and asks whether a map can be done, with an engine that pretends. It plays the maps to the finish and surfs the chain, and in Chromium it measures a drag in a map of 1,000 parts. The WebKit of Playwright does not give the mouse to a page, so nothing is played there. A folder after `--` keeps the pictures, and `--browsers` picks browsers: `npm run e2e:editor -- shots --browsers firefox`.

@@ -1,7 +1,7 @@
 /**
  * Uses the editor as a person would, with the mouse and the keyboard of a real browser: builds a small
  * course, saves it, loads the page again, plays it, goes through everything that can go wrong with files, and
- * makes three more maps from nothing, and builds what has to be exact. In Chromium, Firefox and WebKit, or those named after `--browsers`.
+ * makes three more maps from nothing, builds what has to be exact, and asks whether it can be done. In Chromium, Firefox and WebKit, or those named after `--browsers`.
  * Takes pictures on the way. The page is only read, never told what to do.
  */
 import assert from 'node:assert/strict';
@@ -15,6 +15,7 @@ import { z } from 'zod';
 import type { BrowserName } from '../browsers/browsers.types.ts';
 import { launch } from '../browsers/launch.ts';
 import { wantedBrowsers } from '../browsers/wanted.ts';
+import { check } from './check.ts';
 import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, HOPS, JUMP_AT, HOP_X, LOCK_SPOT, LOCK_WAIT, PLAY_TIMEOUT, SHOTS_FOLDER, SIZES } from './editor-tour.config.ts';
 import { fromNothing } from './from-nothing.ts';
 import { Hands, part } from './hands.ts';
@@ -331,6 +332,7 @@ async function everything(tour: Tour): Promise<void> {
   await files(tour);
   await fromNothing(tour);
   await precise(tour);
+  await check(tour);
 }
 
 async function inBrowser(name: BrowserName, url: string, work: (tour: Tour) => Promise<void>): Promise<void> {

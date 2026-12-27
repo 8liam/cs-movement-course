@@ -1,4 +1,6 @@
 import type { MapEditor } from '../lib/editor/map-editor';
+import type { PersonCheck } from '../lib/editor/person-check';
+import type { FinishedRun } from '../lib/editor/person-check.types';
 import type { ToolSet } from '../lib/editor-view/tool-box';
 import type { Command, ToolContext } from '../lib/editor-view/tool.types';
 import type { Viewport } from '../lib/editor-view/viewport';
@@ -42,6 +44,12 @@ export interface Workbench {
   readonly save: () => Promise<void>;
   /** Tries the map. */
   readonly play: (from: PlayPlace) => void;
+  /** Can a person do this map? */
+  readonly check: PersonCheck;
+  /** Shows a run of this map through the eyes of whoever played it. Resolves when the editor is back. */
+  readonly watch: (run: FinishedRun, by: 'player' | 'bot') => Promise<void>;
+  /** Opens a panel that can be opened, by the id of its source. */
+  readonly openPanel: (id: string) => void;
   readonly showHelp: () => void;
 }
 
@@ -50,6 +58,8 @@ export interface Panel {
   readonly root: HTMLElement;
   /** Called after every change, also on each step of a drag: do little while `editor.isDragging`. */
   readonly update?: (change: EditorChange) => void;
+  /** Shows what is in it, with the keyboard there. */
+  readonly open?: () => void;
   /** The game took over the page, or gave it back. */
   readonly onPlay?: (isPlaying: boolean) => void;
   /** The map goes away. */

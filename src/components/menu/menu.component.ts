@@ -1,17 +1,10 @@
 import type { BuiltRoom } from '../../lib/map/map.types';
 import type { RoomId } from '../../lib/room/room.types';
 import type { Saved } from '../../lib/storage/storage';
-import { el } from '../../utils/dom';
+import { button, el } from '../../utils/dom';
 import { score } from '../../utils/format';
 import { CONTROLS, DRAWER_ID, MENU_TEXT } from './menu.config';
 import type { MenuCell, MenuOptions } from './menu.types';
-
-function button(className: string, text: string, onClick: () => void): HTMLButtonElement {
-  const node = el('button', className, text);
-  node.type = 'button';
-  node.addEventListener('click', onClick);
-  return node;
-}
 
 function roomCell(room: BuiltRoom, { pictureOf, handlers }: MenuOptions): MenuCell {
   const { id, title, goal } = room.definition;
@@ -32,7 +25,7 @@ export class Menu {
   private readonly cells: readonly MenuCell[];
 
   constructor(options: MenuOptions) {
-    const { title, rooms: [first, ...others], pictureOf, settingsPanel, handlers } = options;
+    const { title, rooms: [first, ...others], pictureOf, settingsPanel, runPanel, handlers } = options;
     if (first === undefined) throw new Error('A menu needs at least one room.');
     this.play = button('play', MENU_TEXT.play, handlers.onPlay);
     this.settings = button('quiet', MENU_TEXT.settings, () => this.showDrawer(this.drawer.hidden !== false));
@@ -67,6 +60,7 @@ export class Menu {
         el('p', 'lead', goal),
         el('div', 'actions', this.play, ...toHub, this.settings),
         this.message,
+        runPanel,
       ),
     );
     this.root = el('main', 'menu', header, this.drawer);

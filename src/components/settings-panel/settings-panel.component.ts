@@ -2,7 +2,7 @@ import type { MovementSettings } from '../../lib/room/room.types';
 import type { PersonalSettings } from '../../lib/storage/storage';
 import { FOV_RANGE, SENSITIVITY_RANGE, TICK_RATES } from '../../lib/storage/storage.config';
 import { el } from '../../utils/dom';
-import { AIR_ACCELERATE_RANGE, PRESETS, PRESTRAFES, SCORE_NOTE, TOGGLES } from './settings-panel.config';
+import { AIR_ACCELERATE_RANGE, GHOST, PRESETS, PRESTRAFES, RESTART_NOTE, SCORE_NOTE, TOGGLES } from './settings-panel.config';
 import type { SettingsPanelHandlers } from './settings-panel.types';
 
 interface Range {
@@ -67,6 +67,7 @@ export class SettingsPanel {
   private readonly fov = slider('Field of view', FOV_RANGE, (value) =>
     this.changePersonal({ ...this.personal, fov: value }),
   );
+  private readonly ghost = el('input');
   private readonly presets = PRESETS.map(({ label, movement }) => ({
     movement,
     button: segment(label, () => this.handlers.onMovement(movement)),
@@ -98,6 +99,8 @@ export class SettingsPanel {
     this.movement = movement;
     this.personal = personal;
     this.handlers = handlers;
+    this.ghost.type = 'checkbox';
+    this.ghost.addEventListener('change', () => this.changePersonal({ ...this.personal, ghost: this.ghost.checked }));
     this.root = el(
       'section',
       'settings',
@@ -121,6 +124,8 @@ export class SettingsPanel {
         el('span', '', 'Tick rate'),
         el('div', 'segments', ...this.tickRates.map(({ button }) => button)),
       ),
+      el('label', 'row toggle', el('span', '', GHOST.label), el('small', '', GHOST.note), this.ghost),
+      el('p', 'note', RESTART_NOTE),
     );
     this.showMovement(null, movement);
     this.showPersonal(personal);
@@ -149,6 +154,7 @@ export class SettingsPanel {
     this.personal = personal;
     this.sensitivity.show(personal.sensitivity);
     this.fov.show(personal.fov);
+    this.ghost.checked = personal.ghost;
     for (const { rate, button } of this.tickRates) {
       button.classList.toggle('on', rate === personal.tickRate);
       button.ariaPressed = `${rate === personal.tickRate}`;

@@ -25,6 +25,8 @@ export const COMMAND_KEYS: readonly string[] = ['MetaLeft', 'MetaRight'];
 
 export const RESET_KEY = 'KeyR';
 export const MENU_KEY = 'Escape';
+/** Watches the best run, and stops watching. */
+export const WATCH_KEY = 'KeyV';
 /** For rooms with checkpoints. */
 export const CHECKPOINT_KEY = 'Digit1';
 export const TELEPORT_KEY = 'Digit2';
@@ -36,6 +38,7 @@ export const GUARDED_KEYS: readonly string[] = [
   ...Object.keys(MOVE_KEYS),
   RESET_KEY,
   MENU_KEY,
+  WATCH_KEY,
   CHECKPOINT_KEY,
   TELEPORT_KEY,
   ...COSTLY_KEYS,

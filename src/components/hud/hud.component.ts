@@ -6,7 +6,7 @@ import type { BestScores } from '../../lib/storage/storage';
 import { LiveFlag, LiveText, el } from '../../utils/dom';
 import { score, seconds, signed, whole } from '../../utils/format';
 import { CheckpointPanel } from '../checkpoint-panel/checkpoint-panel.component';
-import { BEST_NAMES, CLOCK_INTERVAL, KEY_CAPS, STATS_INTERVAL, TOAST_MS } from './hud.config';
+import { BEST_NAMES, CLOCK_INTERVAL, KEY_CAPS, STATS_INTERVAL, TOAST_MS, WATCH_HINT } from './hud.config';
 import { SpeedGraph } from './speed-graph';
 
 export interface FrameStats {
@@ -24,6 +24,8 @@ export class Hud {
   private readonly hint = new LiveText('card-hint');
   private readonly clock = new LiveText('clock-time');
   private readonly best = new LiveText('clock-best');
+  private readonly watchHint = el('span', 'clock-watch', WATCH_HINT);
+  private readonly watching = el('section', 'plate watching');
   private readonly clockBox: HTMLElement;
   private readonly speed = new LiveText('speed');
   private readonly takeoff = new LiveText('takeoff');
@@ -59,7 +61,7 @@ export class Hud {
 
   constructor() {
     this.states.water.node.append(' ', this.waterLevel.node);
-    this.clockBox = el('section', 'plate clock', this.clock.node, this.best.node);
+    this.clockBox = el('section', 'plate clock', this.clock.node, this.best.node, this.watchHint);
     this.root = el(
       'div',
       'hud',
@@ -73,6 +75,7 @@ export class Hud {
         this.hint.node,
       ),
       this.clockBox,
+      this.watching,
       this.checkpoints.root,
       this.toast,
       el(
@@ -92,6 +95,8 @@ export class Hud {
       this.stats.node,
     );
     this.running = new LiveFlag(this.root, 'is-running');
+    this.showWatching([]);
+    this.showWatchHint(false);
     this.takeoff.set('TAKEOFF 0');
     this.jump.set('JUMP 0');
   }
@@ -116,6 +121,17 @@ export class Hud {
     const lines = [line(BEST_NAMES.any, bestOfAll(scores, id))];
     if (checkpoints === true) lines.push(line(BEST_NAMES.pro, scores.best[id]));
     this.best.set(lines.join('\n'));
+  }
+
+  /** There is a best run that a key shows. */
+  showWatchHint(isThere: boolean): void {
+    this.watchHint.hidden = !isThere;
+  }
+
+  /** What is being watched and what that means. No lines: someone plays. */
+  showWatching([title, ...lines]: readonly string[]): void {
+    this.watching.hidden = title === undefined;
+    this.watching.replaceChildren(el('b', '', title ?? ''), ...lines.map((line) => el('p', '', line)));
   }
 
   showTuning(text: string): void {

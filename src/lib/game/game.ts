@@ -3,7 +3,10 @@ import { Hud } from '../../components/hud/hud.component';
 import type { FrameStats } from '../../components/hud/hud.component';
 import { MENU_TEXT } from '../../components/menu/menu.config';
 import { Menu } from '../../components/menu/menu.component';
+import { RunPanel } from '../../components/run-panel/run-panel.component';
+import { RUN_TEXT, copied, meaning, unknownMap, watching } from '../../components/run-panel/run-panel.config';
 import { SettingsPanel } from '../../components/settings-panel/settings-panel.component';
+import { el } from '../../utils/dom';
 import { count, score } from '../../utils/format';
 import { KeyState } from '../input/key-state';
 import { MouseLook } from '../input/mouse-look';
@@ -14,20 +17,31 @@ import {
   MENU_KEY,
   RESET_KEY,
   TELEPORT_KEY,
+  WATCH_KEY,
 } from '../input/input.config';
 import { FixedLoop } from '../loop/fixed-loop';
 import type { BuiltRoom, SandboxMap } from '../map/map.types';
 import { Stage } from '../render/stage';
 import type { View } from '../render/stage.types';
+import { Ghost } from '../replay/ghost';
+import { LiveRun } from '../replay/live-run';
+import { REPLAY_LIMITS, REPLAY_MESSAGES } from '../replay/replay.config';
+import { decodeReplay, fromReplayFile, toReplayFile } from '../replay/replay-codec';
+import { ReplayError } from '../replay/replay-error';
+import type { Replay } from '../replay/replay.types';
 import type { MovementSettings, RoomId } from '../room/room.types';
-import { Sandbox } from '../sandbox/sandbox';
+import type { Sandbox } from '../sandbox/sandbox';
 import type { SandboxEvents } from '../sandbox/sandbox.types';
 import { bestOfAll, loadSaved, storeSaved } from '../storage/storage';
 import type { PersonalSettings } from '../storage/storage';
 import { aimView, startView } from './aim-view';
+import { REVOKE_MS, RUN_IN_ADDRESS, fileNameOf } from './game.config';
 import { RoomPreviews } from './room-previews';
+import { RunShelf, readRun } from './run-shelf';
+import type { KeptRun } from './run-shelf';
+import { Watch } from './watch';
 
-type Mode = 'menu' | 'playing';
+type Mode = 'menu' | 'playing' | 'watching';
 /** busy: asked too soon after Esc, so a second click works. refused: it never will here. */
 type LockResult = 'locked' | 'busy' | 'refused';
 type ScoreEvent = Parameters<NonNullable<SandboxEvents['onScore']>>[0];
@@ -55,46 +69,81 @@ function describeMovement(movement: MovementSettings): string {
   ].join('\n');
 }
 
+function problemOf(error: unknown): string {
+  return error instanceof ReplayError ? error.message : REPLAY_MESSAGES.broken;
+}
+
+export interface GameOptions {
+  readonly canvas: HTMLCanvasElement;
+  readonly overlay: HTMLElement;
+  readonly map: SandboxMap;
+  /** The hash of each room, by its id. A room without one plays, but keeps no runs. */
+  readonly hashes: ReadonlyMap<RoomId, string>;
+  readonly title: string;
+}
+
 /** Ties the headless sandbox to the page: frames, mouse, keys, menu and HUD. */
 export class Game {
   private readonly canvas: HTMLCanvasElement;
   private readonly map: SandboxMap;
-  private readonly sandbox: Sandbox;
+  /** By id of the room. */
+  private readonly hashes: ReadonlyMap<RoomId, string>;
+  private readonly live: LiveRun;
   private readonly stage: Stage;
   private readonly hud = new Hud();
   private readonly menu: Menu;
   private readonly panel: SettingsPanel;
+  private readonly runPanel: RunPanel;
   private readonly keys = new KeyState();
   private readonly mouse = new MouseLook();
   private readonly guard = new ShortcutGuard(browserPage());
   private readonly loop = new FixedLoop();
   private readonly previews: RoomPreviews;
   private readonly saved = loadSaved();
+  private readonly shelf = new RunShelf();
   private readonly view: View;
   /** Ends every listener on the page. */
   private readonly listeners = new AbortController();
   private readonly stats: FrameStats = { drawCalls: 0, workMs: 0 };
   private override: MovementSettings | null = null;
   private mode: Mode = 'menu';
+  private watch: Watch | null = null;
+  private ghost: Ghost | null = null;
   private lastFrame = 0;
   private frameRequest = 0;
   private picturesDue = true;
   private isDisposed = false;
 
-  constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, map: SandboxMap, title: string) {
+  constructor({ canvas, overlay, map, hashes, title }: GameOptions) {
     this.canvas = canvas;
     this.map = map;
+    this.hashes = hashes;
     this.stage = new Stage(canvas);
     this.stage.setMap(map);
-    this.sandbox = new Sandbox(map, {
-      onRoomChange: (room) => this.showRoom(room),
-      onReset: () => this.hud.blink(),
-      onStage: (stage, seconds) => this.hud.announce(`STAGE ${stage + 1}  ${score(seconds, 'time')}`),
-      onScore: (event) => this.keepScore(event),
+    this.live = new LiveRun({
+      map,
+      hands: this.saved.personal,
+      hashOf: (room) => this.hashOf(room),
+      events: {
+        onRoomChange: (room) => this.showRoom(room),
+        onReset: () => this.hud.blink(),
+        onStage: (stage, seconds) => this.announceStage(stage, seconds),
+        onScore: (event) => this.keepScore(event),
+        onCheckpoint: (worked) => this.showCheckpoint(worked),
+        onTeleport: (worked) => this.showTeleport(worked),
+        onReplay: (replay) => void this.keepReplay(replay),
+        onTooLong: () => this.hud.announce(RUN_TEXT.tooLong),
+      },
     });
     this.panel = new SettingsPanel(this.sandbox.room.definition.settings, this.saved.personal, {
       onMovement: (movement) => this.changeMovement(movement),
       onPersonal: (personal) => this.changePersonal(personal),
+    });
+    this.runPanel = new RunPanel({
+      onWatch: (run) => this.startWatching(run),
+      onCopy: (run) => void this.copyLink(run),
+      onSave: (run) => this.saveFile(run),
+      onOpen: (file) => void this.openFile(file),
     });
     this.view = startView(this.sandbox);
     this.previews = new RoomPreviews(map, this.stage, canvas);
@@ -103,13 +152,30 @@ export class Game {
       rooms: map.rooms,
       pictureOf: (id) => this.previews.canvasOf(id),
       settingsPanel: this.panel.root,
+      runPanel: this.runPanel.root,
       handlers: { onPlay: () => this.play(), onRoom: (id) => this.playRoom(id) },
     });
     overlay.append(this.hud.root, this.menu.root);
-    this.applyPersonal(this.saved.personal);
+    this.sandbox.settings.fov = this.saved.personal.fov;
     this.showRoom(this.sandbox.room);
     this.listen();
     this.openMenu();
+  }
+
+  private get sandbox(): Sandbox {
+    return this.live.sandbox;
+  }
+
+  /** What stands after the # of an address: the id of a map, or a run to watch. */
+  openAddress(hash: string): void {
+    const address = hash.replace(/^#/, '');
+    if (!address.startsWith(RUN_IN_ADDRESS)) {
+      this.openRoom(address);
+      return;
+    }
+    // Gone from the address, so that the same link works again and a reload is a fresh start.
+    history.replaceState(null, '', location.pathname + location.search);
+    void this.openRun(() => address.slice(RUN_IN_ADDRESS.length));
   }
 
   /** Picks the room to start in, by its id in the address. Ignores ids that do not exist. */
@@ -117,7 +183,7 @@ export class Game {
     const room = this.map.rooms.find(({ definition }) => definition.id === id);
     if (room === undefined) return;
     this.sandbox.enterRoom(room.definition.id);
-    this.menu.show(room.definition.id, this.saved.best);
+    this.showMenu();
   }
 
   /** Stops everything and gives back what the graphics card holds. The elements stay with whoever made them. */
@@ -137,11 +203,18 @@ export class Game {
     this.mode = 'menu';
     this.keys.clear();
     this.keys.apply(this.sandbox.player);
+    this.stopWatching();
+    this.stage.showGhost(null);
     if (document.pointerLockElement !== null) document.exitPointerLock();
     this.hud.root.hidden = true;
     this.previews.fitStage();
-    this.menu.show(this.sandbox.room.definition.id, this.saved.best);
+    this.showMenu();
     this.requestFrame();
+  }
+
+  private showMenu(): void {
+    this.menu.show(this.sandbox.room.definition.id, this.saved.best);
+    this.runPanel.show(this.shelf.of(this.hashOf(this.sandbox.room)));
   }
 
   /** Starts once the browser hands over the mouse (see onLockChange). */
@@ -157,8 +230,8 @@ export class Game {
     this.play();
   }
 
-  private closeMenu(): void {
-    this.mode = 'playing';
+  private closeMenu(mode: Exclude<Mode, 'menu'>): void {
+    this.mode = mode;
     this.fitStage();
     this.menu.hide();
     this.hud.root.hidden = false;
@@ -197,7 +270,7 @@ export class Game {
   private listen(): void {
     const { signal } = this.listeners;
     window.addEventListener('resize', () => {
-      if (this.mode === 'playing') this.fitStage();
+      if (this.mode !== 'menu') this.fitStage();
     }, { signal });
     window.addEventListener('blur', () => this.pause(), { signal });
     document.addEventListener('visibilitychange', () => {
@@ -210,7 +283,7 @@ export class Game {
     }, { signal });
     document.addEventListener('mousemove', (event) => {
       if (!this.isAiming()) return;
-      this.mouse.move(this.sandbox.player, event.movementX, event.movementY);
+      this.mouse.move(this.live, event.movementX, event.movementY);
     }, { signal });
     window.addEventListener('wheel', (event) => this.onWheel(event), { passive: false, signal });
     window.addEventListener('keydown', (event) => this.onKeyDown(event), { signal });
@@ -223,6 +296,16 @@ export class Game {
       const { best, bestWithTeleports } = loadSaved();
       this.saved.best = best;
       this.saved.bestWithTeleports = bestWithTeleports;
+    }, { signal });
+    // A link to a run, pasted into the address of a course that is open already.
+    window.addEventListener('hashchange', () => {
+      if (location.hash.startsWith(`#${RUN_IN_ADDRESS}`)) this.openAddress(location.hash);
+    }, { signal });
+    window.addEventListener('dragover', (event) => event.preventDefault(), { signal });
+    window.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const file = event.dataTransfer?.files[0];
+      if (file !== undefined) void this.openFile(file);
     }, { signal });
     window.addEventListener('contextmenu', (event) => {
       if (this.mode === 'playing') event.preventDefault();
@@ -241,9 +324,10 @@ export class Game {
   private onLockChange(): void {
     this.mouse.restart();
     if (document.pointerLockElement === this.canvas) {
-      if (this.mode === 'menu') this.closeMenu();
+      if (this.mode === 'menu') this.closeMenu('playing');
       return;
     }
+    if (this.mode === 'watching') this.openMenu();
     this.pause();
   }
 
@@ -260,18 +344,19 @@ export class Game {
     if (code !== CHECKPOINT_KEY && code !== TELEPORT_KEY) return false;
     if (!this.isAiming() || this.sandbox.room.definition.checkpoints !== true) return false;
     if (repeat) return true;
-    if (code === CHECKPOINT_KEY) this.setCheckpoint();
-    else this.teleport();
+    // The next tick does it, so that a replay can do it at the same moment.
+    if (code === CHECKPOINT_KEY) this.live.setCheckpoint();
+    else this.live.teleport();
     return true;
   }
 
-  private setCheckpoint(): void {
-    if (this.sandbox.setCheckpoint()) this.hud.checkpoints.lightCheckpoint();
+  private showCheckpoint(worked: boolean): void {
+    if (worked) this.hud.checkpoints.lightCheckpoint();
     else this.hud.announce(CHECKPOINT_TEXT.needsGround);
   }
 
-  private teleport(): void {
-    if (!this.sandbox.teleport()) {
+  private showTeleport(worked: boolean): void {
+    if (!worked) {
       this.hud.announce(CHECKPOINT_TEXT.needsCheckpoint);
       return;
     }
@@ -286,6 +371,13 @@ export class Game {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    // In the menu Ctrl and Cmd are not duck keys, and with V they paste.
+    const isPaste = this.mode === 'menu' && (event.ctrlKey || event.metaKey);
+    if (event.code === WATCH_KEY && !event.repeat && !isPaste) {
+      event.preventDefault();
+      this.toggleWatching();
+      return;
+    }
     if (this.mode === 'menu') {
       // The guard has Esc, so the page has to do what the browser would. A press that closed the settings is spent.
       if (event.code === MENU_KEY && !event.defaultPrevented) this.guard.leave();
@@ -294,7 +386,11 @@ export class Game {
     // Under pointer lock the browser keeps Esc to itself, unless the guard is on.
     if (event.code === MENU_KEY) {
       event.preventDefault();
-      this.pause();
+      this.openMenu();
+      return;
+    }
+    if (this.mode === 'watching') {
+      if (event.code === RESET_KEY && !event.ctrlKey && !event.metaKey) this.watch?.restart();
       return;
     }
     // With the guard on, Ctrl and Cmd are only ever duck keys.
@@ -320,23 +416,20 @@ export class Game {
     this.hud.showRoom(room, this.saved);
     this.hud.showTuning(describeMovement(active));
     this.panel.showMovement(this.override, active);
+    void this.loadRuns(room);
   }
 
   private changeMovement(movement: MovementSettings | null): void {
     this.override = movement;
-    this.sandbox.overrideMovement(movement);
+    this.live.setMovement(movement);
     this.showRoom(this.sandbox.room);
-  }
-
-  private applyPersonal({ sensitivity, fov, tickRate }: PersonalSettings): void {
-    this.sandbox.settings.sensitivity = sensitivity;
-    this.sandbox.settings.fov = fov;
-    this.sandbox.settings.tickRate = tickRate;
   }
 
   private changePersonal(personal: PersonalSettings): void {
     this.saved.personal = personal;
-    this.applyPersonal(personal);
+    this.sandbox.settings.fov = personal.fov;
+    this.live.setHands(personal);
+    this.haunt();
     storeSaved(this.saved);
     // The pictures show the field of view.
     this.picturesDue = true;
@@ -364,6 +457,144 @@ export class Game {
     this.hud.announce(parts.join('  '));
   }
 
+  private announceStage(stage: number, seconds: number): void {
+    this.hud.announce(`STAGE ${stage + 1}  ${score(seconds, 'time')}`);
+  }
+
+  // -- Runs -----------------------------------------------------------------
+
+  private hashOf({ definition }: BuiltRoom): string | undefined {
+    return this.hashes.get(definition.id);
+  }
+
+  private async loadRuns(room: BuiltRoom): Promise<void> {
+    this.ghost = null;
+    this.hud.showWatchHint(false);
+    const hash = this.hashOf(room);
+    if (hash !== undefined) await this.shelf.load(room, hash);
+    if (room === this.sandbox.room) this.showRuns();
+  }
+
+  private async keepReplay(replay: Replay): Promise<void> {
+    const { room } = this.sandbox;
+    try {
+      const { isStored } = await this.shelf.keep(room, replay);
+      if (!isStored) this.hud.announce(RUN_TEXT.notStored);
+    } catch (error) {
+      this.hud.announce(problemOf(error));
+    }
+    if (room === this.sandbox.room) this.showRuns();
+  }
+
+  /** Everywhere the runs of this room are seen. */
+  private showRuns(): void {
+    const runs = this.shelf.of(this.hashOf(this.sandbox.room));
+    this.hud.showWatchHint(runs.best !== null);
+    this.runPanel.show(runs);
+    this.haunt();
+  }
+
+  /** The best run as a ghost, unless the player wants none. */
+  private haunt(): void {
+    const { room } = this.sandbox;
+    const { best } = this.shelf.of(this.hashOf(room));
+    const lead = best?.result.firstTickRunning ?? null;
+    this.ghost = best === null || lead === null || !this.saved.personal.ghost ? null : new Ghost(room, best.replay, lead);
+  }
+
+  private toggleWatching(): void {
+    if (this.mode === 'watching') {
+      this.stopWatching();
+      if (document.pointerLockElement === this.canvas) this.closeMenu('playing');
+      else this.openMenu();
+      return;
+    }
+    const { best } = this.shelf.of(this.hashOf(this.sandbox.room));
+    if (best !== null) this.startWatching(best);
+    else if (this.mode === 'menu') this.menu.say(RUN_TEXT.nothingToWatch);
+    else this.hud.announce(RUN_TEXT.nothingToWatch);
+  }
+
+  /** The run of the player waits where it is, and goes on after it. */
+  private startWatching(run: KeptRun): void {
+    const { room } = this.sandbox;
+    const { finished, seconds } = run.result;
+    this.stage.showGhost(null);
+    this.watch = new Watch(room, run, {
+      onReset: () => this.hud.blink(),
+      onStage: (stage, time) => this.announceStage(stage, time),
+      onEnd: () => {
+        if (finished) this.hud.announce(score(seconds, 'time'));
+      },
+    });
+    this.closeMenu('watching');
+    this.hud.showRoom(room, this.saved);
+    this.hud.showWatchHint(false);
+    this.hud.showWatching([watching(finished, seconds), RUN_TEXT.stop, meaning(finished, seconds)]);
+  }
+
+  private stopWatching(): void {
+    if (this.watch === null) return;
+    this.watch = null;
+    this.hud.showWatching([]);
+    this.hud.showRoom(this.sandbox.room, this.saved);
+    this.hud.showWatchHint(this.shelf.of(this.hashOf(this.sandbox.room)).best !== null);
+  }
+
+  /** Reads a run from anywhere, finds its map and plays it. Says why when it can not. */
+  private async openRun(textOf: () => string | Promise<string>): Promise<void> {
+    try {
+      const text = await textOf();
+      const { header } = await decodeReplay(text);
+      const room = this.map.rooms.find((candidate) => this.hashOf(candidate) === header.hash);
+      if (room === undefined) {
+        const isKnown = this.map.rooms.some(({ definition }) => definition.id === header.map);
+        this.sayInMenu(isKnown ? REPLAY_MESSAGES['other-map'] : unknownMap(header.map));
+        return;
+      }
+      const run = await readRun(room, header.hash, text);
+      if (this.isDisposed) return;
+      if (room !== this.sandbox.room) this.sandbox.enterRoom(room.definition.id);
+      this.stopWatching();
+      this.startWatching(run);
+    } catch (error) {
+      this.sayInMenu(problemOf(error));
+    }
+  }
+
+  private openFile(file: File): Promise<void> {
+    return this.openRun(async () => {
+      if (file.size > REPLAY_LIMITS.file) throw new ReplayError('too-big');
+      return fromReplayFile(await file.text());
+    });
+  }
+
+  private sayInMenu(message: string): void {
+    if (this.isDisposed) return;
+    if (this.mode !== 'menu') this.openMenu();
+    this.menu.say(message);
+  }
+
+  private async copyLink({ text }: KeptRun): Promise<void> {
+    const link = `${location.origin}${location.pathname}${location.search}#${RUN_IN_ADDRESS}${text}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.menu.say(copied(link));
+    } catch {
+      this.menu.say(RUN_TEXT.copyFailed);
+    }
+  }
+
+  private saveFile({ text, replay, result }: KeptRun): void {
+    const url = URL.createObjectURL(new Blob([toReplayFile(text)], { type: 'application/json' }));
+    const link = el('a');
+    link.href = url;
+    link.download = fileNameOf(replay.header.map, result.ticks);
+    link.click();
+    // The download has the file by then.
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_MS);
+  }
+
   // -- Frames ---------------------------------------------------------------
 
   /** The menu draws a frame when something changed. Playing draws all of them. */
@@ -371,9 +602,9 @@ export class Game {
     if (this.frameRequest === 0 && !this.isDisposed) this.frameRequest = requestAnimationFrame(this.frame);
   }
 
-  private readonly tick = (dt: number): void => {
+  private readonly tick = (): void => {
     this.keys.apply(this.sandbox.player);
-    this.sandbox.tick(dt);
+    this.live.tick();
   };
 
   private readonly frame = (now: number): void => {
@@ -381,6 +612,7 @@ export class Game {
     const elapsed = Math.max(0, now - this.lastFrame) / 1000;
     this.lastFrame = now;
     if (this.mode === 'menu') this.drawMenu(now / 1000);
+    else if (this.watch !== null) this.drawWatch(this.watch, elapsed, now / 1000);
     else this.drawGame(elapsed, now / 1000);
   };
 
@@ -396,6 +628,27 @@ export class Game {
     const alpha = this.loop.advance(elapsed, sandbox.settings.tickRate, this.tick);
     this.hud.update(sandbox, elapsed, this.stats);
     aimView(this.view, sandbox, alpha);
+    this.drawGhost(alpha);
+    this.render(started, seconds);
+  }
+
+  private drawWatch(watch: Watch, elapsed: number, seconds: number): void {
+    const started = performance.now();
+    watch.draw(this.view, elapsed, this.saved.personal.fov);
+    this.hud.update(watch.sandbox, elapsed, this.stats);
+    this.render(started, seconds);
+  }
+
+  /** Before the clock starts, the ghost gets ready out of sight. */
+  private drawGhost(alpha: number): void {
+    const { ghost, sandbox: { run, settings } } = this;
+    const isRacing = run.phase === 'running' || run.phase === 'finished';
+    const clock = isRacing ? run.seconds - (1 - alpha) / settings.tickRate : 0;
+    const isThere = ghost?.follow(clock) === true && isRacing;
+    this.stage.showGhost(isThere ? ghost.spot : null);
+  }
+
+  private render(started: number, seconds: number): void {
     this.stage.render(this.view, seconds);
     this.stats.drawCalls = this.stage.drawCalls;
     this.stats.workMs = performance.now() - started;

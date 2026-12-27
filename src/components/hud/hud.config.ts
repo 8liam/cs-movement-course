@@ -10,6 +10,8 @@ export const KEY_CAPS: readonly { action: MoveAction; cap: string }[] = [
   { action: 'jump', cap: 'JUMP' },
 ];
 
+export const WATCH_HINT = 'V  WATCH IT';
+
 /** Pro is a run without a single teleport, in a room with checkpoints. */
 export const BEST_NAMES = { any: 'BEST', pro: 'PRO' } as const;
 

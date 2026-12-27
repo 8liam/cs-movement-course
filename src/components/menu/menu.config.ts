@@ -19,5 +19,6 @@ export const CONTROLS: readonly (readonly [keys: string, does: string])[] = [
   ['R', 'restart'],
   ['1', 'checkpoint, in KZ'],
   ['2', 'teleport to it'],
+  ['V', 'watch the best run'],
   ['Esc', 'this menu'],
 ];

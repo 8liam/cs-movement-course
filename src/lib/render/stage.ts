@@ -10,7 +10,9 @@ import {
 } from 'three';
 import type { IUniform, Texture } from 'three';
 import type { BuiltRoom, SandboxMap } from '../map/map.types';
+import type { GhostSpot } from '../replay/ghost';
 import type { RoomId } from '../room/room.types';
+import { GhostMarker } from './ghost-marker';
 import { PortalPictures } from './portal-pictures';
 import {
   CAMERA_FAR,
@@ -66,13 +68,14 @@ export class Stage {
   /** Rooms all stand at the origin, and only one is seen at a time. */
   private readonly views = new Map<RoomId, RoomView>();
   private portals = new PortalPictures([]);
+  private readonly ghost = new GhostMarker(this.shared);
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.scene.matrixWorldAutoUpdate = false;
     this.camera.rotation.order = 'YXZ';
     this.sky = this.buildSky();
-    this.scene.add(this.sky);
+    this.scene.add(this.sky, this.ghost.mesh);
   }
 
   /** Shows these rooms and no others. Portals are blank after it when the list of rooms changed: paint them again. */
@@ -106,12 +109,18 @@ export class Stage {
     this.portals.paint(pictureOf);
   }
 
+  /** Draws another player here from now on, or none. */
+  showGhost(spot: Readonly<GhostSpot> | null): void {
+    this.ghost.show(spot);
+  }
+
   /** Frees everything on the graphics card. The stage can not be used after it. */
   dispose(): void {
     for (const view of this.views.values()) view.dispose();
     this.views.clear();
     this.portals.dispose();
     this.portalMaterial.dispose();
+    this.ghost.dispose();
     this.sky.geometry.dispose();
     this.sky.material.dispose();
     this.renderer.dispose();

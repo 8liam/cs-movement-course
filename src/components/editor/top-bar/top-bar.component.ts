@@ -37,6 +37,7 @@ export class TopBar {
   private readonly redo: HTMLButtonElement;
   private readonly save: HTMLButtonElement;
   private readonly views: ReadonlyMap<CameraMode, HTMLButtonElement>;
+  private readonly zones: HTMLButtonElement;
   private readonly tools: ReadonlyMap<string, HTMLButtonElement>;
 
   constructor({ id, tools, run, onTool, onSaveState }: TopBarOptions) {
@@ -44,9 +45,13 @@ export class TopBar {
     this.redo = button('ed-button', TOP_TEXT.redo, () => run('redo'));
     this.save = button('ed-button ed-save', '', onSaveState);
     this.views = new Map(VIEW_NAMES.map(({ mode, name, command }) => [mode, button('ed-button', name, () => run(command))]));
-    this.tools = new Map(tools.tools.map((tool) => [tool.id, button('ed-button', tool.name, () => onTool(tool.id))]));
+    this.tools = new Map(tools.tools.filter(({ isInBar }) => isInBar !== false).map((tool) => [tool.id, button('ed-button', tool.name, () => onTool(tool.id))]));
     const play = button('ed-button ed-play', TOP_TEXT.play, () => run('play'));
     play.title = TOP_TEXT.playNote;
+    const playHere = button('ed-button', TOP_TEXT.playHere, () => run('play-here'));
+    playHere.title = TOP_TEXT.playHereNote;
+    this.zones = button('ed-button', TOP_TEXT.zones, () => run('zones'));
+    this.zones.title = TOP_TEXT.zonesNote;
     this.root = el(
       'header', 'ed-top',
       el('h1', '', this.name.node, el('small', '', id)),
@@ -55,9 +60,11 @@ export class TopBar {
       // One tool is no choice.
       ...(this.tools.size > 1 ? [group(TOP_TEXT.tools, this.tools.values())] : []),
       group(TOP_TEXT.views, this.views.values()),
+      this.zones,
       el('span', 'ed-space'),
       this.save,
       button('ed-button', TOP_TEXT.help, () => run('help')),
+      playHere,
       play,
     );
     this.root.ariaLabel = TOP_TEXT.label;
@@ -71,7 +78,8 @@ export class TopBar {
     this.redo.title = redoLabel === null ? TOP_TEXT.redo : TOP_TEXT.redoOf(redoLabel);
   }
 
-  showView(mode: CameraMode, tool: string): void {
+  showView(mode: CameraMode, tool: string, areZonesOn: boolean): void {
+    press(this.zones, areZonesOn);
     for (const [name, node] of this.views) press(node, name === mode);
     for (const [name, node] of this.tools) press(node, name === tool);
   }

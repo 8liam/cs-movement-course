@@ -6,7 +6,8 @@ import { EDITOR_TEXT } from '../../lib/editor/editor.config';
 import type { Edit, Refusal, Thing } from '../../lib/editor/editor.types';
 import { mirrorThing } from '../../lib/editor/mirror-thing';
 import { moveThing } from '../../lib/editor/move-thing';
-import { withThings } from '../../lib/editor/things';
+import { moveStage } from '../../lib/editor/stages';
+import { thingsOf, withThings } from '../../lib/editor/things';
 import { pivotOf, turnThing } from '../../lib/editor/turn-thing';
 import { QUARTER } from '../../lib/editor-view/view.config';
 import type { Command } from '../../lib/editor-view/tool.types';
@@ -52,7 +53,11 @@ export function changeCommands({ editor, viewport, say }: Workbench): readonly C
   };
   const reorder = (by: number) => (): void => {
     const [key] = editor.selection;
-    if (key !== undefined) change(STEPS.order, (map) => ({ map: reorderItem(map, key, by) }));
+    if (key === undefined) return;
+    const thing = thingsOf(editor.map).get(key);
+    // Other zones may lie between two stages in the file. Those do not count.
+    const isStage = thing?.kind === 'zone' && thing.item.type === 'stage';
+    change(STEPS.order, (map) => ({ map: isStage ? moveStage(map, key, by) : reorderItem(map, key, by) }));
   };
   const duplicate = (): void => {
     const keys = editor.selection;

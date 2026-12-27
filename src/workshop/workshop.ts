@@ -63,6 +63,16 @@ async function play(title: string, store: HttpMapStore, push: Push): Promise<voi
   else await startCourse({ title, rooms });
 }
 
+/** Going back in the browser opens the map before. */
+function showInAddress(id: string | null): void {
+  const wanted = id === null ? '' : `#${id}`;
+  if (location.hash === wanted) return;
+  const address = location.pathname + location.search + wanted;
+  // The first map of the page is no step away from it.
+  if (location.hash === '') history.replaceState(null, '', address);
+  else history.pushState(null, '', address);
+}
+
 /** Opens the map that the address names, like `/#second`, or else the first. */
 async function edit(store: HttpMapStore, loadEditor: WorkshopOptions['loadEditor']): Promise<void> {
   const [editor, list] = await Promise.all([loadEditor(), store.list()]);
@@ -70,7 +80,7 @@ async function edit(store: HttpMapStore, loadEditor: WorkshopOptions['loadEditor
   const { id: open } = entries.find(({ id }) => id === location.hash.slice(1)) ?? entries[0] ?? {};
   // Another map in the address does not load the page by itself.
   addEventListener('hashchange', () => location.reload());
-  await editor.startEditor({ store, parent: document.body, ...(open === undefined ? {} : { open }) });
+  await editor.startEditor({ store, parent: document.body, onOpen: showInAddress, ...(open === undefined ? {} : { open }) });
 }
 
 /**

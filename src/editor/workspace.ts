@@ -1,0 +1,288 @@
+import { ask } from '../components/editor/dialog/dialog.component';
+import { buildHelp } from '../components/editor/help/help.component';
+import { keysText } from '../components/editor/help/key-text';
+import { Inspector } from '../components/editor/inspector/inspector.component';
+import { MapSettings } from '../components/editor/map-settings/map-settings.component';
+import { KIND_NAMES } from '../components/editor/palette/palette.config';
+import { Palette } from '../components/editor/palette/palette.component';
+import { StatusBar } from '../components/editor/status-bar/status-bar.component';
+import { ThingList } from '../components/editor/thing-list/thing-list.component';
+import { Toast } from '../components/editor/toast/toast.component';
+import { TopBar } from '../components/editor/top-bar/top-bar.component';
+import { addItems } from '../lib/editor/commands';
+import type { Drafts } from '../lib/editor/drafts';
+import type { EditorChange } from '../lib/editor/editor.types';
+import { MapEditor } from '../lib/editor/map-editor';
+import { newItem } from '../lib/editor/new-items';
+import type { NewKind } from '../lib/editor/new-items.config';
+import { SaveKeeper } from '../lib/editor/save-keeper';
+import type { SaveState } from '../lib/editor/save-keeper';
+import { Playtest } from '../lib/editor-view/playtest';
+import type { Command } from '../lib/editor-view/tool.types';
+import { Viewport } from '../lib/editor-view/viewport';
+import type { MapFile } from '../lib/map-file/map-file.types';
+import { readMap } from '../lib/map-file/read-map';
+import { writeMap } from '../lib/map-file/write-map';
+import type { MapStore, StoredMap } from '../lib/map-store/map-store.types';
+import { button, el } from '../utils/dom';
+import { listenToClipboard } from './clipboard-keys';
+import { STEPS } from './commands/commands.config';
+import { SHELL_TEXT } from './editor.config';
+import type { EditorExtensions, Panel, Workbench } from './extensions.types';
+import { commandFor, typingIn } from './keyboard';
+
+export interface WorkspaceOptions {
+  readonly root: HTMLElement;
+  readonly store: MapStore;
+  readonly drafts: Drafts;
+  readonly file: StoredMap;
+  readonly map: MapFile;
+  /** Work from before a crash that the person wants back. */
+  readonly draft: MapFile | null;
+  readonly extensions: EditorExtensions;
+}
+
+/** Everything around one open map: the picture, the panels, the keys, saving and playing. */
+export class Workspace {
+  readonly editor: MapEditor;
+  readonly viewport: Viewport;
+  readonly bench: Workbench;
+  private readonly root: HTMLElement;
+  private readonly page = el('div', 'ed-page');
+  private readonly keeper: SaveKeeper;
+  private readonly commands: readonly Command[];
+  private readonly panels: readonly Panel[];
+  private readonly top: TopBar;
+  private readonly status: StatusBar;
+  private readonly palette: Palette;
+  private readonly list: ThingList;
+  private readonly inspector: Inspector;
+  private readonly settings: MapSettings;
+  private readonly toast = new Toast();
+  private readonly help: HTMLDialogElement;
+  private readonly listeners = new AbortController();
+  private playtest: Playtest | null = null;
+  private isAsking = false;
+
+  constructor({ root, store, drafts, file, map, draft, extensions }: WorkspaceOptions) {
+    this.root = root;
+    const editor = new MapEditor(map);
+    this.editor = editor;
+    this.keeper = new SaveKeeper({ store, drafts, file, textOf: () => writeMap(editor.map), onState: (state) => this.onSaving(state) });
+    this.status = new StatusBar(editor);
+    this.viewport = new Viewport(editor, extensions, {
+      onSay: (message) => this.toast.say(message),
+      onFrame: (status) => {
+        this.status.showView(status);
+        this.top.showView(status.mode, this.viewport.tools.current.id);
+      },
+    });
+    const note = (text: string | null): void => this.status.showNote(text);
+    this.bench = {
+      id: file.id,
+      editor,
+      viewport: this.viewport,
+      context: this.viewport.context,
+      store,
+      say: (message) => this.toast.say(message),
+      note,
+      run: (command) => this.run(command),
+      save: () => this.keeper.save(),
+      play: (from) => this.play(from),
+      showHelp: () => this.help.showModal(),
+    };
+    this.commands = extensions.commands.flatMap((make) => make(this.bench));
+    const isMac = navigator.userAgent.includes('Mac');
+    this.top = new TopBar({
+      id: file.id,
+      tools: this.viewport.tools,
+      run: this.bench.run,
+      onTool: (id) => this.viewport.tools.use(id),
+      onSaveState: () => void this.settleSaving(),
+    });
+    this.palette = new Palette({ onAdd: (kind, dropped) => this.add(kind, dropped), onNote: note });
+    this.list = new ThingList(editor, note);
+    this.inspector = new Inspector(editor, {
+      onNote: note,
+      buttonFor: (id, name) => {
+        const command = this.commands.find((entry) => entry.id === id);
+        const node = button('ed-button', name, () => this.run(id));
+        const keys = command === undefined ? null : keysText(command, isMac);
+        if (keys !== null) node.title = keys;
+        return node;
+      },
+    });
+    this.settings = new MapSettings(editor, note);
+    this.help = buildHelp(this.commands, isMac);
+    const added = extensions.panels.map(({ place, make }) => ({ place, panel: make(this.bench) }));
+    this.panels = added.map(({ panel }) => panel);
+    const at = (wanted: 'left' | 'right' | 'top'): HTMLElement[] => added.flatMap(({ place, panel }) => (place === wanted ? [panel.root] : []));
+    this.top.more.append(...at('top'));
+    this.page.append(
+      this.top.root,
+      el('aside', 'ed-left', this.palette.root, this.list.root, ...at('left')),
+      el('main', 'ed-middle', this.viewport.root, this.toast.root),
+      el('aside', 'ed-right', this.inspector.root, this.settings.root, ...at('right')),
+      this.status.root,
+      this.help,
+    );
+    root.append(this.page);
+    editor.subscribe((change) => this.onChange(change));
+    this.onChange({ map: false, selection: true, setting: true });
+    this.top.showSaving(this.keeper.state);
+    this.listen();
+    if (draft !== null) editor.change(SHELL_TEXT.draftStep, () => ({ map: draft }));
+  }
+
+  dispose(): void {
+    this.playtest?.end();
+    this.listeners.abort();
+    this.keeper.dispose();
+    this.viewport.dispose();
+    this.page.remove();
+  }
+
+  /** The try that goes on, for scripts and tests. */
+  get playing(): Playtest | null {
+    return this.playtest;
+  }
+
+  // -- Keys -------------------------------------------------------------------
+
+  run(id: string): void {
+    this.commands.find((command) => command.id === id)?.run();
+  }
+
+  private listen(): void {
+    const { signal } = this.listeners;
+    window.addEventListener('keydown', (event) => this.onKey(event), { signal });
+    // The browser would give the keyboard to its own menu.
+    window.addEventListener('keyup', (event) => {
+      if (event.key === 'Alt') event.preventDefault();
+    }, { signal });
+    window.addEventListener('beforeunload', (event) => {
+      if (!this.keeper.hasOwnWork) return;
+      this.keeper.keepDraft();
+      void this.keeper.save();
+      event.preventDefault();
+    }, { signal });
+    window.addEventListener('pagehide', () => this.keeper.keepDraft(), { signal });
+    // Whoever clicks into the picture is done typing.
+    this.viewport.root.addEventListener('pointerdown', () => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }, { signal });
+    listenToClipboard(this.bench, () => this.isFree, signal);
+  }
+
+  /** Is the page the editor now, and not a question or the game? */
+  private get isFree(): boolean {
+    return this.playtest === null && !this.isAsking && !this.help.open;
+  }
+
+  private onKey(event: KeyboardEvent): void {
+    if (!this.isFree || event.defaultPrevented) return;
+    const isTyping = typingIn(event.target) !== null;
+    if (!isTyping && this.viewport.key(event)) {
+      event.preventDefault();
+      return;
+    }
+    const command = commandFor(this.commands, event);
+    if (command === null) return;
+    event.preventDefault();
+    // Something that is being dragged has to land first.
+    if (!this.viewport.isBusy) command.run(event);
+  }
+
+  // -- Changes ----------------------------------------------------------------
+
+  private onChange(change: EditorChange): void {
+    const { editor } = this;
+    this.inspector.show();
+    this.settings.show();
+    this.status.showEditor();
+    for (const panel of this.panels) panel.update?.(change);
+    if (editor.isDragging) return;
+    this.palette.show(editor.map.mode);
+    this.list.show();
+    if (change.selection) this.list.reveal();
+    this.top.showMap(editor);
+    if (change.map) this.keeper.touch();
+  }
+
+  private add(kind: NewKind, dropped: { readonly clientX: number; readonly clientY: number } | null): void {
+    const { editor, viewport } = this;
+    const spot = dropped === null ? null : viewport.spotAt(dropped.clientX, dropped.clientY);
+    // Let go beside the picture: changed their mind.
+    if (dropped !== null && spot === null) return;
+    const landing = spot === null ? viewport.landingInFront() : viewport.context.landingAt(spot);
+    const result = editor.change(STEPS.add(KIND_NAMES[kind].toLowerCase()), (map) => addItems(map, newItem(map, kind, landing, editor.grid)));
+    if (!result.ok) this.toast.say(result.message);
+  }
+
+  // -- Playing ----------------------------------------------------------------
+
+  private play(from: 'camera' | 'spawn'): void {
+    if (this.playtest !== null) return;
+    const { viewport, editor, root } = this;
+    const { camera } = viewport;
+    // The flat views have no eyes to play from. What they look at is good enough to start over.
+    const at = from === 'spawn' ? null : camera.state;
+    const { stage, canvas } = viewport.lend();
+    root.classList.add('is-playing');
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    this.playtest = new Playtest({
+      stage,
+      canvas,
+      parent: root,
+      map: editor.map,
+      id: this.bench.id,
+      from: at === null ? null : { at: at.at, yaw: at.yaw, pitch: at.pitch },
+      onEnd: () => {
+        this.playtest = null;
+        root.classList.remove('is-playing');
+        viewport.takeBack();
+      },
+    });
+  }
+
+  // -- Saving -----------------------------------------------------------------
+
+  private onSaving(state: SaveState): void {
+    this.top.showSaving(state);
+    if (state.kind !== 'changed') return;
+    if (this.keeper.hasOwnWork || state.theirs === null) {
+      void this.settleSaving();
+      return;
+    }
+    // Nothing of the person is lost, so there is nothing to ask.
+    this.toast.say(this.takeFile(state.theirs) ? SHELL_TEXT.tookFile : SHELL_TEXT.fileBroken);
+  }
+
+  /** Asks which of two versions stays, or saves now. */
+  private async settleSaving(): Promise<void> {
+    const { state } = this.keeper;
+    if (state.kind !== 'changed') {
+      if (state.kind === 'failed') this.toast.say(state.messages.join(' '));
+      await this.keeper.save();
+      return;
+    }
+    if (this.isAsking || this.playtest !== null) return;
+    const { theirs } = state;
+    this.isAsking = true;
+    const later = { value: 'later', name: SHELL_TEXT.later } as const;
+    const answer = theirs === null
+      ? await ask(this.root, SHELL_TEXT.gone2, SHELL_TEXT.goneLines, [{ value: 'mine', name: SHELL_TEXT.writeAgain, isMain: true }, later])
+      : await ask(this.root, SHELL_TEXT.changed, SHELL_TEXT.changedLines, [{ value: 'mine', name: SHELL_TEXT.keepMine }, { value: 'file', name: SHELL_TEXT.takeFile }, later]);
+    this.isAsking = false;
+    if (answer === 'mine') await this.keeper.keepMine();
+    else if (answer === 'file' && theirs !== null && !this.takeFile(theirs)) this.toast.say(SHELL_TEXT.fileBroken);
+  }
+
+  /** As one step, so that undo brings back what was here. False when the file has errors. */
+  private takeFile({ text }: StoredMap): boolean {
+    const reading = readMap(text);
+    if (!reading.ok) return false;
+    this.keeper.tookTheirs(() => this.editor.change(SHELL_TEXT.fileStep, () => ({ map: reading.map })));
+    return true;
+  }
+}

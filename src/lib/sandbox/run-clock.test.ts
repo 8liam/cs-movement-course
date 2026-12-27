@@ -152,3 +152,37 @@ describe('the clock of a run', () => {
     expect(run).toMatchObject({ phase: 'running', ticks: 1, stage: 1, teleports: 0 });
   });
 });
+
+describe('a map without checkpoints', () => {
+  it('sets none and goes back to none, whoever asks', () => {
+    const sandbox = atTheEdge({ ...LINE, checkpoints: false });
+    for (let tick = 0; tick < 8; tick++) sandbox.tick(TEST_DT);
+    expect(sandbox.player.onGround).toBe(true);
+    expect(sandbox.setCheckpoint()).toBe(false);
+    expect(sandbox.hasCheckpoint).toBe(false);
+    const { z } = sandbox.player.origin;
+    expect(sandbox.teleport()).toBe(false);
+    expect(sandbox.player.origin.z).toBe(z);
+    expect(sandbox.run.teleports).toBe(0);
+  });
+});
+
+describe('a map with a start and no finish', () => {
+  const OPEN: RoomDefinition = {
+    ...PLAIN_ROOM,
+    id: 'open',
+    build: (builder) => {
+      PLAIN_ROOM.build(builder);
+      builder.zone('start', [-500, 0, EDGE], [500, HIGH, 100]);
+    },
+  };
+
+  it('never arms or starts the clock', () => {
+    const sandbox = roomSandbox(OPEN);
+    put(sandbox, EDGE - 10);
+    expect(sandbox.run.phase).toBe('idle');
+    put(sandbox, EDGE - 10, FAST);
+    put(sandbox, -400);
+    expect(sandbox.run).toMatchObject({ phase: 'idle', ticks: 0 });
+  });
+});

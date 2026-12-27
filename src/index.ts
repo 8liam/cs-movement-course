@@ -1,3 +1,5 @@
+export { defineCourse } from './lib/course-config/course-config';
+export type { CourseConfig } from './lib/course-config/course-config';
 export type { Box, Convex, Face, Point } from './lib/geometry/geometry.types';
 export { courseRooms } from './lib/hub/course-rooms';
 export { buildMap, buildRoom } from './lib/map/map';

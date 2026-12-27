@@ -1,0 +1,56 @@
+import type { Point } from '../geometry/geometry.types';
+import type { BuiltRoom } from '../map/map.types';
+import type { RoomId } from '../room/room.types';
+
+/**
+ * idle: walked in past the start, no clock.
+ * armed: inside the start zone.
+ * running: the clock is on.
+ * finished: `seconds` holds the final time.
+ */
+export type RunPhase = 'idle' | 'armed' | 'running' | 'finished';
+
+/** One live object, updated in place every tick. */
+export interface RunState {
+  phase: RunPhase;
+  seconds: number;
+  /** Trips back to a checkpoint in this run. */
+  teleports: number;
+  /** Stages reached, in a room that has them. */
+  stage: number;
+  /** Falls back to the start of a stage in this run. */
+  falls: number;
+}
+
+/** A spot to go back to. */
+export interface Checkpoint {
+  readonly at: Point;
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly ducked: boolean;
+  /** Set inside the start zone, so it belongs to the run that starts there. */
+  readonly inStart: boolean;
+}
+
+/** The last completed jump. Updated in place. */
+export interface JumpState {
+  /** Goes up by one with every takeoff and never resets. */
+  takeoffs: number;
+  takeoffSpeed: number;
+  /** Goes up by one with every landing and never resets. */
+  landings: number;
+  distance: number;
+  /** True when it landed at takeoff height, so the distance is a fair score. */
+  level: boolean;
+}
+
+export type ResetReason = 'fell' | 'zone' | 'player' | 'teleport' | 'portal';
+
+export interface SandboxEvents {
+  onRoomChange?: (room: BuiltRoom) => void;
+  onReset?: (room: BuiltRoom, reason: ResetReason) => void;
+  /** A run got to the next stage. */
+  onStage?: (stage: number, seconds: number) => void;
+  /** A run ended, or in a distance room a level jump landed. */
+  onScore?: (score: { roomId: RoomId; value: number; teleports: number; falls: number }) => void;
+}

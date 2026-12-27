@@ -16,6 +16,11 @@ function read(hands: Hands, what: string): Promise<unknown> {
   return hands.page.evaluate(`window.editor.workspace.${what}`);
 }
 
+/** The way the camera looks, and from where. */
+const lookSchema = z.object({ at: point, freeYaw: z.number(), freePitch: z.number() });
+/** Where the page keeps a map, to see later whether it is still the same one. */
+const KEPT_MAP = 'window.keptMap';
+
 async function selected<Schema extends z.ZodType>(hands: Hands, schema: Schema): Promise<z.infer<Schema>> {
   return schema.parse(await read(hands, 'editor.selected()[0].item'));
 }
@@ -39,14 +44,49 @@ async function ramps(tour: Tour): Promise<void> {
     assert.equal(ramp.turn, first.turn);
     assert.equal(ramp.yaw, first.yaw + (first.turn ?? 0) * index);
   }
-  // A straight one on the end, and back.
+  // A straight one on the end, and back. Close to the first one there is no room to see it.
+  await hands.key('1');
+  await hands.pick('First ramp');
+  await hands.key('f');
+  await hands.pick(chain[2]?.id ?? '');
+  const view = lookSchema.parse(await read(hands, 'viewport.camera'));
   await hands.key('n');
-  assert.equal((await selected(hands, rampSchema)).turn, undefined);
+  await hands.shot('42-next-in-view');
+  const after = lookSchema.parse(await read(hands, 'viewport.camera'));
+  assert.deepEqual([after.freeYaw, after.freePitch], [view.freeYaw, view.freePitch]);
+  assert.notDeepEqual(after.at, view.at);
+  const next = await selected(hands, rampSchema);
+  assert.equal(next.turn, undefined);
+  const nextWay = (next.yaw * Math.PI) / 180;
+  const end = [next.at[0] - Math.sin(nextWay) * next.length, next.at[1] - next.length * next.fall, next.at[2] - Math.cos(nextWay) * next.length];
+  const picture = await page.locator('.ed-middle').boundingBox();
+  assert.ok(picture);
+  for (const place of [next.at, end]) {
+    const { x, y } = await hands.spot(place);
+    assert.ok(x > picture.x && y > picture.y && x < picture.x + picture.width && y < picture.y + picture.height, 'The next ramp is not in view.');
+  }
+
+  // A place with many decimals: short to look at, whole to work with, and looking changes nothing.
   await hands.key('ControlOrMeta+z');
+  await hands.pick(chain[2]?.id ?? '');
+  const place = page.getByLabel('Ridge starts, X', { exact: true });
+  const exact = String(chain[2]?.at[0]);
+  const isSame = `${KEPT_MAP} === window.editor.workspace.editor.map`;
+  await page.evaluate(`${KEPT_MAP} = window.editor.workspace.editor.map`);
+  const short = await place.inputValue();
+  assert.ok(short.length < exact.length, `${exact} is shown as ${short}.`);
+  assert.equal(await place.getAttribute('title'), exact);
+  await place.click();
+  assert.equal(await place.inputValue(), exact);
+  await hands.shot('43-exact-number');
+  await page.keyboard.press('Tab');
+  assert.equal(await place.inputValue(), short);
+  await hands.leaveField();
+  assert.equal(await page.evaluate(isSame), true);
   done('bent a ramp with the mouse and chained two more to it');
 
   await hands.key('1', 'f');
-  await hands.shot('42-chain');
+  await hands.shot('44-chain');
   if (!canPlay) {
     await hands.close();
     return;
@@ -78,7 +118,7 @@ async function ramps(tour: Tour): Promise<void> {
     await page.mouse.move(mouse.x, mouse.y);
     await page.waitForTimeout(SURF.look);
   }
-  await hands.shot('43-surfing');
+  await hands.shot('45-surfing');
   await page.keyboard.up('a');
   await hands.key('p');
   await page.locator('.hud').waitFor({ state: 'detached' });
@@ -97,12 +137,12 @@ async function row(tour: Tour): Promise<void> {
   await hands.pick('First hop, block');
   await page.mouse.move(700, 300);
   await hands.key('f', 'k');
-  await hands.pullHandle('copy-step', 40, -50, '44-row-pulled');
+  await hands.pullHandle('copy-step', 40, -50, '46-row-pulled');
   await hands.type('Copies', String(ROW.copies));
   await hands.type('Step, X', '0');
   await hands.type('Step, Y', '0');
   await hands.type('Step, Z', String(ROW.step));
-  await hands.shot('45-row-typed');
+  await hands.shot('47-row-typed');
   const before = (await hands.map()).parts.length;
   await hands.button(`Add ${ROW.copies} copies`).click();
   await hands.leaveField();
@@ -122,7 +162,7 @@ async function row(tour: Tour): Promise<void> {
   await hands.drag({ x: from.x + 3, y: from.y - 2 }, { x: to.x - 2, y: to.y + 3 });
   await page.mouse.move(from.x + 200, from.y + 60);
   assert.equal(await page.locator('.ed-hint').textContent().then((text) => text?.includes(`Z ${ROW.step + 128}`)), true);
-  await hands.shot('46-gap-measured');
+  await hands.shot('48-gap-measured');
   await hands.key('g');
   done('measured a gap');
 
@@ -158,7 +198,7 @@ async function shapes(tour: Tour): Promise<void> {
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(700, 560, { steps: 8 });
-  await hands.shot('47-out-of-the-palette');
+  await hands.shot('49-out-of-the-palette');
   await page.keyboard.press('Escape');
   await page.mouse.up();
   assert.equal((await hands.map()).parts.length, before);
@@ -181,7 +221,7 @@ async function shapes(tour: Tour): Promise<void> {
   await hands.type('Corner 5 at, Y', '77.5');
   assert.equal((await selected(hands, shapeSchema)).points[4]?.[1], 77.5);
   await hands.leaveField();
-  await hands.shot('48-corner');
+  await hands.shot('50-corner');
   await page.mouse.move(700, 700);
   await hands.key('v');
   assert.equal((await selected(hands, shapeSchema)).points.length, 9);
@@ -190,11 +230,29 @@ async function shapes(tour: Tour): Promise<void> {
   await hands.key('Escape', 'Escape');
   done('pulled, typed, added and deleted a corner');
 
+  // Most begin with a block. The first corner that goes makes it a free shape.
+  await hands.button('Block').click();
+  await page.mouse.move(700, 300);
+  await hands.key('f', 'c');
+  const block = await selected(hands, boxSchema);
+  const top = await hands.spot(block.max);
+  await hands.shot('51-corners-of-a-block');
+  await hands.drag(top, { x: top.x - 40, y: top.y + 30 });
+  assert.equal((await selected(hands, shapeSchema)).points.length, 8);
+  await hands.key('ControlOrMeta+z');
+  assert.deepEqual(await selected(hands, boxSchema), block);
+  await hands.key('Escape', 'Escape');
+  await hands.button('Make it a free shape').click();
+  const same = await selected(hands, shapeSchema);
+  assert.ok(same.points.every((place) => place.every((value, axis) => value === block.min[axis] || value === block.max[axis])));
+  await hands.shot('52-block-as-a-shape');
+  done('made a block a free shape, by a corner and by the button');
+
   await hands.button('Window').click();
   await page.mouse.move(700, 300);
   await hands.key('f');
   const wall = await selected(hands, windowSchema);
-  await hands.pullHandle('hole-1,1', 60, -40, '49-hole');
+  await hands.pullHandle('hole-1,1', 60, -40, '53-hole');
   const { hole } = await selected(hands, windowSchema);
   assert.deepEqual(hole.min, wall.hole.min);
   assert.notDeepEqual(hole.max, wall.hole.max);

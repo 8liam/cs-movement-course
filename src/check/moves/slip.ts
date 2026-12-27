@@ -4,11 +4,11 @@ import type { Nudge } from '../search/simulator';
 import { ERRORS, PACE, SHORTEST_SWEEP } from './errors.config';
 import type { Random } from './random';
 
-/** The same move the way a person gets it this time: a little early or late, and a little off. */
-export function slip(move: ProMove, random: Random): ProMove {
-  const late = (): number => random.normal(ERRORS.timing);
-  const aside = (): number => random.normal(ERRORS.aim);
-  const beside = (): number => random.normal(ERRORS.line);
+/** The same move the way a person gets it this time: a little early or late, and a little off. `size` is how large the errors are, 1 for normal ones. */
+export function slip(move: ProMove, random: Random, size: number): ProMove {
+  const late = (): number => random.normal(ERRORS.timing * size);
+  const aside = (): number => random.normal(ERRORS.aim * size);
+  const beside = (): number => random.normal(ERRORS.line * size);
   if (move.kind === 'climb') {
     return {
       ...move,
@@ -69,10 +69,10 @@ function slipSpot(
 }
 
 /** Standing a little off, and a little faster or slower. */
-export function slipState(random: Random): Nudge {
+export function slipState(random: Random, size: number): Nudge {
   return {
-    x: random.normal(ERRORS.place),
-    z: random.normal(ERRORS.place),
-    speed: 1 + random.normal(ERRORS.speed),
+    x: random.normal(ERRORS.place * size),
+    z: random.normal(ERRORS.place * size),
+    speed: 1 + random.normal(ERRORS.speed * size),
   };
 }

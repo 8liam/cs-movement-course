@@ -28,9 +28,12 @@ export const byEase = (a: Way, b: Way): number => promiseOf(b.shares) - promiseO
 /** Someone who makes the errors of a person: a little early or late, a little beside, and never the same twice. */
 export class Person {
   private readonly ground: Ground;
+  private readonly errors: number;
 
-  constructor(ground: Ground) {
+  /** `errors` is how large they are. */
+  constructor(ground: Ground, errors: number) {
     this.ground = ground;
+    this.errors = errors;
   }
 
   /** Standing at the start of the stage, once for each hand. */
@@ -45,7 +48,7 @@ export class Person {
 
   /** The moment it ends in, or null when it did not work this time. */
   play(from: Moment, leg: Leg): Moment | null {
-    return playLeg(this.ground, from, leg, false);
+    return playLeg(this.ground, from, leg, this.errors);
   }
 
   /** What a move costs in a search for an easy way. */

@@ -50,11 +50,11 @@ export function legTo(from: Stop, move: ProMove, { group, surface, isAir }: Stop
 /** Whether a move only goes about on one floor. */
 export const isHop = ({ isFloor, isGoal, from, to }: Leg): boolean => isFloor && !isGoal && from === to;
 
-/** Plays one move, as it is or with the errors of a person. The moment it ends in, or null when it did not work. */
-export function playLeg({ simulator, surfaces, random, stage }: Ground, from: Moment, { move, group, from: left, to, isAir, rests, isGoal }: Leg, isExact: boolean): Moment | null {
+/** Plays one move, with the errors of a person of this size, 0 for none. The moment it ends in, or null when it did not work. */
+export function playLeg({ simulator, surfaces, random, stage }: Ground, from: Moment, { move, group, from: left, to, isAir, rests, isGoal }: Leg, errors: number): Moment | null {
   const surface = (id: number | null): Surface | null => (id === null ? null : (surfaces.all[id] ?? null));
   const limits = limitsOf(move, isGoal || isAir ? -Infinity : lowestFor(surfaces, from, surface(to)) - EXPLORE.dip);
-  const outcome = isExact ? simulator.play(from, move, limits) : simulator.play(from, slip(move, random), limits, slipState(random));
+  const outcome = errors === 0 ? simulator.play(from, move, limits) : simulator.play(from, slip(move, random, errors), limits, slipState(random, errors));
   if (outcome.kind === 'failed') return null;
   if (hasReached(simulator, outcome.moment, stage)) return outcome.moment;
   if (isGoal) return null;

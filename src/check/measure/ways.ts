@@ -22,7 +22,7 @@ export interface Tuned extends Way {
 /** Searches again over the ways that are known, with a price on every move: how often it fails a person. The easiest ways come first. */
 export function easyWays(ground: Ground, taught: Lessons, seconds: number): Way[] {
   const { simulator, surfaces, stage } = ground;
-  const person = new Person(ground);
+  const person = new Person(ground, PERSON.errors.practice);
   const explorer = new Explorer(ground, { costOf: person.costOf, taught });
   if (explorer.begin(simulator.atStage(stage, surfaces.slopes, 0)) === null) return [];
   const begun = performance.now();
@@ -44,7 +44,7 @@ export function easyWays(ground: Ground, taught: Lessons, seconds: number): Way[
 
 /** Changes the moves of a way until more plays of a person work. `within` are the first move it may change and the one after the last. */
 export function tuneWay(ground: Ground, legs: readonly Leg[], seconds: number, within: readonly [number, number]): Tuned {
-  const person = new Person(ground);
+  const person = new Person(ground, PERSON.errors.practice);
   const starts = person.starts();
   const tuner = new Tuner(person, ground, starts, legs, within);
   tuner.run(seconds);
@@ -70,7 +70,7 @@ export function piecesOf(legs: readonly Leg[]): Leg[][] {
  * goes on until the piece is easy or the time is up. The answer is only about the piece.
  */
 export function pieceWay(ground: Ground, before: readonly Leg[], piece: readonly Leg[], taught: Lessons, seconds: number): Way {
-  const person = new Person(ground);
+  const person = new Person(ground, PERSON.errors.practice);
   const starts = person.gather(person.starts(), before, PERSON.fresh).crowds.at(-1) ?? [];
   // The moves before it work so rarely that nobody got here this time.
   if (starts.length === 0) return { legs: piece, shares: piece.map(() => 0) };
@@ -122,7 +122,7 @@ function tuneFrom(ground: Ground, person: Person, starts: readonly Moment[], leg
 
 /** Puts the parts that several threads worked on into one way. Each one stays only if the whole way gets easier with it. */
 export function mergeWays(ground: Ground, legs: readonly Leg[], tuned: readonly Tuned[]): Way {
-  const person = new Person(ground);
+  const person = new Person(ground, PERSON.errors.practice);
   const starts = person.starts();
   let best = person.wayOf(starts, legs, PERSON.fresh);
   // From the last one on, so that the places of the others stay the same.
@@ -135,7 +135,7 @@ export function mergeWays(ground: Ground, legs: readonly Leg[], tuned: readonly 
 
 /** The number for a way, from plays that had no part in choosing it. */
 export function scoreWay(ground: Ground, legs: readonly Leg[]): Score {
-  const person = new Person(ground);
+  const person = new Person(ground, PERSON.errors.score);
   const starts = person.starts();
   return starts.length === 0 ? { worked: 0, tries: 0 } : person.score(starts, legs, PERSON.plays);
 }

@@ -44,7 +44,7 @@ describe('going back to a moment', () => {
     const { goal, ground } = goalOf(labOf('surf'), 1, 20_000);
     let first: Stop = goal;
     while (first.by !== null && first.by.from.by !== null) first = first.by.from;
-    const end = legsOf(goal).reduce<Stop['moment'] | null>((at, leg) => (at === null ? null : playLeg(ground, at, leg, true)), first.moment);
+    const end = legsOf(goal).reduce<Stop['moment'] | null>((at, leg) => (at === null ? null : playLeg(ground, at, leg, 0)), first.moment);
     expect(end?.run.phase).toBe('finished');
   });
 });

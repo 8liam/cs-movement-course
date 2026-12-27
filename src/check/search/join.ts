@@ -108,7 +108,7 @@ export class Joiner {
   }
 
   private follow(ground: Ground, from: Link, leg: Leg): Link | null {
-    const moment = playLeg(ground, from.moment, { ...leg, rests: false }, true);
+    const moment = playLeg(ground, from.moment, { ...leg, rests: false }, 0);
     if (moment === null) return null;
     const link: Link = { moment, before: from, move: leg.move };
     if (!leg.rests) return link;

@@ -1,4 +1,9 @@
 export const PERSON = {
+  /**
+   * How large the errors are while it looks for an easy way, and in the plays that
+   * count. Larger ones in the search tell a good way from a lucky one much sooner.
+   */
+  errors: { practice: 1.5, score: 1 },
   /** Plays with errors that say how much one move costs in the search. */
   quick: 8,
   /** Different moments kept after each move of a route that is tuned. */

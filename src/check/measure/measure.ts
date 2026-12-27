@@ -28,6 +28,8 @@ interface Time {
 
 const secondsFor = (moves: number, { each, least, most }: Time): number => Math.min(most, Math.max(least, moves * each));
 const isEnough = ({ shares }: Way): boolean => promiseOf(shares) >= MEASURE.enough;
+const isFine = ({ shares }: Way): boolean => promiseOf(shares) >= MEASURE.fine;
+const isHopeless = ({ shares }: Way): boolean => promiseOf(shares) < MEASURE.hopeless;
 
 /**
  * How often a person gets through one stage: looks for the easiest way that it
@@ -72,11 +74,15 @@ export class StageMeasurer {
     const legs = found?.legs ?? learned.find((search) => search.legs !== null)?.legs ?? null;
     if (legs === null) return null;
     const lessons = mergeLessons([...(found === null ? [] : [found.lessons]), ...learned.map((search) => search.lessons)]);
-    const eased = (await this.onAll(() => pool.run({ kind: 'ease', stage, seed: this.nextSeed(), seconds: secondsFor(legs.length, ease), lessons }).result)).flat().toSorted(byEase);
-    const first: Way = { legs, shares: legs.map(() => 0) };
-    const tuned = await this.tuned([...eased, first]);
-    const promise = promiseOf(tuned.shares);
-    if (promise >= MEASURE.enough || promise < MEASURE.pieces.hopeless) return tuned;
+    const attempt = async (): Promise<Way> => {
+      const eased = (await this.onAll(() => pool.run({ kind: 'ease', stage, seed: this.nextSeed(), seconds: secondsFor(legs.length, ease), lessons }).result)).flat().toSorted(byEase);
+      return this.tuned([...eased, { legs, shares: legs.map(() => 0) }]);
+    };
+    let tuned = await attempt();
+    if (isFine(tuned)) return tuned;
+    // Tuning can end in a way that gets no better although an easier one is near, so it begins once more.
+    [tuned = tuned] = [tuned, await attempt()].toSorted(byEase);
+    if (isFine(tuned) || isHopeless(tuned)) return tuned;
     const pieced = await this.pieceByPiece(tuned.legs, lessons);
     if (pieced === null) return tuned;
     const [best = tuned] = [tuned, await this.tuned([pieced, tuned])].toSorted(byEase);

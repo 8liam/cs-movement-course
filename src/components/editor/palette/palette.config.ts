@@ -1,4 +1,5 @@
 import type { NewKind } from '../../../lib/editor/new-items.config';
+import { TEXT_TOOL, ZONE_TOOL } from '../../../lib/editor-view/view.config';
 
 export const KIND_NAMES = {
   block: 'Block',
@@ -43,11 +44,22 @@ export const KIND_NOTES = {
   'wall-sign': 'Text on a wall.',
 } as const satisfies Record<NewKind, string>;
 
+/** What is not simply put down: a click takes one of these tools, to draw it or to choose a place. */
+export const TOOL_OF: Partial<Record<NewKind, string>> = {
+  start: `${ZONE_TOOL}start`,
+  stage: `${ZONE_TOOL}stage`,
+  finish: `${ZONE_TOOL}finish`,
+  reset: `${ZONE_TOOL}reset`,
+  'floor-sign': TEXT_TOOL,
+  'wall-sign': TEXT_TOOL,
+};
+
 export const PALETTE_TEXT = {
   title: 'Add',
   parts: 'Parts',
   zones: 'Zones and text',
   hint: 'Click to put it in front of you, or drag it into the map.',
+  toolHint: 'Click it, then click or drag in the map.',
 } as const;
 
 /** Pixels of the pictures, and how far a press has to go before it is a drag. */

@@ -23,13 +23,13 @@ function moveSpawn(spawn: MapSpawn, by: Point): MapSpawn {
   return { ...spawn, at: plusPoint(spawn.at, by) };
 }
 
-/** Moves one thing. A stage and its spawn are two things, so that each can stand where it has to. */
+/** Moves one thing. A stage takes its spawn along. The spawn can also move alone. */
 export function moveThing(thing: Thing, by: Point): Thing {
   switch (thing.kind) {
     case 'part':
       return { kind: 'part', item: movePart(thing.item, by) };
     case 'zone':
-      return { kind: 'zone', item: moveBox(thing.item, by) };
+      return { ...thing, item: moveItem(thing.item, by) };
     case 'sign':
       return { kind: 'sign', item: { ...thing.item, at: plusPoint(thing.item.at, by) } };
     default:

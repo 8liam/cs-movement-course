@@ -1,5 +1,5 @@
 import type { Convex, Box, Point } from '../geometry/geometry.types';
-import { add, cross, dot, scale, subtract } from '../geometry/vector';
+import { add, cross, dot, length, scale, subtract } from '../geometry/vector';
 import type { MapFile } from '../map-file/map-file.types';
 import { laidPart, signCorners, thingBounds } from './bounds';
 import type { Thing, ThingKey } from './editor.types';
@@ -28,6 +28,8 @@ interface Meeting {
 
 /** A ray that runs along a plane never crosses it. */
 const PARALLEL = 1e-12;
+/** What lies on a surface is not behind it, up to so many units. */
+const COVER_ROOM = 2;
 
 /** Where a ray enters what lies behind all of these planes. Null when it misses, or starts inside. */
 function enter({ from, along }: Ray, planes: Iterable<readonly [normal: Point, distance: number]>): Meeting | null {
@@ -130,6 +132,19 @@ export function hitsAlong(map: MapFile, ray: Ray, isOff: (key: ThingKey) => bool
     if (meeting !== null) hits.push({ key, thing, ...meeting });
   }
   return hits.toSorted((a, b) => a.distance - b.distance);
+}
+
+/** Is anything that can not be seen through between two points? Glass and water hide nothing. */
+export function isCovered(map: MapFile, from: Point, to: Point, isOff: (key: ThingKey) => boolean): boolean {
+  const way = subtract(to, from);
+  const far = length(way);
+  if (far <= COVER_ROOM) return false;
+  const ray = { from, along: scale(way, 1 / far) };
+  return map.parts.some((item) => {
+    if (item.type === 'water' || ('surface' in item && item.surface === 'glass') || isOff(item.id)) return false;
+    const meeting = meetThing(ray, { kind: 'part', item });
+    return meeting !== null && meeting.distance < far - COVER_ROOM;
+  });
 }
 
 export function pointOn({ from, along }: Ray, distance: number): Point {

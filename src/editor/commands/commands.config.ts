@@ -15,5 +15,6 @@ export const COMMAND_TEXT = {
   nothing: 'Select something first.',
   spawnStays: 'Every map needs its spawn, and every stage its own, so they stay.',
   spawnNoCopy: 'There is one spawn in a map. It can not be copied.',
+  noStage: 'Select a stage or its spawn first.',
   copied: (count: number) => (count === 1 ? 'Copied.' : `Copied ${count} things.`),
 } as const;

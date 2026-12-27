@@ -10,7 +10,11 @@ export const TOP_TEXT = {
   views: 'View',
   tools: 'Tool',
   play: 'Play',
-  playNote: 'Play from here (P)',
+  playNote: 'Play from the spawn (P)',
+  playHere: 'From here',
+  playHereNote: 'Play from where the camera is (Shift P)',
+  zones: 'Zones',
+  zonesNote: 'Show zones and names (N)',
   help: 'Keys',
   save: 'Save now',
 } as const;

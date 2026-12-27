@@ -25,10 +25,10 @@ export interface Editor {
  * Puts the editor on the page and opens a map of the store: the one with the id `open`, or the first. When
  * there is none, it asks what the first one should be. Changes are saved by themselves.
  */
-export async function startEditor({ store, open, parent = document.body }: EditorOptions): Promise<Editor> {
+export async function startEditor({ store, open, onOpen, parent = document.body }: EditorOptions): Promise<Editor> {
   const root = el('div', EDITOR_CLASSES);
   parent.append(root);
-  const session = new Session(root, store, EXTENSIONS);
+  const session = new Session(root, store, EXTENSIONS, onOpen);
   const editor: Editor = {
     get workspace() {
       return session.workspace;

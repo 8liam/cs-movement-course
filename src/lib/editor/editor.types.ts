@@ -9,10 +9,11 @@ export type ThingKey = string;
 /** Anything in a map that can be selected and moved. */
 export type Thing =
   | { readonly kind: 'part'; readonly item: MapPart }
-  | { readonly kind: 'zone'; readonly item: MapZone }
+  /** `number` is the number of a stage, for people. The map begins with stage 1, which has no zone. */
+  | { readonly kind: 'zone'; readonly item: MapZone; readonly number?: number }
   | { readonly kind: 'sign'; readonly item: MapSign }
   /** Where a player starts, or comes back to in a stage. */
-  | { readonly kind: 'spawn'; readonly item: MapSpawn; readonly stage?: StageZone };
+  | { readonly kind: 'spawn'; readonly item: MapSpawn; readonly stage?: StageZone; readonly number?: number };
 
 export type ThingKind = Thing['kind'];
 export type Axis = 0 | 1 | 2;

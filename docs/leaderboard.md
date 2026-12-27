@@ -1,0 +1,112 @@
+# Leaderboard
+
+Maps and runs live in a repository on GitHub, [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps) unless a project names another. A map comes in as a pull request, a run as an issue. A workflow plays the run again and puts it on the board. There is no server, no database and no secret.
+
+**What a place on the board means.** The keys of the run lead to the finish by the rules, in that many ticks. It does not mean that a person pressed them. A script can write keys too, and nothing here can tell. The board file, the game and the answer to an issue all say this.
+
+## In the game
+
+`course.config.ts` has the setting:
+
+```ts
+export default defineCourse({
+  title: 'My maps',
+  leaderboard: 'someone/their-maps',
+});
+```
+
+It is `8liam/cs-movement-maps` when left out. `false` turns it off, and then nobody is asked for a board. With `startCourse` in your own code it is the option `leaderboard`, and off when left out.
+
+The menu shows the ten best runs of the map. Watch plays one through the eyes of its player. Race puts one beside you as a ghost in the place of your own best run, also when the ghost is off in the settings. "Submit best" and "Submit last" copy a run and open the form with the map filled in. The run goes through the clipboard because an address is too short for it. A run of more than 65,000 characters does not fit into an issue, and the game says so before it opens anything. By the measurements in [replay-format.md](replay-format.md#how-long-a-link-gets) that is between five and a half and nine and a half minutes of a hand that never rests.
+
+A map belongs to a board by its hash and not by its name, so `my-map` in a project finds its board under any name. Without a board, without a network or with a file that is not as it should be, there is one line in the menu and the game goes on.
+
+While a project is worked on, `/?play` shows no board. A built site does.
+
+### Where the files are read from
+
+Looked at on 27 December 2026:
+
+| Source | For other pages | How old a file may be |
+| --- | --- | --- |
+| `raw.githubusercontent.com` | `access-control-allow-origin: *`, also on a 404 | `max-age=300`, so 5 minutes. A 404 is kept as long |
+| `cdn.jsdelivr.net/gh/...@main` | `*` | `max-age=604800, s-maxage=43200`: 12 hours at the CDN, 7 days in a browser |
+
+The first one is used. GitHub limits how much one address may ask of it and then answers 429, which the game treats like no network. The game keeps a board for the same 5 minutes. The address of a player reaches GitHub when a map with a leaderboard is opened. No cookie and no address of the page goes along.
+
+Every file is read up to a size limit (256 KB for a board, 128 KB for a run), checked with zod, and only ever put on the page as text. A run from the board is played before it is shown.
+
+## Files in a board repository
+
+| File | What it is |
+| --- | --- |
+| `maps/<map>.json` | The maps, as in a project |
+| `boards/<hash>.json` | Made by a workflow: up to 100 runs for each list, and how many there are |
+| `runs/<hash>/<list>/<person>.json` | The best run of a person in a list, with the replay in it |
+| `people/<person>.json` | How many runs of a person were stored on their last day |
+
+`<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: ticks go differently at 64 and 128, and KZ runs with and without teleports are separate.
+
+A board is made from the runs alone. Of two runs with as many ticks, the one with the lower issue number stands first.
+
+## What happens to a run
+
+1. The body of the issue is looked for the two fields of the form. Its length is checked first.
+2. The person is under the limit of the day, and the map is one in `maps/`.
+3. The replay is unpacked and judged by `judgeRun`, with the hash of the map as it is in the repository now. The time is what playing it gives. No claimed time is read anywhere.
+4. Nobody has the same run on the board. Decoded ticks are compared, not text.
+5. It is faster than the run the person has in this list.
+
+Then a second job stores it, looks at 4 and 5 once more, and closes the issue. Every answer is one of the sentences in `src/board/board.config.ts`. To try again, edit the issue or open a new one.
+
+| Limit | |
+| --- | --- |
+| Body of an issue | 65,536 characters |
+| Run | 65,000 characters |
+| Unpacked | 4 MB, and it stops there |
+| Ticks | 230,400 |
+| Playing it | 2 minutes, for the step in the workflow |
+| Stored for one person | 20 in a day, in UTC, over all maps |
+
+## Rules for the workflows
+
+- Text from an issue or a pull request never goes into a shell, into `run:` or into a path. Scripts read it from the file of the event, or out of git by the number of the object. The map in an issue is compared with the names that are there, and the name that is there makes the path. The other parts of a path are the number of the person, a hash that is made here from the map, and the name of a list.
+- The job that reads an issue has `contents: read`. The one with `contents: write` and `issues: write` gets a small file from it and checks its shape again, and that it is for this issue and this person. It never sees the text of the issue. It does carry the replay as text, which can only have letters, digits, `-` and `_`.
+- A pull request runs with `pull_request`, a token that can only read, and the scripts of `main`.
+- All runs and boards wait in one queue. `queue: max` lets 100 of them wait. Without it GitHub cancels all but the newest one that waits.
+- A push that comes second is done again on the newest `main`.
+- Actions are pinned to a commit. The token is given to one step and is never on the disk.
+
+## What this does not stop
+
+- **Runs by a program**, as said above.
+- **A changed copy.** Somebody can take a run from the board, change one turn or wait a tick longer at the start, and send it. It is another run then. The first one keeps its place among runs with as many ticks.
+- **A beaten run.** Only the best run of each person is kept, so an older one that is no longer there is not found again.
+- **Many accounts, and many bad runs.** The limit of the day counts stored runs of one account. An issue that is turned away costs a minute or two of the queue and is not counted. More than 100 waiting are cancelled by GitHub and get no answer. Block the account, or limit who may open issues in the settings of the repository.
+- **A pull request that changes the check.** GitHub takes the workflow of a pull request from the pull request itself. Its scripts come from `main`, but somebody can rewrite `maps.yml` so that it says yes to everything. It has nothing but a token that reads, so it can do no harm by itself. Look at the list of files before you merge, and not only at the green mark.
+- **A map that is slow.** 2,304 ticks in a map of 20,000 solids that a player stands in the middle of took 0.8 seconds on a laptop, so the longest run would take more than a minute. The step ends after 2 minutes, and the issue stays open. It takes a merged map to do that.
+
+## Updating the game
+
+A board belongs to one version of the physics and the rules. When the board repository moves to a newer version of this package:
+
+1. Change the version in `.github/actions/course/action.yml`. It is the only place.
+2. Merge that to `main`. The workflow "Boards" makes a board for each map. Where the hash of a map changed, that is a new and empty one, and the old one gets `"isOpen": false`. No run and no board is deleted.
+3. Update the sites too. A site with the old version finds the old board and can not submit to it. A site with the new version finds the new one.
+
+Old runs can not be moved: with other physics the same keys lead somewhere else.
+
+## The package
+
+`cs-movement-course/board` runs in Node and has everything that decides something. The scripts in the board repository read the event, call it, and talk to git and GitHub.
+
+| Function | What it does |
+| --- | --- |
+| `readIssueEvent`, `judgeIssue` | From the file of an event to a result |
+| `resultText`, `readResult` | The result between the two jobs |
+| `storeRun` | Writes the run, the person and the board. Can be done again on newer files |
+| `answerFor` | The text for an issue, and whether to close it |
+| `checkChange`, `changeText`, `changeSummary` | The check of a pull request, and what it says |
+| `syncBoards` | Makes the boards that are missing and closes the old ones |
+
+`npm run e2e:board` builds a site and uses its board in Chromium, with a board from a folder and nothing asked of GitHub. `node tools/board/run.ts ../cs-movement-maps` takes the maps of a real one. The tests of the scripts are in the board repository.

@@ -5,28 +5,18 @@ import type { Thing } from '../editor/editor.types';
 import { slide, tidy } from '../editor/exact';
 import { withThings } from '../editor/things';
 import { pivotOf, turnThing } from '../editor/turn-thing';
-import { distanceToLine, meetPlane } from './aim';
+import { distanceToLine, windAround } from './aim';
 import type { Spot } from './camera';
 import { centreOf } from './handle-shapes';
 import { plain } from './numbers';
 import type { Dragging, HandleSource, Pointer, ToolContext } from './tool.types';
-import { COLOURS, HANDLE, HANDLE_RANK, QUARTER, RING_CORNERS, STEP_NAMES, TOOL_TEXT, TURN_STEP } from './view.config';
+import { COLOURS, HANDLE, HANDLE_RANK, LEAST_SLOPE, QUARTER, RING_CORNERS, STEP_NAMES, TOOL_TEXT, TURN_STEP } from './view.config';
 
-const UP: Point = [0, 1, 0];
-const DEGREES = 180 / Math.PI;
-/** Seen flatter than this the ring is a line, and nobody can tell how far it turns. */
-const LEAST_SLOPE = 0.12;
 /** Decimals of an angle that is not in steps. */
 const FREE_PLACES = 1;
 
 function yawOf(thing: Thing | undefined): number {
   return thing !== undefined && 'yaw' in thing.item ? (thing.item.yaw ?? 0) : 0;
-}
-
-/** Degrees to the left from north, or null when the pointer is not on the ground. */
-function angleAt({ ray }: Pointer, pivot: Point): number | null {
-  const at = meetPlane(ray, pivot, UP);
-  return at === null ? null : Math.atan2(pivot[0] - at[0], pivot[2] - at[2]) * DEGREES;
 }
 
 function startTurn({ editor }: ToolContext, pivot: Point, pointer: Pointer): Dragging {
@@ -35,16 +25,12 @@ function startTurn({ editor }: ToolContext, pivot: Point, pointer: Pointer): Dra
   const from = things.length === 1 ? yawOf(things[0]) : 0;
   const step = things.some(({ kind }) => kind === 'zone') ? QUARTER : TURN_STEP;
   const drag = editor.startDrag(STEP_NAMES.turn);
-  let last = angleAt(pointer, pivot) ?? 0;
-  /** All the way of the hand, also more than one round. */
-  let way = 0;
+  const wind = windAround(pointer.ray, pivot);
   let by = 0;
   return {
     move: (now) => {
-      const angle = angleAt(now, pivot);
-      if (angle === null) return;
-      way += ((angle - last + 540) % 360) - 180;
-      last = angle;
+      const way = wind(now.ray);
+      if (way === null) return;
       const isFree = now.isFree && step !== QUARTER;
       const next = isFree ? tidy(way, FREE_PLACES) : slide(from, way, step);
       if (next === by) return;

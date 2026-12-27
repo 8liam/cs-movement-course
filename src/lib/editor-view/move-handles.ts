@@ -1,18 +1,21 @@
+import type { Point } from '../geometry/geometry.types';
 import { add, scale } from '../geometry/vector';
 import type { Axis } from '../editor/editor.types';
 import { distanceToLine, isInside } from './aim';
-import type { Spot } from './camera';
-import { centreOf, gapBetween, spotsOf, unitAlong } from './handle-shapes';
+import { centreOf, drawArrow, gapBetween, pastTip, spotsOf, unitAlong } from './handle-shapes';
 import type { Centre } from './handle-shapes';
 import { alongAxis, onPlane, startMove } from './moving';
-import type { Handle, HandleSource, ToolContext } from './tool.types';
+import type { Dragging, Handle, HandleSource, Pointer, ToolContext } from './tool.types';
 import { AXIS_LETTERS, COLOURS, HANDLE, HANDLE_RANK, TOOL_TEXT } from './view.config';
 
 const AXES = [0, 1, 2] as const satisfies readonly Axis[];
 /** An arrow that points at the eye is too short to pull. */
 const LEAST_ARROW = 0.35;
 
-function arrow(context: ToolContext, { at, half, units }: Centre, axis: Axis): Handle | null {
+/** Begins to move what is selected, or a part of it. `wantedBy` says how far the pointer went. */
+export type StartMove = (wantedBy: (pointer: Pointer) => Point | null) => Dragging;
+
+function arrow(context: ToolContext, { at, half, units }: Centre, axis: Axis, start: StartMove): Handle | null {
   const { camera } = context;
   const way = unitAlong(axis);
   const side = Math.min(half[axis], HANDLE.mostSide * camera.size.height * units);
@@ -22,10 +25,8 @@ function arrow(context: ToolContext, { at, half, units }: Centre, axis: Axis): H
   if (tail === undefined || tip === undefined) return null;
   const length = gapBetween(tail, tip);
   if (length < HANDLE.arrowLength * LEAST_ARROW) return null;
-  const [dx, dy] = [(tip.x - tail.x) / length, (tip.y - tail.y) / length];
   const colour = COLOURS.axes[axis];
   const name = AXIS_LETTERS[axis];
-  const point = (back: number, aside: number): Spot => ({ x: tip.x - dx * back - dy * aside, y: tip.y - dy * back + dx * aside });
   return {
     id: `move-${axis}`,
     name: TOOL_TEXT.moveAxis(name),
@@ -33,17 +34,15 @@ function arrow(context: ToolContext, { at, half, units }: Centre, axis: Axis): H
     rank: HANDLE_RANK.arrow,
     distance: (spot) => distanceToLine(spot, tail, tip),
     draw: (pen, isHot) => {
-      pen.path([tail, point(HANDLE.arrowHead, 0)], { colour, width: isHot ? 5 : 3 }, false);
-      const wide = HANDLE.arrowHead / 2 + (isHot ? 1.5 : 0);
-      pen.area([point(-2, 0), point(HANDLE.arrowHead, wide), point(HANDLE.arrowHead, -wide)], colour);
-      pen.letter(point(-14, 0), name, colour);
+      drawArrow(pen, tail, tip, colour, isHot);
+      pen.letter(pastTip(tail, tip, 14), name, colour);
     },
-    grab: (pointer) => startMove(context, alongAxis(pointer, at, way)),
+    grab: (pointer) => start(alongAxis(pointer, at, way)),
   };
 }
 
 /** A square between two arrows, that moves along both of them. */
-function plane(context: ToolContext, { at, units }: Centre, axis: Axis): Handle | null {
+function plane(context: ToolContext, { at, units }: Centre, axis: Axis, start: StartMove): Handle | null {
   const { camera } = context;
   const { ahead } = camera.axes();
   // One that is seen from the side is only a line.
@@ -65,13 +64,17 @@ function plane(context: ToolContext, { at, units }: Centre, axis: Axis): Handle 
       pen.area(square, colour, isHot ? 0.75 : 0.3);
       pen.path(square, { colour }, true);
     },
-    grab: (pointer) => startMove(context, onPlane(pointer, at, unitAlong(axis))),
+    grab: (pointer) => start(onPlane(pointer, at, unitAlong(axis))),
   };
 }
 
-/** Three arrows and three squares around the middle of what is selected. */
+/** Three arrows and three squares around a point. */
+export function movesAround(context: ToolContext, centre: Centre, start: StartMove): readonly Handle[] {
+  return AXES.flatMap((axis) => [plane(context, centre, axis, start), arrow(context, centre, axis, start)].filter((handle) => handle !== null));
+}
+
+/** Those that move what is selected. */
 export const moveHandles: HandleSource = (context) => {
   const centre = centreOf(context);
-  if (centre === null) return [];
-  return AXES.flatMap((axis) => [plane(context, centre, axis) ?? [], arrow(context, centre, axis) ?? []].flat());
+  return centre === null ? [] : movesAround(context, centre, (wantedBy) => startMove(context, wantedBy));
 };

@@ -1,7 +1,7 @@
 import type { Box, Point } from '../geometry/geometry.types';
 import { add, scale } from '../geometry/vector';
 import { boundsOfAll, middleOf } from '../editor/bounds';
-import type { ThingKey } from '../editor/editor.types';
+import type { Thing, ThingKey } from '../editor/editor.types';
 import { snap } from '../editor/exact';
 import type { MapEditor } from '../editor/map-editor';
 import type { Landing } from '../editor/new-items';
@@ -15,6 +15,7 @@ import { clamp } from '../../utils/clamp';
 import { EditorCamera } from './camera';
 import type { CameraMode, Spot } from './camera';
 import { OVERVIEW_PITCH, REACH } from './camera.config';
+import { drawGhosts } from './ghost';
 import { LiveMap } from './live-map';
 import { Markers } from './markers';
 import { Names } from './names';
@@ -66,6 +67,7 @@ export class Viewport {
   private dragging: Dragging | null = null;
   private pointer: Pointer | null = null;
   private highlighted: ThingKey | null = null;
+  private ghosts: readonly Thing[] = [];
   private isMapOld = true;
   private isLent = false;
   private request = 0;
@@ -93,6 +95,9 @@ export class Viewport {
         this.redraw();
       },
       redraw: () => this.redraw(),
+      useTool: (id) => {
+        this.tools.use(id);
+      },
       say: events.onSay,
     };
     this.tools = new ToolBox(this.context, tools);
@@ -151,6 +156,13 @@ export class Viewport {
     const { left, top, width, height } = this.root.getBoundingClientRect();
     const spot = { x: clientX - left, y: clientY - top };
     return spot.x < 0 || spot.y < 0 || spot.x > width || spot.y > height ? null : spot;
+  }
+
+  /** Shows something that is on its way into the map, or nothing. */
+  showGhosts(things: readonly Thing[]): void {
+    if (this.ghosts.length === 0 && things.length === 0) return;
+    this.ghosts = things;
+    this.redraw();
   }
 
   /** A key that no command has. True when it did something here. */
@@ -368,8 +380,9 @@ export class Viewport {
     }
     this.names.draw(pen, editor);
     tool.draw?.(pen);
+    if (this.ghosts.length > 0) drawGhosts(pen, this.ghosts);
     const note = this.dragging?.note?.() ?? '';
-    if (note !== '' && pointer !== null) pen.tag({ x: pointer.x, y: pointer.y - NOTE_ABOVE }, note, { colour: COLOURS.ink, isSolid: true }, true);
+    if (note !== '' && pointer !== null) pen.note({ x: pointer.x, y: pointer.y - NOTE_ABOVE }, note, COLOURS.ink);
   }
 
   private status(): ViewStatus {

@@ -1,20 +1,16 @@
 import { boxCorners } from '../geometry/convex';
-import type { Point } from '../geometry/geometry.types';
 import { thingBounds } from '../editor/bounds';
 import type { ThingKey } from '../editor/editor.types';
 import { together } from '../editor/key-sets';
 import type { Hit } from '../editor/pick';
 import { pointOn } from '../editor/pick';
 import { thingsOf } from '../editor/things';
-import type { EditorCamera, Spot } from './camera';
+import type { Spot } from './camera';
 import { gapBetween } from './handle-shapes';
-import { onPlane, startMove } from './moving';
+import { onPlane, planeFor, startMove } from './moving';
 import type { Pen } from './pen';
 import type { Dragging, Handle, Pointer, Tool, ToolContext, ToolFactory } from './tool.types';
-import { COLOURS, DRAG_START, HANDLE, SAME_SPOT, SELECT_TOOL, TOOL_TEXT } from './view.config';
-
-/** Flatter than this a line of sight meets the ground too far away to move something there. */
-const LEAST_SLOPE = 0.16;
+import { COLOURS, DRAG_START, HANDLE, NOTE_ABOVE, SAME_SPOT, SELECT_TOOL, TOOL_TEXT } from './view.config';
 
 function isZone({ thing }: Hit): boolean {
   return thing.kind === 'zone';
@@ -26,15 +22,8 @@ function clickOrder(hits: readonly Hit[], named: ThingKey | null): ThingKey[] {
   return named === null ? order : [named, ...order.filter((key) => key !== named)];
 }
 
-/** The plane that something is moved on by grabbing it: the ground, or upright when the ground is seen from the side. */
-function planeFor(camera: EditorCamera, along: Point): Point {
-  const { ahead } = camera.axes();
-  if (camera.isFlat) return ahead;
-  if (Math.abs(along[1]) > LEAST_SLOPE) return [0, 1, 0];
-  return Math.abs(ahead[0]) > Math.abs(ahead[2]) ? [1, 0, 0] : [0, 0, 1];
-}
-
-function closestHandle(handles: readonly Handle[], spot: Spot): Handle | null {
+/** The one that is grabbed at a spot. */
+export function closestHandle(handles: readonly Handle[], spot: Spot): Handle | null {
   let best: Handle | null = null;
   for (const handle of handles) {
     if (handle.distance(spot) <= HANDLE.reach && (best === null || handle.rank > best.rank)) best = handle;
@@ -52,6 +41,7 @@ class SelectTool implements Tool {
   private box: { readonly from: Spot; to: Spot } | null = null;
   private lastClick: { readonly spot: Spot; readonly key: ThingKey } | null = null;
   private isPulling = false;
+  private pointer: Spot | null = null;
 
   constructor(context: ToolContext, handles: () => readonly Handle[]) {
     this.context = context;
@@ -73,6 +63,7 @@ class SelectTool implements Tool {
 
   hover(pointer: Pointer | null): string {
     const { context } = this;
+    this.pointer = pointer;
     this.hot = pointer === null ? null : closestHandle(this.handles(), pointer);
     if (pointer === null || this.hot !== null) {
       context.highlight(null);
@@ -95,6 +86,9 @@ class SelectTool implements Tool {
     for (const handle of this.handles().toSorted((a, b) => a.rank - b.rank)) {
       // While one is pulled, the others are only in the way.
       if (!this.isPulling || handle.id === hot?.id) handle.draw(pen, handle.id === hot?.id);
+    }
+    if (hot?.label !== undefined && this.pointer !== null && !this.isPulling) {
+      pen.note({ x: this.pointer.x, y: this.pointer.y - NOTE_ABOVE }, hot.label, COLOURS.ink);
     }
     if (this.box === null) return;
     const { from, to } = this.box;

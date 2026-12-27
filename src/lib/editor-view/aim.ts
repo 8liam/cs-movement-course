@@ -25,6 +25,28 @@ export function meetPlane(ray: Ray, on: Point, normal: Point): Point | null {
   return Math.abs(distance) > MOST_REACH ? null : pointOn(ray, distance);
 }
 
+const UP: Point = [0, 1, 0];
+const DEGREES = 180 / Math.PI;
+
+/** Degrees to the left from north, seen from `pivot`. Null when the line of sight does not meet the ground there. */
+export function angleAround(ray: Ray, pivot: Point): number | null {
+  const at = meetPlane(ray, pivot, UP);
+  return at === null ? null : Math.atan2(pivot[0] - at[0], pivot[2] - at[2]) * DEGREES;
+}
+
+/** All the way a hand goes around `pivot`, also more than one round. Null while that can not be told. */
+export function windAround(ray: Ray, pivot: Point): (ray: Ray) => number | null {
+  let last = angleAround(ray, pivot) ?? 0;
+  let way = 0;
+  return (now) => {
+    const angle = angleAround(now, pivot);
+    if (angle === null) return null;
+    way += ((angle - last + 540) % 360) - 180;
+    last = angle;
+    return way;
+  };
+}
+
 /** Pixels from a spot to a line between two others. */
 export function distanceToLine({ x, y }: Spot, a: Spot, b: Spot): number {
   const [dx, dy] = [b.x - a.x, b.y - a.y];

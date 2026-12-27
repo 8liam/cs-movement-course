@@ -2,8 +2,7 @@ import type { Point } from '../geometry/geometry.types';
 import { add, scale, subtract } from '../geometry/vector';
 import type { EditorCamera, Spot } from './camera';
 import { COLOURS, PEN_FONT } from './view.config';
-
-type Colour = readonly [number, number, number];
+import type { Colour } from './view.config';
 
 export function rgb([red, green, blue]: Colour, cover = 1): string {
   return `rgb(${red} ${green} ${blue} / ${cover})`;
@@ -29,6 +28,10 @@ export interface TagBox extends Spot {
 
 /** Just in front of the camera. What is behind that is cut off. */
 const NEAR = 2;
+/** Pixels from one line of a note to the next. */
+const NOTE_LINE = 18;
+/** Pixels a line of a note may be wide. */
+const NOTE_WIDTH = 340;
 
 /** Draws over the picture: in places of the map, with lines and letters of the same size near and far. */
 export class Pen {
@@ -143,6 +146,36 @@ export class Pen {
     context.textAlign = 'center';
     context.fillText(text, spot.x, box.y + height / 2 + 0.5);
     return box;
+  }
+
+  /** Lines of text right above a spot, all of it on the canvas. It lies over everything else. */
+  note({ x, y }: Spot, text: string, colour: Colour): void {
+    const { context, camera: { size } } = this;
+    const lines = text.split('\n').flatMap((line) => this.wrap(line));
+    const [width, height] = [Math.ceil(Math.max(...lines.map((line) => context.measureText(line).width))) + 16, lines.length * NOTE_LINE + 4];
+    const left = Math.max(4, Math.min(size.width - width - 4, Math.round(x - width / 2)));
+    const top = Math.max(4, Math.round(y - height));
+    this.tags.push({ x: left, y: top, width, height });
+    context.fillStyle = rgb(colour, 0.92);
+    context.beginPath();
+    context.roundRect(left, top, width, height, 5);
+    context.fill();
+    context.fillStyle = rgb(COLOURS.paper);
+    context.textAlign = 'center';
+    for (const [index, line] of lines.entries()) context.fillText(line, left + width / 2, top + 2.5 + NOTE_LINE * (index + 0.5));
+  }
+
+  private wrap(text: string): readonly string[] {
+    const lines: string[] = [];
+    let line = '';
+    for (const word of text.split(' ')) {
+      const longer = line === '' ? word : `${line} ${word}`;
+      if (line !== '' && this.context.measureText(longer).width > NOTE_WIDTH) {
+        lines.push(line);
+        line = word;
+      } else line = longer;
+    }
+    return [...lines, line];
   }
 
   /** The part of a line through the map that is in front of the camera, on the canvas. */

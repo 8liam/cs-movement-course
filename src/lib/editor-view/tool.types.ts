@@ -31,6 +31,8 @@ export interface ToolContext {
   readonly highlight: (key: ThingKey | null) => void;
   /** Asks for a new picture. Everything that changes the map does that by itself. */
   readonly redraw: () => void;
+  /** Puts another tool in the hand, or without an id the one that selects. */
+  readonly useTool: (id?: string) => void;
   /** Tells the person something, for a few seconds. */
   readonly say: (message: string) => void;
 }
@@ -41,7 +43,7 @@ export interface Dragging {
   readonly end: () => void;
   /** Escape, or the page lost the mouse. Has to put everything back. */
   readonly cancel: () => void;
-  /** Shown beside the pointer, like how far something moved. */
+  /** Shown beside the pointer, like how far something moved. It may have several lines. */
   readonly note?: () => string;
 }
 
@@ -64,6 +66,8 @@ export interface Tool {
   key?(event: KeyboardEvent): boolean;
   /** Over the picture, on every frame. */
   draw?(pen: Pen): void;
+  /** It is in the hand from now on. */
+  start?(): void;
   /** Another tool takes over. */
   stop?(): void;
 }
@@ -74,6 +78,8 @@ export interface Handle {
   readonly id: string;
   /** For the bottom of the page, like "Move along X". */
   readonly name: string;
+  /** One or two words beside the pointer that rests on it, where its place does not say what it does. */
+  readonly label?: string;
   readonly cursor?: string;
   /** Which one wins where two are close. The highest does. */
   readonly rank: number;

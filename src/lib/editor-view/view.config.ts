@@ -1,7 +1,7 @@
 import type { MapZone } from '../map-file/map-file.types';
 
 /** Red, green and blue, each from 0 to 255. */
-type Colour = readonly [red: number, green: number, blue: number];
+export type Colour = readonly [red: number, green: number, blue: number];
 
 /** The one for what is selected is the blue of the game. */
 export const COLOURS = {
@@ -10,6 +10,8 @@ export const COLOURS = {
   spawn: [0, 122, 200],
   sign: [90, 100, 120],
   fall: [214, 56, 58],
+  /** What changes the shape of one part: the numbers of a ramp, corners, a hole. */
+  shape: [170, 24, 132],
   ink: [13, 27, 46],
   paper: [255, 255, 255],
   axes: [[205, 50, 52], [38, 140, 62], [40, 104, 222]],
@@ -47,6 +49,8 @@ export const HANDLE = {
 } as const;
 export const HANDLE_RANK = { side: 4, corner: 5, arrow: 3, plane: 2, ring: 1 } as const;
 export const RING_CORNERS = 64;
+/** Seen flatter than this the ground is a line, and nobody can tell how far something on it turns. */
+export const LEAST_SLOPE = 0.12;
 /** Degrees. */
 export const TURN_STEP = 15;
 export const QUARTER = 90;
@@ -92,6 +96,8 @@ export const FALL_REACH = 512;
 export const SAY_MS = 5000;
 /** The lines of what is selected and under the pointer, in pixels. */
 export const OUTLINE = { selected: 2, hover: 2, locked: 0.45 } as const;
+/** Things that are not in the map yet. Of very many only some are filled. */
+export const GHOST = { cover: 0.16, width: 1.5, dash: [7, 4], mostFilled: 40 } as const;
 /** From the feet of a spawn to the tip of its arrow, in units. */
 export const LOOK_ARROW = { length: 56, head: 14, height: 36 } as const;
 export const SELECT_TOOL = 'select';
@@ -114,8 +120,8 @@ export const MOUSE_BUTTONS = { left: 0, middle: 1, right: 2 } as const;
 /** Pixels of scrolling that are one notch of a wheel. A trackpad sends less, more often. */
 export const NOTCH = 100;
 export const MOST_NOTCHES = 3;
-/** From the pointer to the middle of the note beside it. */
-export const NOTE_ABOVE = 26;
+/** From the pointer to the last line of the note beside it. */
+export const NOTE_ABOVE = 24;
 /** From the top of a thing to its name. */
 export const NAME_ABOVE = 14;
 

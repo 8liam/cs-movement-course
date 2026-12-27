@@ -182,7 +182,7 @@ export class Sandbox {
       return;
     }
     this.jumps.beforeTick(player);
-    this.startRules.beforeTick(player);
+    this.startRules.beforeTick(player, this.isAtStart());
     if (this.movement.prestrafe === 'kzt') this.prestrafe.beforeTick(player, dt);
     player.tick(dt);
     this.startRules.afterTick(player, dt, this.isAtStart(), this.currentRoom.definition.prespeed);

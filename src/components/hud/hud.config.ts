@@ -12,6 +12,9 @@ export const KEY_CAPS: readonly { action: MoveAction; cap: string }[] = [
 
 export const WATCH_HINT = 'V  WATCH IT';
 
+/** In the start zone after a finish. */
+export const RESPAWN_HINT = 'Press R for a new run';
+
 /** Pro is a run without a single teleport, in a room with checkpoints. */
 export const BEST_NAMES = { any: 'BEST', pro: 'PRO' } as const;
 

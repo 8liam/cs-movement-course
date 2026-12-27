@@ -6,7 +6,7 @@ import type { BuiltRoom } from '../map/map.types';
 import { FREE_MOVEMENT, KZT_MOVEMENT, STOCK_MOVEMENT } from '../room/room.config';
 import type { MovementSettings, RoomDefinition } from '../room/room.types';
 import { TICK_RATES } from '../storage/storage.config';
-import { HOP_ROOM, SURF_ROOM } from '../testing/fixtures';
+import { HOP_ROOM, PLAIN_ROOM, SURF_ROOM } from '../testing/fixtures';
 import { seededRandom } from '../testing/fuzz';
 import { CourseHands, REPLAY_ROOM } from '../testing/replay-course';
 import type { Seen } from '../testing/replay-course';
@@ -276,6 +276,44 @@ describe('RunRecorder', () => {
 });
 
 describe('LiveRun', () => {
+  /** Straight ahead from the start to the finish. */
+  const DASH: RoomDefinition = {
+    ...PLAIN_ROOM,
+    score: 'time',
+    build: (builder) => {
+      PLAIN_ROOM.build(builder);
+      builder.zone('start', [-100, 0, -100], [100, 100, 100]);
+      builder.zone('finish', [-100, 0, -500], [100, 100, -400]);
+    },
+  };
+
+  /** Counts what comes out of walking to the finish, back into the start and to the finish again. */
+  function walkTwice(hash: string | undefined): { scores: number; replays: number; unkept: number } {
+    const count = { scores: 0, replays: 0, unkept: 0 };
+    const live = new LiveRun({
+      map: buildMap([DASH]),
+      hands: { sensitivity: 1, tickRate: 64 },
+      hashOf: () => hash,
+      events: {
+        onScore: () => count.scores++,
+        onReplay: () => count.replays++,
+        onUnkept: () => count.unkept++,
+      },
+    });
+    const { player } = live.sandbox;
+    for (const [forward, until] of [[true, -450], [false, 0], [true, -450]] as const) {
+      Object.assign(player.input, { forward, back: !forward });
+      for (let tick = 0; tick < 400 && (forward ? player.origin.z > until : player.origin.z < until); tick++) live.tick();
+    }
+    expect(live.sandbox.run.phase).toBe('finished');
+    return count;
+  }
+
+  it('has a replay for every score, and one of each for every time on the spawn', () => {
+    expect(walkTwice(HASH)).toEqual({ scores: 1, replays: 1, unkept: 0 });
+    expect(walkTwice(undefined)).toEqual({ scores: 0, replays: 0, unkept: 1 });
+  });
+
   it('starts over when the hands or the movement change', () => {
     const live = new LiveRun({ map: buildMap([REPLAY_ROOM]), hands: { sensitivity: 1, tickRate: 64 }, hashOf: () => HASH });
     const start = live.sandbox.player.origin.z;

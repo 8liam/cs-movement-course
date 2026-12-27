@@ -20,6 +20,8 @@ describe('Sandbox', () => {
     expect(tickUntil(sandbox, 5, ({ seconds }) => seconds > 0.1)).not.toBeNull();
     sandbox.overrideMovement(STOCK_MOVEMENT);
     expect(sandbox.run).toEqual(IDLE);
+    // A run begins on the spawn, so that is where the next one waits.
+    expect(sandbox.player.origin.z).toBe(HOP_ROOM.spawn.at[2]);
   });
 
   it('scores a level jump in a distance room', () => {

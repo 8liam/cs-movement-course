@@ -40,7 +40,7 @@ export type {
   ZoneKind,
 } from './lib/room/room.types';
 export { Sandbox } from './lib/sandbox/sandbox';
-export type { JumpState, ResetReason, RunPhase, RunState, SandboxEvents } from './lib/sandbox/sandbox.types';
+export type { JumpState, ResetReason, RunPhase, RunState, SandboxEvents, ScoreEvent } from './lib/sandbox/sandbox.types';
 export { LiveRun } from './lib/replay/live-run';
 export type { Hands, LiveEvents, LiveOptions } from './lib/replay/live-run';
 export { checkBelongs, playReplay } from './lib/replay/play-replay';

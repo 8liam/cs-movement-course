@@ -109,6 +109,35 @@ describe('the clock of a run', () => {
     expect(run.phase).toBe('finished');
   });
 
+  it('stays as it is after the finish, until the player is on the spawn again', () => {
+    const scores: number[] = [];
+    const sandbox = atTheEdge(LINE, { onScore: ({ value }) => scores.push(value) });
+    const { run } = sandbox;
+    const play = (): void => {
+      put(sandbox, EDGE - 10, FAST);
+      put(sandbox, -410);
+      put(sandbox, -900);
+      sandbox.setCheckpoint();
+      put(sandbox, -1010);
+    };
+    play();
+    const over = { phase: 'finished', ticks: 4, teleports: 0, stage: 2, falls: 0, splits: [1, 2] };
+    expect(run).toEqual(over);
+    expect(sandbox.needsRespawn).toBe(false);
+    expect(sandbox.teleport()).toBe(true);
+    put(sandbox, -1010);
+    put(sandbox, EDGE - 10);
+    expect(sandbox.needsRespawn).toBe(true);
+    play();
+    expect(run).toEqual(over);
+    expect(scores).toHaveLength(1);
+    sandbox.reset('player');
+    put(sandbox, EDGE - 10);
+    expect(run).toMatchObject({ phase: 'armed', ticks: 0 });
+    play();
+    expect(scores).toHaveLength(2);
+  });
+
   it('is over with a teleport into the start, even when that very tick leaves it again', () => {
     const sandbox = atTheEdge(LINE);
     const { run } = sandbox;

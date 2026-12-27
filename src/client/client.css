@@ -186,6 +186,10 @@
     font-weight: 600;
   }
 
+  .clock-respawn {
+    display: block;
+  }
+
   .clock-best {
     white-space: pre-line;
     color: var(--glass-soft);

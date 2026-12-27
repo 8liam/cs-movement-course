@@ -4,7 +4,7 @@ import type { FrameStats } from '../../components/hud/hud.component';
 import { MENU_TEXT } from '../../components/menu/menu.config';
 import { Menu } from '../../components/menu/menu.component';
 import { RunPanel } from '../../components/run-panel/run-panel.component';
-import { RUN_TEXT, copied, meaning, unknownMap, watching } from '../../components/run-panel/run-panel.config';
+import { RUN_TEXT, copied, meaning, unkept, unknownMap, watching } from '../../components/run-panel/run-panel.config';
 import { SettingsPanel } from '../../components/settings-panel/settings-panel.component';
 import { el } from '../../utils/dom';
 import { count, score } from '../../utils/format';
@@ -31,7 +31,7 @@ import { ReplayError } from '../replay/replay-error';
 import type { Replay } from '../replay/replay.types';
 import type { MovementSettings, RoomId } from '../room/room.types';
 import type { Sandbox } from '../sandbox/sandbox';
-import type { SandboxEvents } from '../sandbox/sandbox.types';
+import type { ScoreEvent } from '../sandbox/sandbox.types';
 import { bestOfAll, loadSaved, storeSaved } from '../storage/storage';
 import type { PersonalSettings } from '../storage/storage';
 import { aimView, startView } from './aim-view';
@@ -44,7 +44,6 @@ import { Watch } from './watch';
 type Mode = 'menu' | 'playing' | 'watching';
 /** busy: asked too soon after Esc, so a second click works. refused: it never will here. */
 type LockResult = 'locked' | 'busy' | 'refused';
-type ScoreEvent = Parameters<NonNullable<SandboxEvents['onScore']>>[0];
 
 const LOCK_MESSAGES = {
   busy: MENU_TEXT.lockBusy,
@@ -132,6 +131,7 @@ export class Game {
         onCheckpoint: (worked) => this.showCheckpoint(worked),
         onTeleport: (worked) => this.showTeleport(worked),
         onReplay: (replay) => void this.keepReplay(replay),
+        onUnkept: ({ value }) => this.hud.announce(unkept(value)),
         onTooLong: () => this.hud.announce(RUN_TEXT.tooLong),
       },
     });

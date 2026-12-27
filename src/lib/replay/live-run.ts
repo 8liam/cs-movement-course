@@ -2,6 +2,7 @@ import { DEFAULT_SETTINGS } from '@unsurf/cs-movement';
 import type { BuiltRoom, SandboxMap } from '../map/map.types';
 import type { MovementSettings } from '../room/room.types';
 import type { Sandbox } from '../sandbox/sandbox';
+import type { ScoreEvent } from '../sandbox/sandbox.types';
 import { CHECKPOINT_BIT, TELEPORT_BIT } from './replay.config';
 import type { Replay } from './replay.types';
 import { RunDriver, heldKeys } from './run-driver';
@@ -9,8 +10,10 @@ import type { DriverEvents } from './run-driver';
 import { RunRecorder } from './run-recorder';
 
 export interface LiveEvents extends DriverEvents {
-  /** A run reached the finish, and this is it. Comes right after `onScore`. */
+  /** A run reached the finish, and this is it. Comes right after `onScore`, and no timed score comes without it. */
   onReplay?: (replay: Replay) => void;
+  /** A run reached the finish and can not be kept: it was too long, or its room has no hash. It is no score. */
+  onUnkept?: (score: ScoreEvent) => void;
   /** The run passed the limit of a replay. The clock goes on. */
   onTooLong?: () => void;
 }
@@ -58,10 +61,7 @@ export class LiveRun {
           if (placement.isSpawn) this.restart();
           events.onPlace?.(placement);
         },
-        onScore: (score) => {
-          events.onScore?.(score);
-          this.finish();
-        },
+        onScore: (score) => this.keep(score),
       },
     });
   }
@@ -76,11 +76,16 @@ export class LiveRun {
   }
 
   setCheckpoint(): void {
-    this.commands.push(CHECKPOINT_BIT);
+    this.command(CHECKPOINT_BIT);
   }
 
   teleport(): void {
-    this.commands.push(TELEPORT_BIT);
+    this.command(TELEPORT_BIT);
+  }
+
+  /** A map without checkpoints has no commands, so its replays have none either. */
+  private command(bit: number): void {
+    if (this.sandbox.room.definition.checkpoints === true) this.commands.push(bit);
   }
 
   /** Starts over when they are other hands. */
@@ -108,17 +113,31 @@ export class LiveRun {
     this.recorder.restart();
   }
 
-  private finish(): void {
+  private keep(score: ScoreEvent): void {
+    const { events } = this;
+    if (this.sandbox.room.definition.score !== 'time') {
+      events.onScore?.(score);
+      return;
+    }
+    const replay = this.finish();
+    if (replay === null) {
+      events.onUnkept?.(score);
+      return;
+    }
+    events.onScore?.(score);
+    events.onReplay?.(replay);
+  }
+
+  private finish(): Replay | null {
     const { room } = this.sandbox;
     const hash = this.hashOf(room);
-    if (room.definition.score !== 'time' || hash === undefined) return;
-    const replay = this.recorder.finish({
+    if (hash === undefined) return null;
+    return this.recorder.finish({
       map: room.definition.id,
       hash,
       tickRate: this.hands.tickRate,
       unit: unitOf(this.hands),
       ...(this.movement === null ? {} : { movement: this.movement }),
     });
-    if (replay !== null) this.events.onReplay?.(replay);
   }
 }

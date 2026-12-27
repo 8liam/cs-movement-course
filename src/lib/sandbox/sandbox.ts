@@ -73,6 +73,11 @@ export class Sandbox {
     return this.currentRoom;
   }
 
+  /** Finished and back in the start. A run begins on the spawn, so the clock waits for that. */
+  get needsRespawn(): boolean {
+    return this.run.phase === 'finished' && this.isAtStart();
+  }
+
   /** The clock in seconds, exactly: both tick rates are powers of two. */
   get seconds(): number {
     return this.run.ticks / this.settings.tickRate;
@@ -88,12 +93,13 @@ export class Sandbox {
 
   /**
    * Movement settings to use in every room, or null to let each room pick its
-   * own. Ends the run and the jump in progress: they began under other settings.
+   * own. Puts the player on the spawn: the run and the jump in progress began
+   * under other settings.
    */
   overrideMovement(movement: MovementSettings | null): void {
-    this.forgetRun();
     this.movementOverride = movement;
     applyMovement(this.settings, this.movement);
+    this.moveToSpawn();
   }
 
   /** Jumps to the start of a room. */
@@ -140,7 +146,8 @@ export class Sandbox {
 
   /**
    * Back to the checkpoint, standing still. The run it was set in goes on, even
-   * after its finish or a fall into the start zone. False without a checkpoint.
+   * after a walk into the start zone. A finished one stays finished. False
+   * without a checkpoint.
    */
   teleport(): boolean {
     const { checkpoint, player, run } = this;
@@ -160,6 +167,7 @@ export class Sandbox {
       if (run.phase === 'running') this.arm();
       return true;
     }
+    if (run.phase === 'finished') return true;
     if (this.parkedRun !== null) {
       Object.assign(run, this.parkedRun);
       this.parkedRun = null;
@@ -167,8 +175,6 @@ export class Sandbox {
     } else if (run.phase === 'armed') {
       // The checkpoint was set without a run, so there is none to go on with.
       run.phase = 'idle';
-    } else if (run.phase === 'finished') {
-      run.phase = 'running';
     }
     run.teleports++;
     return true;
@@ -290,6 +296,7 @@ export class Sandbox {
   /** The start and the finish. */
   private updateRun(): void {
     const { run } = this;
+    if (run.phase === 'finished') return;
     if (this.isTouching('start')) {
       this.parkRun();
       this.arm();
@@ -311,7 +318,7 @@ export class Sandbox {
   /** In the start zone, before the clock goes back to zero. A run with a checkpoint may still go on. */
   private parkRun(): void {
     const { run: { phase, ...gathered }, checkpoint } = this;
-    if (phase === 'armed' || phase === 'idle') return;
+    if (phase !== 'running') return;
     if (checkpoint === null || checkpoint.inStart) return;
     this.parkedRun = gathered;
   }

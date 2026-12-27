@@ -22,6 +22,11 @@ export function copied(link: string): string {
   return `Link copied. It has ${link.length} characters, and some apps cut that off. A saved file always works.`;
 }
 
+/** For a run that is over and has no replay. */
+export function unkept(time: number): string {
+  return `${seconds(time)} s  NOT RECORDED`;
+}
+
 export function watching(finished: boolean, time: number): string {
   return finished ? `WATCHING ${seconds(time)} s` : 'WATCHING, NO FINISH';
 }

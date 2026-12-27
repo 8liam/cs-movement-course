@@ -6,7 +6,7 @@ import type { RoomId } from '../room/room.types';
  * idle: walked in past the start, no clock.
  * armed: inside the start zone.
  * running: the clock is on.
- * finished: `ticks` holds the final time.
+ * finished: `ticks` holds the final time. Only the spawn leads out of this one.
  */
 export type RunPhase = 'idle' | 'armed' | 'running' | 'finished';
 
@@ -60,6 +60,14 @@ export interface Placement {
   readonly isSpawn: boolean;
 }
 
+export interface ScoreEvent {
+  readonly roomId: RoomId;
+  /** Seconds, or units in a distance room. */
+  readonly value: number;
+  readonly teleports: number;
+  readonly falls: number;
+}
+
 export interface SandboxEvents {
   /** The only times the game itself turns the view. */
   onPlace?: (placement: Placement) => void;
@@ -68,5 +76,5 @@ export interface SandboxEvents {
   /** A run got to the next stage, with this tick on the clock. */
   onStage?: (stage: number, seconds: number) => void;
   /** A run ended, or in a distance room a level jump landed. */
-  onScore?: (score: { roomId: RoomId; value: number; teleports: number; falls: number }) => void;
+  onScore?: (score: ScoreEvent) => void;
 }

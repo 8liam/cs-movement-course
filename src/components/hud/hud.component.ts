@@ -6,7 +6,7 @@ import type { BestScores } from '../../lib/storage/storage';
 import { LiveFlag, LiveText, el } from '../../utils/dom';
 import { score, seconds, signed, whole } from '../../utils/format';
 import { CheckpointPanel } from '../checkpoint-panel/checkpoint-panel.component';
-import { BEST_NAMES, CLOCK_INTERVAL, KEY_CAPS, STATS_INTERVAL, TOAST_MS, WATCH_HINT } from './hud.config';
+import { BEST_NAMES, CLOCK_INTERVAL, KEY_CAPS, RESPAWN_HINT, STATS_INTERVAL, TOAST_MS, WATCH_HINT } from './hud.config';
 import { SpeedGraph } from './speed-graph';
 
 export interface FrameStats {
@@ -25,6 +25,7 @@ export class Hud {
   private readonly clock = new LiveText('clock-time');
   private readonly best = new LiveText('clock-best');
   private readonly watchHint = el('span', 'clock-watch', WATCH_HINT);
+  private readonly respawnHint = el('span', 'clock-respawn', RESPAWN_HINT);
   private readonly watching = el('section', 'plate watching');
   private readonly clockBox: HTMLElement;
   private readonly speed = new LiveText('speed');
@@ -61,7 +62,7 @@ export class Hud {
 
   constructor() {
     this.states.water.node.append(' ', this.waterLevel.node);
-    this.clockBox = el('section', 'plate clock', this.clock.node, this.best.node, this.watchHint);
+    this.clockBox = el('section', 'plate clock', this.clock.node, this.respawnHint, this.best.node, this.watchHint);
     this.root = el(
       'div',
       'hud',
@@ -169,6 +170,8 @@ export class Hud {
     this.waterLevel.set(whole(player.waterLevel));
 
     this.running.set(run.phase === 'running');
+    const { needsRespawn } = sandbox;
+    if (this.respawnHint.hidden === needsRespawn) this.respawnHint.hidden = !needsRespawn;
     this.checkpoints.update(sandbox);
     this.updateJump(sandbox);
     this.updateClock(sandbox, frameSeconds);

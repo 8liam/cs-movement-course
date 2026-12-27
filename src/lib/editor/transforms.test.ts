@@ -10,7 +10,7 @@ import type { Axis, Thing } from './editor.types';
 import { furthest, minus, plus, slide, snap } from './exact';
 import { mirrorThing } from './mirror-thing';
 import { moveThing } from './move-thing';
-import { sizeThing } from './size-thing';
+import { boxOf, sizeThing } from './size-thing';
 import { pivotOf, plainYaw, turnThing } from './turn-thing';
 
 const PARTS = EVERY_PART.map((item) => [item.id, item] as const);
@@ -213,4 +213,11 @@ it('puts a box around several things', () => {
   const things = EVERY_ZONE.map((item): Thing => ({ kind: 'zone', item }));
   expect(boundsOfAll(things)).toEqual({ min: [-64, -96, 0], max: [128, 96, 464] });
   expect(boundsOfAll([])).toBeNull();
+});
+
+it('says which box can be pulled for a column and a free shape', () => {
+  const boxes = Object.fromEntries(EVERY_PART.map((item) => [item.id, boxOf(asPart(item))]));
+  expect(boxes['column-turned']).toEqual({ box: { min: [68, 0, 8], max: [132, 64, 72] }, yaw: 25 });
+  expect(boxes['hull-1']).toEqual({ box: { min: [0, 0, 0], max: [64, 48, 96] }, yaw: 0 });
+  expect(boxes['ramp-1']).toBeNull();
 });

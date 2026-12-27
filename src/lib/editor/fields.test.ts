@@ -60,3 +60,11 @@ it('reads numbers and sums, and nothing else', () => {
   for (const [text, value] of Object.entries(cases)) expect(readNumber(text), text).toBe(value);
   for (const text of ['', 'abc', '1 2', '1/0', '(1', '1)', '--', 'alert(1)', '1e999']) expect(readNumber(text), text).toBeNull();
 });
+
+it('moves both corners with the place, and keeps the size', () => {
+  const [block] = PARTS;
+  if (block === undefined) throw new Error('No block.');
+  expect(readField(block, 'place.0')).toBe(16);
+  expect(writeField(block, 'place.0', 0.1)).toMatchObject({ ok: true, value: { item: { min: [0.1, 0, -64], max: [64.1, 32, 16] } } });
+  expect(writeField(block, 'place.0', undefined).ok).toBe(false);
+});

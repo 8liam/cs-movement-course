@@ -26,9 +26,10 @@ function complain(list: ListKey, raw: unknown, issues: Issues): { readonly ok: f
   return { ok: false, problems: problemsOf(placed, { [list]: [raw] }) };
 }
 
+/** Also for what is not a number, which is not close to anything. */
 function isTooFar(part: MapPart): boolean {
   const { min, max } = laidPart(part).bounds;
-  return [...min, ...max].some((value) => Math.abs(value) > LIMITS.coordinate);
+  return [...min, ...max].some((value) => !(Math.abs(value) <= LIMITS.coordinate));
 }
 
 /** Checks one part on its own. Everything that is wrong comes in words for people. */

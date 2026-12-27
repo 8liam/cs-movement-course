@@ -29,6 +29,8 @@ import { readClipboard, writeClipboard } from './clipboard';
 
 const STEPS = 150;
 const SEEDS = [1, 2, 3, 4] as const;
+/** Milliseconds. Copies of copies make large maps, and the machines of GitHub take three times as long as a laptop. */
+const TIMEOUT = 30_000;
 /** Fine ones, odd ones, and what nobody should type. */
 const NUMBERS = [0, 1, -1, 0.125, 16, 45, 90, 128, -127.3, 359.999, 1e-9, 4000, 65_535, 65_536, -70_000, 1e9, -1e300, NaN, Infinity] as const;
 
@@ -171,4 +173,4 @@ it.each(SEEDS)('never holds a map that can not be saved and read again, whatever
   }
   // Or else nothing was tried.
   expect(changes).toBeGreaterThan(STEPS / 4);
-});
+}, TIMEOUT);

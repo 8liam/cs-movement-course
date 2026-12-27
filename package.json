@@ -59,7 +59,7 @@
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
     "@noble/hashes": "^2.5.1",
-    "@unsurf/cs-movement": "0.7.0",
+    "@unsurf/cs-movement": "0.8.0",
     "three": "^0.188.0",
     "zod": "^4.6.7"
   },

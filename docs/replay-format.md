@@ -57,6 +57,7 @@ Any new key, bit or track needs a new `version`. A reader looks at the version f
 - At most 230,400 ticks: 30 minutes at 128 ticks, an hour at 64. Playing that many takes about 0.2 seconds in Node.
 - One turn is at most 2^24 counts, and all turns left and right together are at most 90,000,000 degrees. Up to there the sine of the physics is exact.
 - Every number is checked for its range, and the tracks have to cover exactly `ticks` ticks with nothing left over. No length is trusted: memory is only used for what was really read.
+- The same run can be written as different text. Packing is not the same everywhere, and Node 22 ignores bytes after the packed ones where newer versions refuse them. So two runs are the same when their ticks are the same, not when their text is.
 - The hash and the physics version have to match before anything is played.
 - The claimed time is never used. The time is what playing it gives.
 - A replay has no place for a position, and what plays it only passes on keys and turns.

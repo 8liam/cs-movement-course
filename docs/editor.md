@@ -32,51 +32,53 @@ Everything is a list in [`src/editor/extensions.ts`](../src/editor/extensions.ts
 
 | To add | Write a | For example |
 | --- | --- | --- |
-| Something to grab on what is selected | `HandleSource` | The length and the bend of a ramp, the corners of a free shape |
-| Another use of the mouse | `ToolFactory` | Drawing the box of a zone, measuring |
-| Something always drawn over the map | `Layer` | Warnings |
-| Something with a key or a button | `Command` | Rows and copies |
-| Something on the page | `PanelSource` | A list of maps |
+| Something to grab on what is selected | `HandleSource` | `ramp-handles.ts`, `hole-handles.ts` |
+| Another use of the mouse | `ToolFactory` | `measure-tool.ts`, `corner-tool.ts`, drawing the box of a zone |
+| Something always drawn over the map | `Layer` | `copy-preview.ts`, warnings |
+| Something with a key or a button | `Command` | The next ramp |
+| Something on the page | `PanelSource` | Rows and copies, a list of maps |
 
-A command is in the help by itself. A tool is taken in hand with `viewport.tools.use(id)`, and `use()` goes back to selecting.
+A command is in the help by itself. A tool is taken in hand with `useTool(id)` of the `ToolContext`, and `useTool()` goes back to selecting. A tool may have `start` and `stop` for when it is taken and put away. A panel with the place `above` stands over the fields of what is selected.
 
-This handle pulls the length of a ramp:
+A handle can have a `label`, one or two words beside the pointer that rests on it. While it is pulled, `note` says what the number is now, on as many lines as it needs. When `update` of a drag gives false, `drag.problem` says why.
+
+This handle pulls the height of a column:
 
 ```ts
-import { add, scale } from '../geometry/vector';
+import type { Point } from '../geometry/geometry.types';
+import { plusPoint, slide } from '../editor/exact';
 import { withThings } from '../editor/things';
-import { snap } from '../editor/exact';
-import { aheadOf } from '../editor/new-items';
 import { gapBetween } from './handle-shapes';
 import { alongAxis } from './moving';
 import type { HandleSource } from './tool.types';
 import { COLOURS } from './view.config';
 
-export const rampLength: HandleSource = (context) => {
+const UP: Point = [0, 1, 0];
+
+export const columnHeight: HandleSource = (context) => {
   const { editor, camera, gridFor } = context;
   const [thing, another] = editor.movable();
-  if (another !== undefined || thing?.kind !== 'part' || thing.item.type !== 'ramp') return [];
+  if (another !== undefined || thing?.kind !== 'part' || thing.item.type !== 'column') return [];
   const { item } = thing;
-  const ahead = aheadOf(item.yaw ?? 0);
-  const end = add(item.at, scale(ahead, item.length));
-  const spot = camera.project(end);
+  const top = plusPoint(item.at, [0, item.height, 0]);
+  const spot = camera.project(top);
   if (spot === null) return [];
   return [{
-    id: 'ramp-length',
-    name: 'Pull the length',
+    id: 'column-height',
+    name: 'Pull the height',
+    label: 'Height',
     rank: 5,
     distance: (pointer) => gapBetween(pointer, spot),
-    draw: (pen, isHot) => pen.dot(spot, 5, COLOURS.selected, isHot),
+    draw: (pen, isHot) => pen.dot(spot, 5, COLOURS.shape, isHot),
     grab: (from) => {
-      const drag = editor.startDrag('Length');
-      const pulled = alongAxis(from, end, ahead);
+      const drag = editor.startDrag('Height');
+      const pulled = alongAxis(from, top, UP);
       return {
         move: (pointer) => {
           const by = pulled(pointer);
           if (by === null) return;
-          const wanted = item.length + by[0] * ahead[0] + by[2] * ahead[2];
-          const length = snap(wanted, gridFor(pointer) ?? 0.001);
-          drag.update((map) => withThings(map, [{ kind: 'part', item: { ...item, length } }]));
+          const height = item.height + slide(top[1], by[1], gridFor(pointer));
+          drag.update((map) => withThings(map, [{ kind: 'part', item: { ...item, height } }]));
         },
         end: drag.end,
         cancel: drag.cancel,
@@ -88,6 +90,31 @@ export const rampLength: HandleSource = (context) => {
 
 New fields of the format need a line in `fields.config.ts`. A test fails when one is missing.
 
+## Exact parts
+
+Everything that a hand can pull can be typed as well, on the right. Alt turns the grid off while pulling.
+
+| For | With the mouse | Key |
+| --- | --- | --- |
+| A ramp | Arrows for its length, fall, width, steepness and back. The dot at the end of the ridge bends it, the one on dashes tilts the end, and the arrow at the start turns it | |
+| The next ramp | | N, or Shift+N with the same bend |
+| A free shape | Corners, edges and sides, after the button Corners | C, V for a new corner, Del |
+| A window | Dots on the hole. The one inside moves all of it | |
+| Rows and circles | The dot on the first copy pulls the step | K |
+| A distance | Click or drag from one point to another | T |
+
+An arrow hides when it would point at the eye. The tilt of the end shows from the side, the bend and the direction from above.
+
+A pull stops where the format does, and the note says why: a sharp bend needs length, and a hole stays in its wall. The rules are those of `src/lib/room/ramp.ts`, asked by `ramp-numbers.ts`. A ramp that bends to the side players ride on is allowed, and the note warns.
+
+The next ramp begins where `layRamp` ends the one before it, runs the same way and goes on with its last fall. That is seldom a whole number after a bend, and the file keeps all digits of it.
+
+Corners are numbered as they are in the file. A turned shape turns around the middle of its box, so `hull-shape.ts` shifts the numbers of all corners when one moves, and the others stay where they stand in the map.
+
+Copies are one step of undo, however many there are. Their step is added as it is written, so ten times 0.1 is 1. Measuring gives distances, and says nothing about jumps.
+
+`rebuild.test.ts` builds `surf-orbit` again from a map with nothing in it. Lengths, falls, bends, directions and holes are pulled with the real handles, and places, sizes and words are typed. The outcome has the same hash as the original.
+
 ## Trying it
 
-`npm run e2e:editor` opens a browser, builds a course with mouse and keyboard, plays it to the finish, breaks files, and measures a drag in a map of 1,000 parts. A folder after `--` keeps the pictures: `npm run e2e:editor -- shots`.
+`npm run e2e:editor` opens a browser, builds a course with mouse and keyboard, plays it to the finish, breaks files, surfs a chain of bent ramps, pulls corners and holes, and measures a drag in a map of 1,000 parts. A folder after `--` keeps the pictures: `npm run e2e:editor -- shots`.

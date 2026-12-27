@@ -23,6 +23,8 @@ export const INSPECTOR_ACTIONS = [
 ] as const;
 /** Also for the spawn of a stage. */
 export const PLAY_STAGE = { command: 'play-stage', name: 'Play from this stage' } as const;
+/** For blocks and wedges, whose corners can not be moved one by one. */
+export const FREE_SHAPE = { command: 'free-shape', name: 'Make it a free shape' } as const;
 /** The order of stages is the order they are played in. */
 export const STAGE_ACTIONS = [
   { command: 'earlier', name: 'Play it earlier' },

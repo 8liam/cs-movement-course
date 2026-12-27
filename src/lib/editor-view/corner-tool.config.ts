@@ -3,7 +3,7 @@ export const CORNER_TOOL_TEXT = {
   name: 'Corners',
   hint: 'Drag a corner, an edge or a side. Click to choose, V for a new corner, Delete to take one away, Esc to stop.',
   chosen: 'Drag an arrow, or type the numbers on the right. Shift and click for more corners.',
-  noShape: 'Click a free shape. Only those have corners of their own. Esc to stop.',
+  noShape: 'Click a block, a wedge or a free shape. Esc to stop.',
   corner: (number: number) => `Corner ${number}`,
   edge: 'Edge',
   side: 'Side',

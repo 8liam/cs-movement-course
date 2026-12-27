@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../geometry/geometry.types';
 import { add } from '../geometry/vector';
+import { layMap } from '../map-file/lay-map';
+import { layPart } from '../map-file/lay-part';
+import { mapHash } from '../map-file/map-hash';
+import { RISES } from '../map-file/map-file.config';
+import type { MapPart, PartOf } from '../map-file/map-file.types';
 import { mapWith } from '../testing/map-files';
 import { cornerChoice } from './corner-choice';
-import { addCorner, moveCorners, removeCorners, standingHull } from './hull-shape';
+import { addCorner, asHull, moveCorners, removeCorners, standingHull } from './hull-shape';
 import type { HullPart } from './hull-shape';
 import { MapEditor } from './map-editor';
 
@@ -89,5 +94,106 @@ describe('corners that are chosen', () => {
     editor.select(['floor']);
     expect(choice.part).toBeNull();
     expect(choice.corners.size).toBe(0);
+  });
+});
+
+function planesOf(part: MapPart): readonly (readonly number[])[] {
+  // Which zero it is makes no difference to a player.
+  return layPart(part).solids.flatMap(({ brush: { planes } }) => planes.map(({ normal: { x, y, z }, dist }) => [x + 0, y + 0, z + 0, dist + 0]));
+}
+
+function hashWith(part: MapPart): string {
+  return mapHash(layMap(mapWith({ parts: [part] })));
+}
+
+function sorted(planes: readonly (readonly number[])[]): readonly string[] {
+  return planes.map((plane) => plane.join(' ')).toSorted();
+}
+
+function shapeOf(part: MapPart): HullPart {
+  const shape = asHull(part);
+  if (shape === null) throw new Error('It has no shape.');
+  return shape;
+}
+
+const PLACES = [
+  { min: [0, 0, 0], max: [128, 64, 256] },
+  { min: [-37.5, 12.25, 100.1], max: [90.3, 77.7, 413.9] },
+] as const;
+const WEDGES = PLACES.flatMap((box) => RISES.flatMap((rise) => [{}, { low: 16 }].map((low): PartOf<'wedge'> => ({ id: 'one', type: 'wedge', ...box, rise, ...low }))));
+
+describe('a block or a wedge as a free shape', () => {
+  it('is the same solid to the last bit for a block, with its planes in the same order', () => {
+    for (const box of PLACES) {
+      for (const yaw of [undefined, 15, 33.3, 45, 90, -137]) {
+        const block: PartOf<'block'> = { id: 'one', type: 'block', ...box, ...(yaw === undefined ? {} : { yaw }) };
+        expect(planesOf(shapeOf(block))).toEqual(planesOf(block));
+      }
+    }
+  });
+
+  it('keeps the hash of a map for a block, so its runs still count', () => {
+    const block: PartOf<'block'> = { id: 'one', type: 'block', ...PLACES[1], yaw: 33.3 };
+    expect(hashWith(shapeOf(block))).toBe(hashWith(block));
+    const [wedge] = WEDGES;
+    if (wedge !== undefined) expect(hashWith(shapeOf(wedge))).not.toBe(hashWith(wedge));
+  });
+
+  it('has the same planes to the last bit for a wedge that is not turned or turned by quarters', () => {
+    for (const wedge of WEDGES) {
+      for (const part of [wedge, { ...wedge, yaw: 90 }, { ...wedge, yaw: 180 }, { ...wedge, yaw: -90 }]) {
+        expect(sorted(planesOf(shapeOf(part)))).toEqual(sorted(planesOf(part)));
+      }
+    }
+  });
+
+  // The format sorts the corners of a free shape and not those of a wedge, so the sums round in another order.
+  it('has the same planes but for rounding for a wedge that is turned by anything else', () => {
+    for (const wedge of WEDGES) {
+      for (const yaw of [15, 33.3, 45, -137]) {
+        const part = { ...wedge, yaw };
+        const planes = planesOf(part);
+        const others = planesOf(shapeOf(part));
+        expect(others).toHaveLength(planes.length);
+        for (const plane of planes) expect(others.some((other) => other.every((value, index) => Math.abs(value - (plane[index] ?? NaN)) < 1e-11))).toBe(true);
+      }
+    }
+  });
+
+  it('keeps what else there is to a part, and is there only for simple solids', () => {
+    const { min, max } = PLACES[0];
+    expect(asHull({ id: 'one', name: 'First', type: 'block', min, max, yaw: 30, surface: 'glass' })).toMatchObject({ id: 'one', name: 'First', type: 'hull', yaw: 30, surface: 'glass' });
+    expect(asHull(CUBE)).toBe(CUBE);
+    expect(asHull({ id: 'one', type: 'stairs', min, max, rise: 'north', steps: 4 })).toBeNull();
+  });
+});
+
+describe('a block while corners are edited', () => {
+  const block: PartOf<'block'> = { id: 'cube', type: 'block', min: [0, 0, 0], max: [64, 64, 64] };
+
+  it('has corners only then, and stays a block until one of them goes', () => {
+    const editor = new MapEditor(mapWith({ parts: [block] }));
+    const { map } = editor;
+    editor.select(['cube']);
+    const choice = cornerChoice(editor);
+    expect(choice.part).toBeNull();
+    choice.edit(true);
+    expect(choice.part?.points).toHaveLength(8);
+    expect(editor.map).toBe(map);
+    choice.choose([0]);
+    expect(choice.remove()).toEqual({ ok: true });
+    expect(editor.map.parts.find(({ id }) => id === 'cube')?.type).toBe('hull');
+    expect(choice.part?.points).toHaveLength(7);
+    editor.undo();
+    expect(editor.map).toEqual(map);
+    choice.edit(false);
+    expect(choice.part).toBeNull();
+  });
+
+  it('gets a new corner at once', () => {
+    const editor = new MapEditor(mapWith({ parts: [block] }));
+    editor.select(['cube']);
+    expect(cornerChoice(editor).add()).toEqual({ ok: true });
+    expect(cornerChoice(editor).part?.points[8]).toEqual([32, 80, 32]);
   });
 });

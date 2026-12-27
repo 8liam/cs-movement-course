@@ -10,6 +10,7 @@ export const STEPS = {
   mirror: 'Mirror',
   order: 'Change the order',
   chain: 'Next ramp',
+  freeShape: 'Make it a free shape',
 } as const;
 
 export const COMMAND_TEXT = {
@@ -17,6 +18,7 @@ export const COMMAND_TEXT = {
   spawnStays: 'Every map needs its spawn, and every stage its own, so they stay.',
   spawnNoCopy: 'There is one spawn in a map. It can not be copied.',
   chainNeedsRamp: 'Select one ramp first. The next one begins where it ends.',
+  noBlock: 'Select a block or a wedge first.',
   noStage: 'Select a stage or its spawn first.',
   copied: (count: number) => (count === 1 ? 'Copied.' : `Copied ${count} things.`),
 } as const;

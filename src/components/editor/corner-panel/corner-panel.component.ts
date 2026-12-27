@@ -48,12 +48,13 @@ export class CornerPanel {
   }
 
   show(): void {
-    const { part, corners, only } = this.choice;
+    const { part, corners, only, isFree } = this.choice;
     this.root.hidden = part === null;
     if (part === null) return;
     this.toggle.textContent = this.options.isEditing() ? CORNER_PANEL_TEXT.stop : CORNER_PANEL_TEXT.start;
     this.remove.disabled = corners.size === 0;
-    this.hint.textContent = only !== null ? (part.yaw === undefined ? null : CORNER_PANEL_TEXT.turned) : corners.size === 0 ? CORNER_PANEL_TEXT.none : CORNER_PANEL_TEXT.several(corners.size);
+    const about = only !== null ? (part.yaw === undefined ? '' : CORNER_PANEL_TEXT.turned) : corners.size === 0 ? CORNER_PANEL_TEXT.none : CORNER_PANEL_TEXT.several(corners.size);
+    this.hint.textContent = `${about} ${isFree ? '' : CORNER_PANEL_TEXT.becomes}`.trim();
     this.hint.hidden = this.hint.textContent === '';
     const fields = only === null ? [] : [{ type: 'numbers', path: `points.${only}`, label: `${CORNER_PANEL_TEXT.one(only + 1)} ${CORNER_PANEL_TEXT.place}`, names: CORNER_NAMES, note: CORNER_PANEL_TEXT.placeNote } as const];
     this.form.show(fields, (path) => readField({ kind: 'part', item: part }, path), part.id);

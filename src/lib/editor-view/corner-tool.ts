@@ -4,7 +4,7 @@ import { cornerChoice } from '../editor/corner-choice';
 import type { CornerChoice } from '../editor/corner-choice';
 import { CORNER_STEPS } from '../editor/corner-choice.config';
 import { furthest, slide } from '../editor/exact';
-import { mainWay, moveCorners, standingHull } from '../editor/hull-shape';
+import { asHull, mainWay, moveCorners, standingHull } from '../editor/hull-shape';
 import type { HullPart, HullSide, StandingHull } from '../editor/hull-shape';
 import { pointOn } from '../editor/pick';
 import { plainReason } from '../editor/reason';
@@ -41,7 +41,7 @@ function onlyAxis(by: Point): number | null {
   return axes.length === 1 ? (axes[0] ?? null) : null;
 }
 
-/** Corners of one free shape, one by one: grabbing, choosing, moving and taking them away. */
+/** Corners of one shape, one by one: grabbing, choosing, moving and taking them away. */
 class CornerTool implements Tool {
   readonly id = CORNER_TOOL;
   readonly name = CORNER_TOOL_TEXT.name;
@@ -136,13 +136,13 @@ class CornerTool implements Tool {
 
   /** Whoever shows which corners are chosen hears that it goes on, and when it is over. */
   start(): void {
-    this.choice.choose(this.choice.corners);
+    this.choice.edit(true);
   }
 
   stop(): void {
     this.hot = null;
     this.hotArrow = null;
-    this.choice.choose([]);
+    this.choice.edit(false);
     this.context.highlight(null);
   }
 
@@ -208,10 +208,10 @@ class CornerTool implements Tool {
     return null;
   }
 
-  /** Another free shape under the pointer. */
+  /** Another shape with corners under the pointer. */
   private shapeAt(spot: Spot): string | null {
     const [hit] = this.context.hitsAt(spot).filter(({ thing }) => thing.kind === 'part');
-    return hit?.thing.kind === 'part' && hit.thing.item.type === 'hull' && hit.key !== this.part?.id ? hit.key : null;
+    return hit?.thing.kind === 'part' && asHull(hit.thing.item) !== null && hit.key !== this.part?.id ? hit.key : null;
   }
 
   private pickShape(spot: Spot): boolean {

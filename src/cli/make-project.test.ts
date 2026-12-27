@@ -92,7 +92,7 @@ describe('makeProject', () => {
     const files = projectFiles({ slug: 'a', title, mode: 'kz', manager: managerOf(undefined), spec: '1.0.0' });
     // In a test there is no package to import from.
     await writeFile(join(folder.root, 'course.config.ts'), (files.get('course.config.ts') ?? '').replace(/^import.*$/m, 'const defineCourse = (config) => config;'));
-    expect(await readConfig(folder.root)).toEqual({ config: { title }, problems: [] });
+    expect(await readConfig(folder.root)).toEqual({ config: { title, leaderboard: '8liam/cs-movement-maps' }, problems: [] });
   });
 });
 

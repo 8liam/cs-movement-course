@@ -1,0 +1,130 @@
+import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { BOARDS_FOLDER, BOARD_LIMITS, FILE_EXTENSION, HASH_PATTERN, LIST_IDS, PEOPLE_FOLDER, RUNS_FOLDER } from './board-file.config';
+import { boardSchema, fileText, listOf, personFileSchema, runFileSchema } from './board-file';
+import type { Board, ListId, PersonFile, RunFile } from './board-file';
+
+interface Schema<Content> {
+  parse(raw: unknown): Content;
+}
+
+const RUN_FILE = /^[1-9]\d*\.json$/;
+
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
+/** Null when there is no such file. Throws for one that is broken, so that nothing is built on it. */
+async function read<Content>(path: string, limit: number, schema: Schema<Content>): Promise<Content | null> {
+  try {
+    const stats = await lstat(path);
+    if (!stats.isFile() || stats.size > limit) throw new Error(`${path} is no plain file or too large.`);
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+  const raw: unknown = JSON.parse(await readFile(path, 'utf8'));
+  return schema.parse(raw);
+}
+
+async function namesIn(folder: string): Promise<readonly string[]> {
+  try {
+    return (await readdir(folder)).toSorted();
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
+  }
+}
+
+/**
+ * The files of a board repository, apart from the maps. The only things that become part of a path are the hash
+ * of a map, which is made here and never taken from a run, the name of a list, and the number of a person.
+ */
+export class BoardFolder {
+  private readonly root: string;
+
+  constructor(root: string) {
+    this.root = root;
+  }
+
+  async board(hash: string): Promise<Board | null> {
+    const path = this.boardPath(hash);
+    const board = await read(join(this.root, path), BOARD_LIMITS.boardFile, boardSchema);
+    if (board !== null && board.hash !== hash) throw new Error(`${path} is the board of another map.`);
+    return board;
+  }
+
+  async boards(): Promise<readonly Board[]> {
+    const hashes = (await namesIn(join(this.root, BOARDS_FOLDER))).flatMap((name) => {
+      const hash = name.slice(0, -FILE_EXTENSION.length);
+      return name.endsWith(FILE_EXTENSION) && HASH_PATTERN.test(hash) ? [hash] : [];
+    });
+    const found = await Promise.all(hashes.map((hash) => this.board(hash)));
+    return found.filter((board) => board !== null);
+  }
+
+  person(id: number): Promise<PersonFile | null> {
+    return read(join(this.root, this.personPath(id)), BOARD_LIMITS.runFile, personFileSchema);
+  }
+
+  /** Every run that is kept for this version of a map, in all lists. */
+  async runs(hash: string): Promise<readonly RunFile[]> {
+    const lists = await Promise.all(LIST_IDS.map((list) => this.runsIn(hash, list)));
+    return lists.flat();
+  }
+
+  private async runsIn(hash: string, list: ListId): Promise<readonly RunFile[]> {
+    const folder = join(this.root, this.listPath(hash, list));
+    const runs: RunFile[] = [];
+    // One at a time: there may be thousands, and a system only opens so many at once.
+    for (const name of await namesIn(folder)) {
+      const run = RUN_FILE.test(name) ? await read(join(folder, name), BOARD_LIMITS.runFile, runFileSchema) : null;
+      if (run === null) continue;
+      if (this.runPath(run) !== `${this.listPath(hash, list)}/${name}`) throw new Error(`${this.runPath(run)} is in the wrong place.`);
+      runs.push(run);
+    }
+    return runs;
+  }
+
+  /** Each gives the path that it wrote, from the root of the repository and with forward slashes. */
+  writeBoard(board: Board): Promise<string> {
+    return this.write(this.boardPath(board.hash), fileText(board));
+  }
+
+  writeRun(run: RunFile): Promise<string> {
+    return this.write(this.runPath(run), fileText(run));
+  }
+
+  writePerson(id: number, person: PersonFile): Promise<string> {
+    return this.write(this.personPath(id), fileText(person));
+  }
+
+  private async write(path: string, text: string): Promise<string> {
+    const target = join(this.root, path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, text);
+    return path;
+  }
+
+  private boardPath(hash: string): string {
+    return `${BOARDS_FOLDER}/${this.checked(hash)}${FILE_EXTENSION}`;
+  }
+
+  private listPath(hash: string, list: ListId): string {
+    return `${RUNS_FOLDER}/${this.checked(hash)}/${list}`;
+  }
+
+  private runPath(run: RunFile): string {
+    return `${this.listPath(run.hash, listOf(run))}/${run.user.id}${FILE_EXTENSION}`;
+  }
+
+  private personPath(id: number): string {
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error('Not the number of a person.');
+    return `${PEOPLE_FOLDER}/${id}${FILE_EXTENSION}`;
+  }
+
+  private checked(hash: string): string {
+    if (!HASH_PATTERN.test(hash)) throw new Error('Not the hash of a map.');
+    return hash;
+  }
+}

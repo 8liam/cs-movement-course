@@ -18,7 +18,7 @@ export interface Runs {
   readonly last: KeptRun | null;
 }
 
-const NO_RUNS: Runs = { best: null, last: null };
+export const NO_RUNS: Runs = { best: null, last: null };
 
 /** Reads and checks a replay for this room. Throws a ReplayError when it can not be played here. */
 export async function readRun(room: BuiltRoom, hash: string, text: string): Promise<KeptRun> {

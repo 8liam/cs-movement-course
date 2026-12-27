@@ -3,15 +3,15 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { FileNote } from '../map-store/map-store.schema';
 import { courseConfigSchema } from './course-config';
-import type { CourseConfig } from './course-config';
-import { CONFIG_FILE, CONFIG_TEXT, DEFAULT_TITLE } from './course-config.config';
+import type { CourseSettings } from './course-config';
+import { CONFIG_FILE, CONFIG_TEXT, DEFAULT_LEADERBOARD, DEFAULT_TITLE } from './course-config.config';
 
 export interface ConfigReading {
-  readonly config: CourseConfig;
+  readonly config: CourseSettings;
   readonly problems: readonly FileNote[];
 }
 
-const FALLBACK: CourseConfig = { title: DEFAULT_TITLE };
+const FALLBACK: CourseSettings = { title: DEFAULT_TITLE, leaderboard: DEFAULT_LEADERBOARD };
 
 function fail(...messages: readonly string[]): ConfigReading {
   return { config: FALLBACK, problems: [{ file: CONFIG_FILE, messages }] };

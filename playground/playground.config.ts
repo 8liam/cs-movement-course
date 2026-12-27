@@ -3,6 +3,8 @@ export const ROOMS_QUERY = 'rooms';
 /** One map file, and several with a hub. */
 export const MAP_QUERY = 'map';
 export const MAPS_QUERY = 'maps';
+/** A repository with boards. */
+export const BOARD_QUERY = 'board';
 /** One in the editor. */
 export const EDIT_QUERY = 'edit';
 /** What is edited stays in the tab, so that a reload shows it again. */

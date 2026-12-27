@@ -7,7 +7,7 @@ What `npx cs-movement-course my-map` makes, and how the package works on it.
 | File | What it is |
 | --- | --- |
 | `maps/my-map.json` | The first map: `emptyMap` of the mode that was picked, with the title of the project |
-| `course.config.ts` | The title of the site. The address of a leaderboard goes here once there are any |
+| `course.config.ts` | The title of the site, and the [leaderboard](#the-leaderboard) if it is not the shared one |
 | `package.json` | Three scripts and three packages |
 | `README.md` | For the owner: start, edit, a second map, deploy, update |
 | `.gitignore` | What stays out of git: packages, the built site, removed maps |
@@ -46,6 +46,10 @@ It reads every `maps/*.json` with `readMap`. What is wrong is told in the termin
 In development, `/` is the editor with the first map, `/#second` with another one, and `/?play` is the site as others will see it. F2 goes from one to the other and stays with the same map. The game loads again when a file changes. The editor is told, and decides for itself.
 
 In a build there is one script with the game and one small file for each map. The scripts for the two cases are written separately (`src/vite/page.ts`), so a build never names the editor. `src/vite/build.test.ts` looks at the list of modules, and `npm run e2e:project` searches the finished files.
+
+## The leaderboard
+
+`leaderboard` in `course.config.ts` is a repository on GitHub, written as `'owner/repository'`. It is `'8liam/cs-movement-maps'` when left out, and `false` turns it off. Anything else is an error that stops a build. A site asks `raw.githubusercontent.com` for the board of a map when it is opened, and so does `/?play` while you work on it. [leaderboard.md](leaderboard.md) has the rest.
 
 ## Saving
 

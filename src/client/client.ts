@@ -24,7 +24,7 @@ function findBlocker(): NoticeKind | null {
  * `/#my-map`, opens that one. One that ends in `#run=` and a replay shows that run. On a device
  * that can not play it shows why, and resolves to null.
  */
-export async function startCourse({ rooms, title, parent = document.body }: CourseOptions): Promise<Course | null> {
+export async function startCourse({ rooms, title, leaderboard = false, parent = document.body }: CourseOptions): Promise<Course | null> {
   const map = buildMap(courseRooms(rooms));
   if (map.rooms.length === 0) throw new Error('A course needs at least one map.');
   const root = el('div', ROOT_CLASS);
@@ -40,7 +40,7 @@ export async function startCourse({ rooms, title, parent = document.body }: Cour
   const hashes = new Map(map.rooms.map((room) => [room.definition.id, mapHash(room)] as const));
   const canvas = el('canvas', 'view');
   root.append(canvas);
-  const game = new Game({ canvas, overlay: root, map, hashes, title });
+  const game = new Game({ canvas, overlay: root, map, hashes, title, leaderboard });
   game.openAddress(location.hash);
   return {
     openRoom: (id) => game.openRoom(id),

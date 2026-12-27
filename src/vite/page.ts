@@ -1,4 +1,5 @@
 import type { GoodMap } from '../lib/map-folder/check-maps';
+import type { Project } from './project';
 import { EDITOR_MODULE, GAME_MODULE, MAP_MODULE, PAGE_SCRIPT, WORKSHOP_MODULE } from './vite.config';
 
 const ENTITIES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
@@ -29,12 +30,12 @@ export function mapModuleId(id: string): string {
 }
 
 /** The script of a build: the game and the maps. It names nothing that belongs to the editor. */
-export function buildScript(title: string, maps: readonly GoodMap[]): string {
+export function buildScript({ title, leaderboard, maps }: Pick<Project, 'title' | 'leaderboard' | 'maps'>): string {
   const entries = maps.map(({ id }) => `  [${JSON.stringify(id)}, () => import(${JSON.stringify(mapModuleId(id))})],`);
   return `import { playCourse } from ${JSON.stringify(GAME_MODULE)};
 await playCourse(${JSON.stringify(title)}, [
 ${entries.join('\n')}
-]);
+], ${JSON.stringify(leaderboard)});
 `;
 }
 

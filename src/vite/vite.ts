@@ -129,7 +129,7 @@ export function course(): Plugin {
     async load(id) {
       const { root, index, folder } = here();
       if (id === PAGE_SCRIPT) {
-        if (built !== null) return buildScript(built.title, built.maps);
+        if (built !== null) return buildScript(built);
         return workshopScript((await readProject(root, folder)).title, token);
       }
       if (built === null) return null;

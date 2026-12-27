@@ -43,7 +43,13 @@ describe('a check in real threads', () => {
 
   it('says where it got stuck when it finds nothing', async () => {
     const answer = await createNodeChecker(bundle.thread)({ ...REQUEST, map: CLOSED, threads: 2, patience: 1 });
-    expect(answer).toMatchObject({ kind: 'open', stuck: [{ stage: 0 }] });
+    expect(answer).toMatchObject({ kind: 'open', stuck: [{ stage: 0, from: expect.any(Array), to: expect.any(Array) }] });
+  });
+
+  it('says how far it got when the finish is out of reach of any move', async () => {
+    const map = { ...CLOSED, zones: CLOSED.zones.map((zone) => (zone.type === 'finish' ? { ...zone, min: [6000, 0, 0], max: [6100, 96, 100] } as const : zone)) };
+    const answer = await createNodeChecker(bundle.thread)({ ...REQUEST, map, threads: 1, patience: 1 });
+    expect(answer).toMatchObject({ kind: 'open', stuck: [{ stage: 0, from: expect.any(Array), to: [6050, expect.any(Number), 50] }] });
   });
 
   it('refuses a map without a finish, and a run of another map', async () => {

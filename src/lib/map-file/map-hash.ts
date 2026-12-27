@@ -36,6 +36,11 @@ function brushLine(name: string, { min, max, planes }: Brush): string {
   return line(...words);
 }
 
+/** Zones of one kind do the same, so their order says nothing. */
+function zoneLines(name: string, zones: readonly Box[]): string[] {
+  return zones.map((zone) => line(name, ...boxWords(zone))).toSorted();
+}
+
 /** The text that is hashed: everything that decides how a run goes, one thing on a line, and nothing else. */
 export function hashInput({ definition, spawn, solids, ladders, water, zones, stages, bounds }: BuiltRoom, { physics, rules }: Versions = INSTALLED): string {
   const { settings, score, prespeed, checkpoints = false, killY, lowest = killY } = definition;
@@ -49,17 +54,18 @@ export function hashInput({ definition, spawn, solids, ladders, water, zones, st
     line('prespeed', prespeed ?? 'none'),
     line('checkpoints', checkpoints),
     line('killY', killY),
-    line('fallsBelow', lowest),
+    // It only counts before the first stage.
+    line('fallsBelow', stages.length === 0 ? killY : lowest),
     line('spawn', ...spawnWords(spawn)),
     ...solids.map(({ brush }) => brushLine('solid', brush)),
     ...ladders.map(({ brush }) => brushLine('ladder', brush)),
     ...water.map(({ brush }) => brushLine('water', brush)),
-    ...zones.start.map((zone) => line('start', ...boxWords(zone))),
+    ...zoneLines('start', zones.start),
     ...stages.map(({ zone, spawn: back, lowest: low, isWarp = false }) =>
       line('stage', ...boxWords(zone), ...spawnWords(back), low, isWarp),
     ),
-    ...zones.finish.map((zone) => line('finish', ...boxWords(zone))),
-    ...zones.reset.map((zone) => line('reset', ...boxWords(zone))),
+    ...zoneLines('finish', zones.finish),
+    ...zoneLines('reset', zones.reset),
     // Leaving over the top is allowed, and there is no way out through the bottom.
     line('edge', bounds.min[0], bounds.min[2], bounds.max[0], bounds.max[2]),
   ].join('\n');

@@ -2,7 +2,7 @@
 
 Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
 
-**This is an early base and it is not on npm yet.** What works now: maps written in TypeScript, played in the browser, and simulated in Node. There is no editor, no map file, no check, no replay and no `npx` command yet. They are in the [plan](docs/plan.md).
+**This is an early base and it is not on npm yet.** What works now: maps as JSON files or written in TypeScript, played in the browser, and simulated in Node. There is no editor, no check, no replay and no `npx` command yet. They are in the [plan](docs/plan.md).
 
 ## Try it
 
@@ -19,6 +19,8 @@ Vite prints an address. It opens a small sample map with hops, a pool, a ladder 
 
 The sample is in [`playground/rooms/sample`](playground/rooms/sample). Change it and the page reloads.
 
+The levels in [`fixtures/maps`](fixtures/maps) are map files. `?map=kz` opens one of them, and `?maps=bhop,kz,surf-orbit` makes a course of several.
+
 ## The package
 
 There are two entries.
@@ -28,7 +30,28 @@ There are two entries.
 | `cs-movement-course` | Node and browsers | Building maps and simulating them, tick by tick. No DOM and no three.js |
 | `cs-movement-course/client` | Browsers, through a bundler such as Vite | `startCourse`, which puts the whole game on the page |
 
-A map is a `RoomDefinition`: its size, its movement settings, where the player starts, and a `build` function that places the parts.
+### Map files
+
+A map file is JSON, described in [docs/map-format.md](docs/map-format.md). `readMap` gives the map, or everything that is wrong with the file in plain words.
+
+```ts
+import { layMap, mapHash, readMap, roomOf } from 'cs-movement-course';
+import { startCourse } from 'cs-movement-course/client';
+
+const reading = readMap(text);
+if (reading.ok) {
+  await startCourse({ rooms: [roomOf('my-map', reading.map)], title: 'My map' });
+  console.log(mapHash(layMap(reading.map)));
+} else {
+  for (const { message } of reading.problems) console.error(message);
+}
+```
+
+`emptyMap(mode)` is a small map to begin with, `writeMap` turns a map back into the text of its file, and `layPart` lays out one part alone. `mapHash` names one version of a map as it is played: moving a wall changes it, fixing a typo in a sign does not.
+
+### Maps in TypeScript
+
+A map can also be a `RoomDefinition`: its size, its movement settings, where the player starts, and a `build` function that places the parts.
 
 ```ts
 import { startCourse } from 'cs-movement-course/client';
@@ -72,6 +95,7 @@ Every map has a physics world of its own at the origin. A map is the same alone 
 | `npm run typecheck` | TypeScript, and a second pass without DOM types for the code that has to run in Node |
 | `npm run lint` | oxlint with type information |
 | `npm test` | Unit tests, and scripted runs through the sample maps |
+| `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes. It uses the browsers that Playwright has installed, and says which ones it did not find |
 | `npm run build` | The package, in `dist/` |
 
 `/leaks.html` in the playground rebuilds a map 200 times and says whether GPU memory grew.

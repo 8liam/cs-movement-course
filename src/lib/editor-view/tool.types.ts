@@ -102,14 +102,16 @@ export type ToolFactory = (context: ToolContext, handles: () => readonly Handle[
 export interface Command {
   readonly id: string;
   readonly group: CommandGroup;
-  /** What it does, for the help and for the button. */
+  /** What it does, for the help. */
   readonly does: string;
   readonly keys?: readonly KeyChord[];
   /** What the help shows in place of `keys`. */
   readonly shownKeys?: string;
+  /** The browser hears these keys itself, like those for copying. Here they are only for the help. */
+  readonly isNative?: boolean;
   /** Goes on while the key is held. */
   readonly repeats?: boolean;
-  run(event?: KeyboardEvent): void;
+  readonly run: (event?: KeyboardEvent) => void;
 }
 
 export const COMMAND_GROUPS = ['Map', 'Look around', 'Select', 'Change', 'Grid'] as const;

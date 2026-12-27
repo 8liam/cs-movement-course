@@ -3,10 +3,14 @@ import type { Point } from '../geometry/geometry.types';
 import { add, scale } from '../geometry/vector';
 import { CAMERA_MODES, EditorCamera } from './camera';
 
+function asWanted(_from: Point, wanted: Point): Point {
+  return wanted;
+}
+
 function cameraIn(mode: (typeof CAMERA_MODES)[number]): EditorCamera {
   const camera = new EditorCamera();
   camera.resize(800, 600);
-  camera.startAt([0, 0, 0], 0);
+  camera.startAt([0, 0, 0], 0, asWanted);
   camera.look(37, -20);
   camera.setMode(mode, [100, 20, -300]);
   return camera;
@@ -25,7 +29,7 @@ describe.each(CAMERA_MODES)('the %s camera', (mode) => {
 
   it('puts something in the middle and all of it in the picture', () => {
     const camera = cameraIn(mode);
-    camera.focus({ min: [900, 0, -5000], max: [1500, 40, -4000] });
+    camera.focus({ min: [900, 0, -5000], max: [1500, 40, -4000] }, asWanted);
     const middle = camera.project([1200, 20, -4500]);
     expect(middle?.x).toBeCloseTo(400, 3);
     expect(middle?.y).toBeCloseTo(300, 3);

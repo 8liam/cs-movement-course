@@ -142,7 +142,8 @@ class SelectTool implements Tool {
     const movable = editor.unlocked();
     const grabbed = start.isAdding ? undefined : context.hitsAt(start).find(({ key }) => movable.has(key));
     if (grabbed === undefined) return this.boxFrom(start);
-    const on = pointOn(start.ray, grabbed.distance);
+    // A flat view shows no depth, and what was hit is counted from far outside of the map there.
+    const on = camera.isFlat ? start.ray.from : pointOn(start.ray, grabbed.distance);
     return this.pull(startMove(context, onPlane(start, on, planeFor(camera, start.ray.along)), grabbed.key));
   }
 

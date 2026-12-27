@@ -11,14 +11,16 @@ import { nameOf, thingsOf } from '../editor/things';
 import { Stage } from '../render/stage';
 import type { View } from '../render/stage.types';
 import { el } from '../../utils/dom';
+import { clamp } from '../../utils/clamp';
 import { EditorCamera } from './camera';
 import type { CameraMode, Spot } from './camera';
-import { REACH } from './camera.config';
+import { OVERVIEW_PITCH, REACH } from './camera.config';
 import { LiveMap } from './live-map';
 import { Markers } from './markers';
 import { Names } from './names';
 import { outlineOf } from './outline';
 import { Pen } from './pen';
+import { inSight } from './sight';
 import { ToolBox } from './tool-box';
 import type { ToolSet } from './tool-box';
 import type { Dragging, Pointer, ToolContext } from './tool.types';
@@ -94,7 +96,8 @@ export class Viewport {
       say: events.onSay,
     };
     this.tools = new ToolBox(this.context, tools);
-    this.camera.startAt(editor.map.spawn.at, editor.map.spawn.yaw);
+    const { spawn: { at, yaw } } = editor.map;
+    this.camera.startAt(at, yaw, (eyes, wanted) => inSight(editor.map, eyes, wanted, () => false));
     this.sizes = new ResizeObserver(() => this.fit());
     this.sizes.observe(this.root);
     editor.subscribe(() => {
@@ -123,8 +126,14 @@ export class Viewport {
 
   /** Looks at what is selected, or at everything. */
   focus(): void {
-    const box = boundsOfAll(this.editor.selection.size === 0 ? thingsOf(this.editor.map).values() : this.editor.selected());
-    if (box !== null) this.camera.focus(box);
+    const { map, selection, hidden } = this.editor;
+    const isAll = selection.size === 0;
+    const box = boundsOfAll(isAll ? thingsOf(map).values() : this.editor.selected());
+    if (box !== null) {
+      if (isAll) this.camera.lookDown(OVERVIEW_PITCH);
+      this.camera.focus(box, (middle, wanted) =>
+        isAll ? wanted : inSight(map, middle, wanted, (key) => selection.has(key) || hidden.has(key)));
+    }
     this.redraw();
   }
 
@@ -307,8 +316,14 @@ export class Viewport {
     const { editor, camera } = this;
     const box = boundsOfAll(editor.selected());
     if (box !== null) return middleOf(box);
-    const hit = this.solidAt(this.middle);
-    return add(camera.position, scale(camera.axes().ahead, hit?.distance ?? REACH.usual));
+    const all = boundsOfAll(thingsOf(editor.map).values());
+    const { ahead } = camera.axes();
+    // Over nothing, it is the place on the line of sight that is closest to the middle of the map.
+    const distance = this.solidAt(this.middle)?.distance ?? (all === null ? REACH.usual : camera.depthOf(middleOf(all)));
+    const [x, y, z] = add(camera.position, scale(ahead, distance));
+    if (all === null) return [x, y, z];
+    const { min, max } = all;
+    return [clamp(x, min[0], max[0]), clamp(y, min[1], max[1]), clamp(z, min[2], max[2])];
   }
 
   // -- Pictures ---------------------------------------------------------------

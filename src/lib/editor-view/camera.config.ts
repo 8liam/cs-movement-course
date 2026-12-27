@@ -16,5 +16,9 @@ export const FOCUS_ROOM = { free: 1.5, flat: 1.4, least: 96 } as const;
 /** How far in front of the camera a new part goes when there is nothing. */
 export const REACH = { least: 128, usual: 384, most: 6000 } as const;
 
-/** Where the camera of a new map stands from its spawn: back, up, and how it looks down. */
-export const FIRST_LOOK = { back: 420, aside: 260, up: 300, pitch: -26, yaw: 26 } as const;
+/** Everything is looked at from above, or the walls around a map would be all there is to see. */
+export const OVERVIEW_PITCH = -50;
+/** How far a camera stays in front of a wall that it can not go through. */
+export const SIGHT_ROOM = 24;
+/** Where the camera of a new map stands from its spawn: back, aside and up, and how it looks down. */
+export const FIRST_LOOK = { eyes: 64, back: 420, aside: 260, up: 300, pitch: -26, yaw: 26 } as const;

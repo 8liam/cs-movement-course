@@ -2,6 +2,7 @@ import { boxCorners } from '../geometry/convex';
 import type { Box, Point } from '../geometry/geometry.types';
 import { add, dot, length, scale, subtract } from '../geometry/vector';
 import type { Ray } from '../editor/pick';
+import { clamp } from '../../utils/clamp';
 import { FOV_ASPECT } from '../render/render.config';
 import type { View } from '../render/stage.types';
 import { DOLLY, EDITOR_FOV, FIRST_LOOK, FLAT_HEIGHT, FOCUS_ROOM, FLY_SPEED, LOOK_SPEED, MOST_PITCH } from './camera.config';
@@ -57,10 +58,6 @@ const FLAT_ANGLES = {
 const RADIANS = Math.PI / 180;
 /** Closer than this is as good as behind the camera. */
 const NEAR = 1;
-
-function clamp(value: number, least: number, most: number): number {
-  return Math.max(least, Math.min(most, value));
-}
 
 /** Whole numbers for the flat views, so that a pixel to the side is nothing up. */
 function clean(value: number): number {
@@ -132,14 +129,19 @@ export class EditorCamera {
     this.height = Math.max(1, height);
   }
 
-  /** Behind a spawn and above it, with the way ahead in sight. */
-  startAt([x, y, z]: Point, yaw: number): void {
-    const { back, aside, up, pitch, yaw: turned } = FIRST_LOOK;
+  /**
+   * Behind a spawn and above it, with the way ahead in sight. `inSight` says how far it can go from the eyes
+   * of the player to there. The closer it has to stay, the more it looks the way the player does.
+   */
+  startAt([x, y, z]: Point, yaw: number, inSight: (eyes: Point, wanted: Point) => Point): void {
+    const { eyes: high, back, aside, up, pitch, yaw: turned } = FIRST_LOOK;
     const { ahead, right } = this.axesOf(yaw, 0);
-    const from = add(add([x, y + up, z], scale(ahead, -back)), scale(right, aside));
-    this.at = from;
-    this.freeYaw = yaw + turned;
-    this.freePitch = pitch;
+    const eyes: Point = [x, y + high, z];
+    const wanted = add(add([x, y + up, z], scale(ahead, -back)), scale(right, aside));
+    this.at = inSight(eyes, wanted);
+    const part = length(subtract(this.at, eyes)) / length(subtract(wanted, eyes));
+    this.freeYaw = yaw + turned * part;
+    this.freePitch = pitch * part;
     this.flatAt = [x, y, z];
   }
 
@@ -188,8 +190,13 @@ export class EditorCamera {
     this.at = add(this.at, scale(this.rayAt(spot).along, step * notches));
   }
 
-  /** Puts something in the middle, and as large as it fits. */
-  focus(box: Box): void {
+  /** Looks down at least this steeply. */
+  lookDown(pitch: number): void {
+    this.freePitch = Math.min(this.freePitch, pitch);
+  }
+
+  /** Puts something in the middle, and as large as it fits. `inSight` keeps the free camera on this side of a wall. */
+  focus(box: Box, inSight: (middle: Point, wanted: Point) => Point): void {
     const middle = scale(add(box.min, box.max), 0.5);
     const { right, up, ahead } = this.axes();
     const reach = (axis: Point): number => Math.max(...boxCorners(box).map((corner) => Math.abs(dot(subtract(corner, middle), axis))));
@@ -201,7 +208,7 @@ export class EditorCamera {
       return;
     }
     const size = Math.max(high, across / aspect, FOCUS_ROOM.least / 2);
-    this.at = subtract(middle, scale(ahead, (size / this.slope()) * FOCUS_ROOM.free + reach(ahead)));
+    this.at = inSight(middle, subtract(middle, scale(ahead, (size / this.slope()) * FOCUS_ROOM.free + reach(ahead))));
   }
 
   /** The line of sight through a pixel. */

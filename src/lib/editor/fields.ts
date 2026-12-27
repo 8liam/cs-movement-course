@@ -7,7 +7,10 @@ import { minus, plus } from './exact';
 import { CORNER_NAMES, NAMING_FIELDS, PART_FIELDS, SIGN_FIELDS, SPAWN_FIELDS, ZONE_FIELDS } from './fields.config';
 import type { Field, FieldValue } from './fields.types';
 
+/** `max` without `min`. */
 const SIZE = 'size';
+/** `min`, and `max` goes along. */
+const PLACE = 'place';
 
 function ownFields(thing: Thing): readonly Field[] {
   switch (thing.kind) {
@@ -49,7 +52,7 @@ function asValue(value: unknown): FieldValue {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : undefined;
 }
 
-/** What stands in a field, like `min.0`. `size.0` is worked out. */
+/** What stands in a field, like `min.0`. `size.0` and `place.0` are worked out. */
 export function readField({ item }: Thing, path: string): FieldValue {
   const keys = path.split('.');
   // A sign has a size of its own in the file.
@@ -57,7 +60,7 @@ export function readField({ item }: Thing, path: string): FieldValue {
     const [low, high] = [valueAt(item, ['min', keys[1] ?? '']), valueAt(item, ['max', keys[1] ?? ''])];
     return typeof low === 'number' && typeof high === 'number' ? minus(high, low) : undefined;
   }
-  return asValue(valueAt(item, keys));
+  return asValue(valueAt(item, keys[0] === PLACE ? ['min', ...keys.slice(1)] : keys));
 }
 
 /** The same in all of them, or null when they differ. */
@@ -91,6 +94,11 @@ export function writeField(thing: Thing, path: string, value: FieldValue): Readi
   if (keys[0] === SIZE && keys.length > 1) {
     const low = valueAt(thing.item, ['min', keys[1] ?? '']);
     raw = put(thing.item, ['max', keys[1] ?? ''], typeof low === 'number' && typeof value === 'number' ? plus(low, value) : undefined);
+  } else if (keys[0] === PLACE) {
+    const axis = keys[1] ?? '';
+    const [low, high] = [valueAt(thing.item, ['min', axis]), valueAt(thing.item, ['max', axis])];
+    const isNumber = typeof low === 'number' && typeof high === 'number' && typeof value === 'number';
+    raw = put(put(thing.item, ['min', axis], value), ['max', axis], isNumber ? plus(high, minus(value, low)) : undefined);
   } else {
     raw = put(thing.item, keys, value);
   }

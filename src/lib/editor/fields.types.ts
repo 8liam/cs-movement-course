@@ -1,5 +1,5 @@
 interface FieldBase {
-  /** Where in the item, like `at` or `hole.min`. `size` is not in the file: it is `max` without `min`. */
+  /** Where in the item, like `at` or `hole.min`. `size` and `place` are not in the file: they are worked out of `min` and `max`. */
   readonly path: string;
   readonly label: string;
   /** More about it, for the pointer that rests on it. */

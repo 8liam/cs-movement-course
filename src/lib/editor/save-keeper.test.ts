@@ -130,8 +130,7 @@ describe('saving', () => {
     store.writeOutside('one', THIRD);
     await vi.advanceTimersByTimeAsync(0);
     expect(keeper.state.kind).toBe('changed');
-    keeper.tookTheirs();
-    write(THIRD);
+    keeper.tookTheirs(() => write(THIRD));
     await rest();
     expect(keeper.state.kind).toBe('saved');
     expect(store.textOf('one')).toBe(THIRD);

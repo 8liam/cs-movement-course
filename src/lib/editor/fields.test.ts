@@ -50,7 +50,7 @@ it('says what is wrong, and leaves out what is empty', () => {
 
 it('shows for several things what all of them have', () => {
   const paths = fieldsOf(PARTS.filter(({ item }) => 'min' in item)).map(({ path }) => path);
-  expect(paths).toEqual(['min', 'max', 'size', 'yaw']);
+  expect(paths).toEqual(['place', 'size', 'min', 'max', 'yaw']);
   expect(sharedValue(PARTS.slice(0, 2), 'min.0')).toBe(16);
   expect(sharedValue(PARTS.slice(0, 3), 'min.0')).toBeNull();
 });

@@ -8,9 +8,10 @@ const NAME: TextField = { type: 'text', path: 'name', label: 'Name', isOptional:
 const ID: TextField = { type: 'text', path: 'id', label: 'Id', note: 'Lower case letters, digits and hyphens. Each one is used once in a map.' };
 
 const CORNERS: readonly NumbersField[] = [
-  { type: 'numbers', path: 'min', label: 'From', names: XYZ, note: 'The corner with the lowest numbers.' },
-  { type: 'numbers', path: 'max', label: 'To', names: XYZ, note: 'The corner with the highest numbers.' },
-  { type: 'numbers', path: 'size', label: 'Size', names: XYZ, note: 'Moves the corner above. The first one stays.' },
+  { type: 'numbers', path: 'place', label: 'Place', names: XYZ, note: 'The corner with the lowest numbers. All of it moves along.' },
+  { type: 'numbers', path: 'size', label: 'Size', names: XYZ, note: 'The corner above stays, and the other one moves.' },
+  { type: 'numbers', path: 'min', label: 'From', names: XYZ, note: 'The corner with the lowest numbers. The other one stays.' },
+  { type: 'numbers', path: 'max', label: 'To', names: XYZ, note: 'The corner with the highest numbers. The other one stays.' },
 ];
 const PLACE: NumbersField = { type: 'numbers', path: 'at', label: 'Place', names: XYZ };
 const YAW: NumberField = {

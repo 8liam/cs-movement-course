@@ -39,6 +39,8 @@ export class SaveKeeper {
   private draftTimer: Timer | undefined;
   /** Counts what the person did, to see whether there was more while something was being saved. */
   private changes = 0;
+  /** How many of them are in the file. */
+  private savedChanges = 0;
   private isSaving = false;
   private isDisposed = false;
 
@@ -56,7 +58,12 @@ export class SaveKeeper {
     return this.current;
   }
 
-  /** Is there work that is not in the file? */
+  /** Did the person change something that is not in the file? */
+  get hasOwnWork(): boolean {
+    return this.hasWork && this.changes > this.savedChanges;
+  }
+
+  /** Is there work that is not in the file, or a file that is not on the screen? */
   get hasWork(): boolean {
     return this.current.kind !== 'saved';
   }
@@ -108,13 +115,14 @@ export class SaveKeeper {
     await this.save();
   }
 
-  /** The person took what is in the file. Call it when the editor shows that text. */
-  tookTheirs(): void {
+  /** The person takes what is in the file. `show` puts it on the screen, which is no change to save. */
+  tookTheirs(show: () => void): void {
     if (this.current.kind !== 'changed' || this.current.theirs === null) return;
     const { revision, text } = this.current.theirs;
+    show();
     this.base = revision;
     this.savedText = text;
-    this.current = { kind: 'waiting' };
+    this.savedChanges = this.changes;
     this.finish();
   }
 
@@ -141,6 +149,7 @@ export class SaveKeeper {
     if (result.ok) {
       this.base = result.value.revision;
       this.savedText = text;
+      this.savedChanges = before;
       if (this.changes === before) this.finish();
       else this.touch();
       return;
@@ -185,6 +194,7 @@ export class SaveKeeper {
   }
 
   private finish(): void {
+    this.savedChanges = this.changes;
     clearTimeout(this.saveTimer);
     clearTimeout(this.draftTimer);
     this.options.drafts.drop(this.id);

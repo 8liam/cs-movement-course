@@ -130,7 +130,7 @@ export function course(): Plugin {
       const { root, index, folder } = here();
       if (id === PAGE_SCRIPT) {
         if (built !== null) return buildScript(built);
-        return workshopScript((await readProject(root, folder)).title, token);
+        return workshopScript(await readProject(root, folder), token);
       }
       if (built === null) return null;
       if (id === index && !existsSync(index)) return pageHtml(built.title);

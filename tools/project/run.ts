@@ -163,6 +163,7 @@ async function checkEditing(browser: Browser, project: string, port: number, id:
     await page.keyboard.press('F2');
     await page.waitForURL(new RegExp(`\\?play#${id}$`));
     await page.locator('.cs-movement-course h1').waitFor();
+    await page.locator('.cs-movement-course .board', { hasText: 'The leaderboard can not be read.' }).waitFor();
     await page.keyboard.press('F2');
     await page.getByRole('button', { name: 'Maps', exact: true }).click();
     await page.getByRole('button', { name: /^Copy / }).click();

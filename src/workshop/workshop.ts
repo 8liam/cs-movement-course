@@ -13,6 +13,7 @@ import { PLAY_QUERY, SWITCH_KEY, WORKSHOP_CLASS, WORKSHOP_TEXT } from './worksho
 
 export interface WorkshopOptions extends Pick<HttpMapStoreOptions, 'token'> {
   readonly title: string;
+  readonly leaderboard: string | false;
   /** Vite leaves it out when it may not push. */
   readonly push: Push | undefined;
   readonly loadEditor: () => Promise<EditorModule>;
@@ -56,11 +57,11 @@ async function playableRooms(store: HttpMapStore): Promise<readonly RoomDefiniti
   });
 }
 
-async function play(title: string, store: HttpMapStore, push: Push): Promise<void> {
+async function play({ title, leaderboard }: Pick<WorkshopOptions, 'title' | 'leaderboard'>, store: HttpMapStore, push: Push): Promise<void> {
   push.on(STORE_EVENTS.problems, () => location.reload());
   const rooms = await playableRooms(store);
   if (rooms.length === 0) document.body.append(el('p', '', WORKSHOP_TEXT.nothing));
-  else await startCourse({ title, rooms });
+  else await startCourse({ title, rooms, leaderboard });
 }
 
 /** Going back in the browser opens the map before. */
@@ -87,7 +88,7 @@ async function edit(store: HttpMapStore, loadEditor: WorkshopOptions['loadEditor
  * The page while a project is worked on. The editor and the game are two addresses, so going from one to the
  * other leaves nothing behind, and the browser asks about what is not saved.
  */
-export async function startWorkshop({ title, token, push = SILENT, loadEditor }: WorkshopOptions): Promise<void> {
+export async function startWorkshop({ title, leaderboard, token, push = SILENT, loadEditor }: WorkshopOptions): Promise<void> {
   const store = createHttpMapStore({ token, push });
   // For the console of the browser, and for scripts that work with a project.
   Object.assign(window, { workshop: { store } });
@@ -106,5 +107,5 @@ export async function startWorkshop({ title, token, push = SILENT, loadEditor }:
   const problems = new ProblemList(store);
   push.on(STORE_EVENTS.problems, () => void problems.refresh());
   document.body.append(el('aside', WORKSHOP_CLASS, problems.root, other));
-  await Promise.all([problems.refresh(), isGame ? play(title, store, push) : edit(store, loadEditor)]);
+  await Promise.all([problems.refresh(), isGame ? play({ title, leaderboard }, store, push) : edit(store, loadEditor)]);
 }

@@ -45,10 +45,11 @@ export function mapScript({ map }: GoodMap): string {
 }
 
 /** The script while the project is worked on: the editor, and the game one key away. */
-export function workshopScript(title: string, token: string): string {
+export function workshopScript({ title, leaderboard }: Pick<Project, 'title' | 'leaderboard'>, token: string): string {
   return `import { startWorkshop } from ${JSON.stringify(WORKSHOP_MODULE)};
 await startWorkshop({
   title: ${JSON.stringify(title)},
+  leaderboard: ${JSON.stringify(leaderboard)},
   token: ${JSON.stringify(token)},
   push: import.meta.hot,
   loadEditor: () => import(${JSON.stringify(EDITOR_MODULE)}),

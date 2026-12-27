@@ -1,26 +1,83 @@
 # cs-movement-course
 
-Build your own Counter-Strike movement map in the browser, play it, check that a person can finish it, and put it online.
+Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
 
-**Nothing to install yet.** This repository was just started. The plan is in [docs/plan.md](docs/plan.md).
+**This is an early base and it is not on npm yet.** What works now: maps written in TypeScript, played in the browser, and simulated in Node. There is no editor, no map file, no check, no replay and no `npx` command yet. They are in the [plan](docs/plan.md).
 
-This is how it will work:
+## Try it
+
+You need Node 22.18 or newer, and a computer with a mouse and WebGL 2.
 
 ```sh
-npx cs-movement-course my-map
-cd my-map
+git clone https://github.com/8liam/cs-movement-course.git
+cd cs-movement-course
+npm install
 npm run dev
 ```
 
-That opens an editor with your map in it. You place blocks, surf ramps, ladders, water and trigger zones, press one key to play, and press it again to go on building. The project is yours, and it deploys to Vercel as it is.
+Vite prints an address. It opens a small sample map with hops, a pool, a ladder and a surf ramp. Add `?rooms=2` to the address to get two maps and a hub with a portal to each.
 
-## Built on
+The sample is in [`playground/rooms/sample`](playground/rooms/sample). Change it and the page reloads.
 
-- [`@unsurf/cs-movement`](https://github.com/8liam/cs-movement): the movement physics.
-- [`@unsurf/possible`](https://github.com/8liam/possible): the search that looks for a way through a map, and for shortcuts.
+## The package
 
-You can play the kind of levels this is for at [cs-movement.unsurf.sh](https://cs-movement.unsurf.sh).
+There are two entries.
+
+| Import | Runs in | What it has |
+| --- | --- | --- |
+| `cs-movement-course` | Node and browsers | Building maps and simulating them, tick by tick. No DOM and no three.js |
+| `cs-movement-course/client` | Browsers, through a bundler such as Vite | `startCourse`, which puts the whole game on the page |
+
+A map is a `RoomDefinition`: its size, its movement settings, where the player starts, and a `build` function that places the parts.
+
+```ts
+import { startCourse } from 'cs-movement-course/client';
+import { FREE_MOVEMENT, buildShell } from 'cs-movement-course';
+import type { RoomDefinition } from 'cs-movement-course';
+
+const bounds = { min: [-400, -16, -1600], max: [400, 400, 0] } as const;
+
+const first: RoomDefinition = {
+  id: 'first',
+  title: 'First',
+  goal: 'Reach the other end.',
+  hint: 'Hold W.',
+  settings: FREE_MOVEMENT,
+  score: 'time',
+  mode: 'bhop',
+  bounds,
+  killY: -300,
+  mist: { top: -256, bottom: -512 },
+  spawn: { at: [0, 0, -60], yaw: 0 },
+  build: (builder) => {
+    buildShell(builder, bounds, { wallBottom: -16, wallTop: 400 });
+    builder.box([-384, -16, -1584], [384, 0, -16], 'floor');
+    builder.zone('start', [-384, 0, -200], [384, 100, -16]);
+    builder.zone('finish', [-384, 0, -1500], [384, 100, -1300]);
+  },
+};
+
+const course = await startCourse({ rooms: [first], title: 'My map' });
+```
+
+With one map the player starts in that map. With two or more there is a hub first, in the order you gave. `startCourse` gives back `openRoom(id)` and `dispose()`, or `null` on a device that can not play.
+
+Every map has a physics world of its own at the origin. The same inputs give the same run whether the map is alone or next to others. One thing differs: a map next to others has a doorway in its front wall, so a run that touches that wall can differ.
+
+## Work on it
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | The playground |
+| `npm run typecheck` | TypeScript, and a second pass without DOM types for the code that has to run in Node |
+| `npm run lint` | oxlint with type information |
+| `npm test` | Unit tests, and scripted runs through the sample maps |
+| `npm run build` | The package, in `dist/` |
+
+`/leaks.html` in the playground rebuilds a map 200 times and says whether GPU memory grew.
 
 ## Licence
 
-[MIT](LICENSE), for the code in this repository. It depends on `@unsurf/cs-movement`, which is not all under an open licence: parts of it are ported from Valve's code, and its [notice](https://github.com/8liam/cs-movement/blob/main/NOTICE) says that no licence is granted for those.
+[MIT](LICENSE), for the code in this repository.
+
+The movement physics is [`@unsurf/cs-movement`](https://github.com/8liam/cs-movement), which this package depends on and does not contain. That one is not MIT: parts of it are ported from Valve's code, and its [notice](https://github.com/8liam/cs-movement/blob/main/NOTICE) says that no licence is granted for those.

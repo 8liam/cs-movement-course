@@ -1,0 +1,23 @@
+export const MENU_TEXT = {
+  play: 'Play',
+  resume: 'Resume',
+  hub: 'Hub',
+  settings: 'Settings',
+  close: 'Close',
+  controls: 'Controls',
+  lockBusy: 'The browser is still letting go of the mouse. Click again in a second.',
+  lockRefused: 'This page cannot take the mouse here. Open it in a browser tab of its own.',
+} as const;
+
+export const DRAWER_ID = 'menu-settings';
+
+export const CONTROLS: readonly (readonly [keys: string, does: string])[] = [
+  ['WASD', 'move'],
+  ['Space, wheel', 'jump'],
+  ['Ctrl, Cmd, C', 'duck'],
+  ['Shift', 'walk'],
+  ['R', 'restart'],
+  ['1', 'checkpoint, in KZ'],
+  ['2', 'teleport to it'],
+  ['Esc', 'this menu'],
+];

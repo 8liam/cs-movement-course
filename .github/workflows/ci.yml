@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Install the packed package in an empty folder and import it
+        run: |
+          mkdir "$RUNNER_TEMP/smoke"
+          npm pack --pack-destination "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/smoke"
+          npm init --yes
+          npm install "$RUNNER_TEMP"/cs-movement-course-*.tgz
+          node --input-type=module --eval "
+            import { Sandbox, buildMap, courseRooms } from 'cs-movement-course';
+            for (const part of [Sandbox, buildMap, courseRooms]) {
+              if (typeof part !== 'function') throw new Error('An export is missing');
+            }
+          "
+          test -f node_modules/cs-movement-course/dist/client/client.css

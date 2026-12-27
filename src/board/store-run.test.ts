@@ -1,4 +1,4 @@
-import { readFile, readdir, rm } from 'node:fs/promises';
+import { readFile, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -87,6 +87,24 @@ describe('a board', () => {
     expect((await folder.board(HASH))?.lists['128'].count).toBe(3);
   });
 
+  it('goes by when a run came, and not by the number of its issue', async () => {
+    expect(await send(2, 'hops', await runText(HOPS, hopping({ rest: 10 })), 100)).toBeNull();
+    expect(await send(1, 'hops', await runText(HOPS, hopping({ rest: 10, wait: 5 })), 1)).toBeNull();
+    expect(await listed(HASH, '128')).toEqual(['person-2 187', 'person-1 187']);
+  });
+
+  it('is not written when a file is in the place of another', async () => {
+    const other = mapHash(layMap(STEPS));
+    expect(await send(1, 'hops', await runText(HOPS))).toBeNull();
+    const judged = await judge(2, 'hops', await runText(HOPS, hopping({ wait: 5 })));
+    if (typeof judged === 'string') throw new Error(judged);
+    const [runs, boards] = [join(repository.root, 'runs', HASH, '128'), join(repository.root, 'boards')];
+    await rename(join(runs, '1.json'), join(runs, '3.json'));
+    await expect(storeRun(folder, judged, DAY)).rejects.toThrow('in the wrong place');
+    await rename(join(boards, `${other}.json`), join(boards, `${HASH}.json`));
+    await expect(storeRun(folder, judged, DAY)).rejects.toThrow('the board of another map');
+  });
+
   it('keeps 64 and 128 ticks apart', async () => {
     expect(await send(1, 'hops', await runText(HOPS))).toBeNull();
     expect(await send(1, 'hops', await runText(HOPS, hopping(), 64))).toBeNull();
@@ -141,8 +159,11 @@ describe('a board', () => {
 
   it('takes only so many runs of a person in a day', async () => {
     await folder.writePerson(1, { version: 1, day: DAY, stored: BOARD_LIMITS.storedPerDay - 1 });
-    expect(await send(1, 'hops', await runText(HOPS, hopping({ rest: 10 })))).toBeNull();
+    const last = await runText(HOPS, hopping({ rest: 10 }));
+    expect(await send(1, 'hops', last, 50)).toBeNull();
     expect(await send(1, 'hops', await runText(HOPS))).toBe('too-many');
+    // The one that filled the day is there, also when its workflow is started again.
+    expect(await send(1, 'hops', last, 50)).toBeNull();
     expect(await send(2, 'hops', await runText(HOPS))).toBeNull();
     expect(await send(1, 'hops', await runText(HOPS, hopping({ wait: 5 })), undefined, '2026-12-28')).toBeNull();
     expect(await folder.person(1)).toEqual({ version: 1, day: '2026-12-28', stored: 1 });
@@ -153,7 +174,7 @@ describe('a board', () => {
     if (typeof judged === 'string') throw new Error(judged);
     const { version: _, kind: __, ...about } = judged;
     for (let id = 1; id <= 105; id++) {
-      await folder.writeRun({ version: 1, day: DAY, issue: id, user: { id, login: `p${id}` }, ...about.run, ticks: 1000 - id, print: id.toString(16).padStart(64, '0') });
+      await folder.writeRun({ version: 1, day: DAY, issue: id, order: id, user: { id, login: `p${id}` }, ...about.run, ticks: 1000 - id, print: id.toString(16).padStart(64, '0') });
     }
     expect(await storeRun(folder, { ...judged, user: { id: 500, login: 'last' } }, DAY)).toMatchObject({ kind: 'stored' });
     const list = (await folder.board(HASH))?.lists['128'];

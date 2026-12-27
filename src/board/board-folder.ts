@@ -47,8 +47,11 @@ export class BoardFolder {
     this.root = root;
   }
 
-  board(hash: string): Promise<Board | null> {
-    return read(join(this.root, this.boardPath(hash)), BOARD_LIMITS.boardFile, boardSchema);
+  async board(hash: string): Promise<Board | null> {
+    const path = this.boardPath(hash);
+    const board = await read(join(this.root, path), BOARD_LIMITS.boardFile, boardSchema);
+    if (board !== null && board.hash !== hash) throw new Error(`${path} is the board of another map.`);
+    return board;
   }
 
   async boards(): Promise<readonly Board[]> {
@@ -76,7 +79,9 @@ export class BoardFolder {
     // One at a time: there may be thousands, and a system only opens so many at once.
     for (const name of await namesIn(folder)) {
       const run = RUN_FILE.test(name) ? await read(join(folder, name), BOARD_LIMITS.runFile, runFileSchema) : null;
-      if (run !== null) runs.push(run);
+      if (run === null) continue;
+      if (this.runPath(run) !== `${this.listPath(hash, list)}/${name}`) throw new Error(`${this.runPath(run)} is in the wrong place.`);
+      runs.push(run);
     }
     return runs;
   }
@@ -87,7 +92,7 @@ export class BoardFolder {
   }
 
   writeRun(run: RunFile): Promise<string> {
-    return this.write(`${this.listPath(run.hash, listOf(run))}/${run.user.id}${FILE_EXTENSION}`, fileText(run));
+    return this.write(this.runPath(run), fileText(run));
   }
 
   writePerson(id: number, person: PersonFile): Promise<string> {
@@ -107,6 +112,10 @@ export class BoardFolder {
 
   private listPath(hash: string, list: ListId): string {
     return `${RUNS_FOLDER}/${this.checked(hash)}/${list}`;
+  }
+
+  private runPath(run: RunFile): string {
+    return `${this.listPath(run.hash, listOf(run))}/${run.user.id}${FILE_EXTENSION}`;
   }
 
   private personPath(id: number): string {

@@ -1,4 +1,4 @@
-import type { Board, BoardEntry, ListId } from '../../board/board-file';
+import type { Board, BoardEntry, ListId, RunFile } from '../../board/board-file';
 import { BOARD_LIMITS } from '../../board/board-file.config';
 import type { BoardSource } from '../../board/board-source';
 import { BoardPanel } from '../../components/board-panel/board-panel.component';
@@ -24,6 +24,18 @@ interface Rival {
   readonly list: ListId;
   readonly person: number;
   readonly run: KeptRun;
+}
+
+/** Does playing it give the run that the file is about? */
+function isAsSaid({ replay: { header }, result }: KeptRun, { tickRate, ticks, falls, teleports }: RunFile): boolean {
+  return (
+    result.finished &&
+    header.movement === undefined &&
+    header.tickRate === tickRate &&
+    result.ticks === ticks &&
+    result.falls === falls &&
+    result.teleports === teleports
+  );
 }
 
 /** The board of the map the player is in. Without a source there is none, and nobody is asked for one. */
@@ -105,14 +117,14 @@ export class Leaderboard {
     });
   }
 
-  /** Gets a run and plays it, because only what playing it gives is shown. Null when that is no finished run. */
+  /** Gets a run and plays it. Null when that does not give what the file says. */
   private async fetchRun(list: ListId, { user }: BoardEntry): Promise<KeptRun | null> {
     const { source, room, hash } = this;
     if (source === null || room === null || hash === null) return null;
     const found = await source.run(hash, list, user.id);
     const run = found.ok ? await readRun(room, hash, found.value.data).catch(() => null) : null;
     if (this.hash !== hash) return null;
-    if (run?.result.finished === true && run.replay.header.movement === undefined) return run;
+    if (found.ok && run !== null && isAsSaid(run, found.value)) return run;
     this.host.say(BOARD_TEXT.noRun);
     return null;
   }

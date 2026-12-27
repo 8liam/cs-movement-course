@@ -1,6 +1,6 @@
 import type * as z from 'zod/mini';
 import { BOARDS_FOLDER, BOARD_BRANCH, BOARD_LIMITS, FILE_EXTENSION, RUNS_FOLDER } from './board-file.config';
-import { boardSchema, runFileSchema } from './board-file';
+import { boardSchema, listOf, runFileSchema } from './board-file';
 import type { Board, ListId, RunFile } from './board-file';
 import { FORM_FILE, FORM_TITLE, RAW_ADDRESS, SITE_ADDRESS, SOURCE_KEEP_MS, SOURCE_TIMEOUT_MS } from './board-source.config';
 
@@ -76,6 +76,12 @@ export function createBoardSource(repository: string, ask: Fetch = (address, opt
     return found.ok && found.value.hash !== hash ? { ok: false, reason: 'broken' } : found;
   }
 
+  async function getRun(hash: string, list: ListId, person: number): Promise<Found<RunFile>> {
+    const found = await get(`${RUNS_FOLDER}/${hash}/${list}/${person}`, BOARD_LIMITS.runFile, runFileSchema);
+    const isIt = !found.ok || (found.value.hash === hash && listOf(found.value) === list && found.value.user.id === person);
+    return isIt ? found : { ok: false, reason: 'broken' };
+  }
+
   return {
     board: (hash) => {
       const kept = boards.get(hash);
@@ -84,7 +90,7 @@ export function createBoardSource(repository: string, ask: Fetch = (address, opt
       boards.set(hash, { until: now() + SOURCE_KEEP_MS, found });
       return found;
     },
-    run: (hash, list, person) => get(`${RUNS_FOLDER}/${hash}/${list}/${person}`, BOARD_LIMITS.runFile, runFileSchema),
+    run: getRun,
     formAddress: (map) => `${SITE_ADDRESS}/${repository}/issues/new?${new URLSearchParams({ template: FORM_FILE, title: FORM_TITLE + map, map }).toString()}`,
   };
 }

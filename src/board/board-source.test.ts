@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Board } from './board-file';
+import type { Board, RunFile } from './board-file';
 import { fileText } from './board-file';
 import { BOARD_LIMITS } from './board-file.config';
 import { createBoardSource } from './board-source';
@@ -29,6 +29,25 @@ function withEntry(entry: Record<string, unknown>): unknown {
   const good = { user: { id: 1, login: 'a' }, ticks: 10, falls: 0, teleports: 0, issue: 1, day: '2026-12-27' };
   return { ...BOARD, lists: { ...BOARD.lists, '64': { count: 1, runs: [{ ...good, ...entry }] } } };
 }
+
+describe('a run on GitHub', () => {
+  const run: RunFile = {
+    version: 1, user: { id: 5, login: 'a' }, issue: 1, order: 1, day: '2026-12-27', map: 'hops', hash: HASH,
+    tickRate: 64, ticks: 10, falls: 0, teleports: 0, print: HASH, data: 'x',
+  };
+
+  it.each<readonly [string, Partial<RunFile>, boolean]>([
+    ['the one that was asked for', {}, true],
+    ['of another person', { user: { id: 6, login: 'b' } }, false],
+    ['at another tick rate', { tickRate: 128 }, false],
+    ['with a teleport', { teleports: 1 }, false],
+    ['in another map', { hash: 'b'.repeat(64) }, false],
+  ])('%s', async (_, change, isGood) => {
+    const content = { ...run, ...change };
+    const source = createBoardSource('some/maps', server(() => new Response(fileText(content))).ask);
+    expect(await source.run(HASH, '64', 5)).toEqual(isGood ? { ok: true, value: content } : { ok: false, reason: 'broken' });
+  });
+});
 
 describe('the boards on GitHub', () => {
   it('are asked for by hash, without anything about the player', async () => {

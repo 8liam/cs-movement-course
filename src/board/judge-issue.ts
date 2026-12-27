@@ -16,7 +16,7 @@ import { readIssueBody } from './issue-body';
 import type { IssueEvent } from './issue-event';
 import type { RunResult } from './result';
 import { printOf } from './run-print';
-import { isOverLimit, placeRun } from './store-run';
+import { placeRun } from './store-run';
 
 type Judged = { readonly ok: true; readonly run: JudgedRun } | { readonly ok: false; readonly reason: Refusal };
 
@@ -63,13 +63,11 @@ export async function judgeIssue(root: string, { issue: { number, body, user } }
   const refuse = (reason: Refusal): RunResult => ({ ...about, kind: 'refused', reason });
   const reading = readIssueBody(body);
   if (!reading.ok) return refuse(reading.reason);
-  const folder = new BoardFolder(root);
-  if (await isOverLimit(folder, user.id, day)) return refuse('too-many');
   const room = await findRoom(root, reading.map);
   if (room === null) return refuse('no-map');
   const judged = await judgeText(room, reading.run);
   if (!judged.ok) return refuse(judged.reason);
   const { run } = judged;
-  const placement = await placeRun(folder, { user, issue: number, run }, day);
+  const placement = await placeRun(new BoardFolder(root), { user, issue: number, run }, day);
   return placement.kind === 'refused' ? refuse(placement.reason) : { ...about, kind: 'accepted', run };
 }

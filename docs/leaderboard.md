@@ -21,8 +21,6 @@ The menu shows the ten best runs of the map. Watch plays one through the eyes of
 
 A map belongs to a board by its hash and not by its name, so `my-map` in a project finds its board under any name. Without a board, without a network or with a file that is not as it should be, there is one line in the menu and the game goes on.
 
-While a project is worked on, `/?play` shows no board. A built site does.
-
 ### Where the files are read from
 
 Looked at on 27 December 2026:
@@ -34,7 +32,7 @@ Looked at on 27 December 2026:
 
 The first one is used. GitHub limits how much one address may ask of it and then answers 429, which the game treats like no network. The game keeps a board for the same 5 minutes. The address of a player reaches GitHub when a map with a leaderboard is opened. No cookie and no address of the page goes along.
 
-Every file is read up to a size limit (256 KB for a board, 128 KB for a run), checked with zod, and only ever put on the page as text. A run from the board is played before it is shown.
+Every file is read up to a size limit (256 KB for a board, 128 KB for a run), checked with zod, and only ever put on the page as text. A run from the board has to be the one that was asked for. It is played before it is shown, and has to give the time that its file says.
 
 ## Files in a board repository
 
@@ -47,17 +45,18 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 
 `<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: ticks go differently at 64 and 128, and KZ runs with and without teleports are separate.
 
-A board is made from the runs alone. Of two runs with as many ticks, the one with the lower issue number stands first.
+A board is made from the runs alone. Of two runs with as many ticks, the one that was stored first stands first. `order` in the file of a run says which that was. The number of the issue does not, because an old issue can be edited to bring a new run.
 
 ## What happens to a run
 
 1. The body of the issue is looked for the two fields of the form. Its length is checked first.
-2. The person is under the limit of the day, and the map is one in `maps/`.
+2. The map is one in `maps/`.
 3. The replay is unpacked and judged by `judgeRun`, with the hash of the map as it is in the repository now. The time is what playing it gives. No claimed time is read anywhere.
 4. Nobody has the same run on the board. Decoded ticks are compared, not text.
 5. It is faster than the run the person has in this list.
+6. The person is under the limit of the day.
 
-Then a second job stores it, looks at 4 and 5 once more, and closes the issue. Every answer is one of the sentences in `src/board/board.config.ts`. To try again, edit the issue or open a new one.
+Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Every answer is one of the sentences in `src/board/board.config.ts`. To try again, edit the issue or open a new one.
 
 | Limit | |
 | --- | --- |
@@ -82,8 +81,9 @@ Then a second job stores it, looks at 4 and 5 once more, and closes the issue. E
 - **Runs by a program**, as said above.
 - **A changed copy.** Somebody can take a run from the board, change one turn or wait a tick longer at the start, and send it. It is another run then. The first one keeps its place among runs with as many ticks.
 - **A beaten run.** Only the best run of each person is kept, so an older one that is no longer there is not found again.
-- **Many accounts, and many bad runs.** The limit of the day counts stored runs of one account. An issue that is turned away costs a minute or two of the queue and is not counted. More than 100 waiting are cancelled by GitHub and get no answer. Block the account, or limit who may open issues in the settings of the repository.
+- **Many accounts, and many bad runs.** The limit of the day counts stored runs of one account. An issue that is turned away costs a minute or two of the queue and is not counted. More than 100 waiting are cancelled by GitHub and get no answer. Editing the issue sends it again. Block the account, or limit who may open issues in the settings of the repository.
 - **A pull request that changes the check.** GitHub takes the workflow of a pull request from the pull request itself. Its scripts come from `main`, but somebody can rewrite `maps.yml` so that it says yes to everything. It has nothing but a token that reads, so it can do no harm by itself. Look at the list of files before you merge, and not only at the green mark.
+- **A map that changes at that moment.** A run that was judged just before its map was changed goes to the board of the version it was made in. That board is closed right after, with the run on it.
 - **A map that is slow.** 2,304 ticks in a map of 20,000 solids that a player stands in the middle of took 0.8 seconds on a laptop, so the longest run would take more than a minute. The step ends after 2 minutes, and the issue stays open. It takes a merged map to do that.
 
 ## Updating the game

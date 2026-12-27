@@ -13,7 +13,7 @@ export type Placement =
   | { readonly kind: 'refused'; readonly reason: Refusal };
 
 /** Has this person used up the day? The day is one in UTC, as 2026-12-27. */
-export async function isOverLimit(folder: BoardFolder, user: number, day: string): Promise<boolean> {
+async function isOverLimit(folder: BoardFolder, user: number, day: string): Promise<boolean> {
   const person = await folder.person(user);
   return person !== null && person.day === day && person.stored >= BOARD_LIMITS.storedPerDay;
 }
@@ -48,7 +48,8 @@ export async function storeRun(folder: BoardFolder, accepted: AcceptedRun, day: 
   const placement = await placeRun(folder, accepted, day);
   if (placement.kind === 'refused') return placement;
   if (placement.kind === 'there') return { kind: 'stored', paths: [] };
-  const runPath = await folder.writeRun({ version: BOARD_VERSION, user: { id, login }, issue, day, ...pick(run) });
+  const order = Math.max(0, ...(await folder.runs(run.hash)).map((other) => other.order)) + 1;
+  const runPath = await folder.writeRun({ version: BOARD_VERSION, user: { id, login }, issue, order, day, ...pick(run) });
   const person = await folder.person(id);
   const stored = person?.day === day ? person.stored : 0;
   const personPath = await folder.writePerson(id, { version: BOARD_VERSION, day, stored: stored + 1 });

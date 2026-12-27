@@ -1,11 +1,11 @@
 import { PHYSICS_VERSION, RULES_VERSION } from '../lib/sandbox/sandbox.config';
 import { BOARD_LIMITS, BOARD_NOTE, BOARD_VERSION } from './board-file.config';
 import { listOf } from './board-file';
-import type { Board, BoardEntry, ListId, RunFile } from './board-file';
+import type { Board, ListId, RunFile } from './board-file';
 
 /** The faster one first. Of two that are as fast, the one that came first. */
-export function byPlace(a: BoardEntry, b: BoardEntry): number {
-  return a.ticks - b.ticks || a.issue - b.issue;
+function byPlace(a: RunFile, b: RunFile): number {
+  return a.ticks - b.ticks || a.order - b.order;
 }
 
 /** The best run of each person, fastest first. */

@@ -81,6 +81,8 @@ export const runFileSchema = z.object({
   version: z.literal(BOARD_VERSION),
   user: personSchema,
   issue: numberSchema,
+  /** Higher than that of any run that was on the board when this one came. An old issue can bring a new run. */
+  order: numberSchema,
   day: daySchema,
   ...judgedSchema.shape,
 });

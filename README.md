@@ -2,26 +2,20 @@
 
 Build your own Counter-Strike movement map in the browser: bhop, surf or KZ. Play it as you build, let a bot find out whether it can be done, and put it online for free.
 
-**It is not on npm yet**, so the first step below takes three commands more than it will.
-
 ## 1. Make a project
 
 You need [Node](https://nodejs.org) 22.18 or newer, git, and a computer with a mouse.
 
 ```sh
-git clone https://github.com/8liam/cs-movement-course.git
-cd cs-movement-course
-npm install
-npm pack
-npx --package=./cs-movement-course-0.0.0.tgz cs-movement-course ../my-map --package ./cs-movement-course-0.0.0.tgz
+npx github:8liam/cs-movement-course my-map --package github:8liam/cs-movement-course
 ```
 
-It asks which kind of map you want and makes the folder `my-map` beside this one. Once the package is on npm, all of this is `npx cs-movement-course my-map`.
+It asks which kind of map you want, makes the folder `my-map` and installs what it needs. The package is not on npm yet, so this takes it from GitHub. Once it is there, `npx cs-movement-course my-map` does the same.
 
 ## 2. Build your map
 
 ```sh
-cd ../my-map
+cd my-map
 npm run dev
 ```
 
@@ -54,7 +48,7 @@ The free plan of [Vercel](https://vercel.com) is enough, and there is nothing to
 2. In Vercel, choose Add New, then Project, and pick the repository.
 3. Press Deploy.
 
-Until the package is on npm, a project made from a packed file only builds on your own computer. `npm run build` and `npm run preview` show you the finished site there.
+To see the finished site on your own computer first, type `npm run build` and then `npm run preview`.
 
 ## 5. Runs and the leaderboard
 
@@ -74,7 +68,7 @@ To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](http
 
 ## Work on this repository
 
-`npm run dev` opens a sample map with hops, a pool, a ladder and a surf ramp. Change [`playground/rooms/sample`](playground/rooms/sample) and the page reloads. `?rooms=2` makes a hub with two maps, `?map=kz` opens a level from [`fixtures/maps`](fixtures/maps), `?maps=bhop,kz,surf-orbit` makes a course of several, and `?edit=new-bhop` opens the editor.
+Clone it and type `npm install`. `npm run dev` opens a sample map with hops, a pool, a ladder and a surf ramp. Change [`playground/rooms/sample`](playground/rooms/sample) and the page reloads. `?rooms=2` makes a hub with two maps, `?map=kz` opens a level from [`fixtures/maps`](fixtures/maps), `?maps=bhop,kz,surf-orbit` makes a course of several, and `?edit=new-bhop` opens the editor.
 
 | Command | What it does |
 | --- | --- |
@@ -83,7 +77,7 @@ To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](http
 | `npm run lint` | oxlint with type information |
 | `npm test` | Unit tests, and scripted runs through the sample maps |
 | `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes, random play and the runs in `fixtures/runs`. It uses the browsers that Playwright has installed. One that is missing is an error. `npm run browsers -- --browsers chromium,firefox` runs only those |
-| `npm run build` | The package, in `dist/` |
+| `npm run build` | The package, in `dist/`. `npm install` does this too |
 | `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, saves a map, and checks three maps with the command and in the page. Takes about 20 seconds |
 | `npm run e2e:editor` | Uses the editor with mouse and keyboard in three browsers, down to a checked map. Takes about a minute and a half |
 | `npm run e2e:check` | Searches runs through six fixture maps with real threads. Takes less than a minute, and more with `-- --maps all --hard` |

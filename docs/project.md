@@ -9,7 +9,7 @@ What `npx cs-movement-course my-map` makes, and how the package works on it.
 | `maps/my-map.json` | The first map: `emptyMap` of the mode that was picked, with the title of the project |
 | `course.config.ts` | The title of the site, and the [leaderboard](#the-leaderboard) if it is not the shared one |
 | `package.json` | Three scripts and three packages |
-| `README.md` | For the owner: start, edit, a second map, deploy, update |
+| `README.md` | For the owner: start, edit, check, a second map, deploy, leaderboard, update |
 | `.gitignore` | What stays out of git: packages, the built site, removed maps |
 
 There is no `index.html` and no `vite.config.ts`, because the package can supply both. An owner who wants them writes them, and then theirs are used:
@@ -42,7 +42,7 @@ There is no `index.html` and no `vite.config.ts`, because the package can supply
 
 It ends with 0 when it finds no run, because that says nothing certain about the map. It ends with 1 when a file is no good map, or has no start or no finish.
 
-`--package <spec>` or `CS_MOVEMENT_COURSE_PACKAGE` takes the package from another place, such as a file from `npm pack`.
+`--package <spec>` or `CS_MOVEMENT_COURSE_PACKAGE` takes the package from another place, such as `github:8liam/cs-movement-course` or a file from `npm pack`. From GitHub it is built while it is installed. A project that has a file as its package only builds where that file is.
 
 ## Versions
 

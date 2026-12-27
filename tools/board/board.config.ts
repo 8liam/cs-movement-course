@@ -8,9 +8,12 @@ export const GITHUB = 'https://github.com';
 export const BOARD_MAP = 'first-hops';
 export const SITE_MAP = 'my-hops';
 
-/** People who are on the board: ticks before their first step, and on which list they are. */
+/**
+ * People who are on the board: ticks before their first step, and on which list they are. All of them wait a
+ * little: a step in the very first tick can cost a tick, and then the order would be another one.
+ */
 export const PEOPLE = [
-  { id: 101, login: 'first-one', wait: 0, tickRate: 128 },
+  { id: 101, login: 'first-one', wait: 5, tickRate: 128 },
   { id: 102, login: 'second_one', wait: 40, tickRate: 128 },
   { id: 103, login: 'slow-ticks', wait: 5, tickRate: 64 },
 ] as const;

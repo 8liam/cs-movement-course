@@ -193,14 +193,15 @@ export class Hud {
     if (room.definition.score === 'distance') this.clock.set(distance.toFixed(1));
   }
 
-  private updateClock({ run, room }: Sandbox, frameSeconds: number): void {
+  private updateClock(sandbox: Sandbox, frameSeconds: number): void {
+    const { run, room } = sandbox;
     if (room.definition.score !== 'time') return;
     this.clockDue += frameSeconds;
     const changed = run.phase !== this.phase;
     if (!changed && (run.phase !== 'running' || this.clockDue < CLOCK_INTERVAL)) return;
     this.phase = run.phase;
     this.clockDue = 0;
-    this.clock.set(seconds(run.seconds));
+    this.clock.set(seconds(sandbox.seconds));
   }
 
   private updateStats(frameSeconds: number, { drawCalls, workMs }: FrameStats): void {

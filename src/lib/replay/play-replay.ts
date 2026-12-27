@@ -18,30 +18,20 @@ export function checkBelongs({ header }: Replay, hash: string): void {
  */
 export function playReplay(room: BuiltRoom, replay: Replay, { hash, maxTicks = REPLAY_LIMITS.ticks }: PlayOptions): PlayResult {
   checkBelongs(replay, hash);
-  const { tickRate } = replay.header;
-  let stages: number[] = [];
-  const player = new ReplayPlayer(room, replay, {
-    // The clock is one tick behind when this is called: it moves at the end of the tick.
-    onStage: (_, seconds) => stages.push(Math.round(seconds * tickRate) + 1),
-  });
+  const player = new ReplayPlayer(room, replay);
   const checksum = new RunChecksum();
   const { sandbox } = player;
-  while (player.ticks < maxTicks && player.step()) {
-    checksum.add(sandbox.player);
-    if (sandbox.run.phase === 'armed' || sandbox.run.phase === 'idle') stages = [];
-  }
-  const { phase, seconds, teleports, falls } = sandbox.run;
-  // Both tick rates are powers of two, so adding up seconds never rounds.
-  const ticks = Math.round(seconds * tickRate);
-  const hasStarted = phase === 'running' || phase === 'finished';
+  while (player.ticks < maxTicks && player.step()) checksum.add(sandbox.player);
+  const { phase, ticks, teleports, falls, splits } = sandbox.run;
   return {
     finished: phase === 'finished',
     ticks,
-    seconds: ticks / tickRate,
+    seconds: sandbox.seconds,
     teleports,
     falls,
-    stages,
-    firstTickRunning: hasStarted && ticks > 0 ? player.ticks - ticks : null,
+    stages: splits,
+    // Every tick since then is on the clock.
+    firstTickRunning: ticks > 0 ? player.ticks - ticks : null,
     checksum: checksum.text(),
   };
 }

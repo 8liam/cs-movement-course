@@ -11,13 +11,13 @@ import type { SandboxEvents } from './sandbox.types';
 
 type ScoreEvent = Parameters<NonNullable<SandboxEvents['onScore']>>[0];
 
-const IDLE = { phase: 'idle', seconds: 0, teleports: 0, stage: 0, falls: 0 } as const;
+const IDLE = { phase: 'idle', ticks: 0, teleports: 0, stage: 0, falls: 0, splits: [] } as const;
 
 describe('Sandbox', () => {
   it('ends a run when the movement settings change under it', () => {
     const sandbox = roomSandbox(HOP_ROOM);
     sandbox.player.input.forward = true;
-    expect(tickUntil(sandbox, 5, ({ run }) => run.seconds > 0.1)).not.toBeNull();
+    expect(tickUntil(sandbox, 5, ({ seconds }) => seconds > 0.1)).not.toBeNull();
     sandbox.overrideMovement(STOCK_MOVEMENT);
     expect(sandbox.run).toEqual(IDLE);
   });

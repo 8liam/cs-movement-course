@@ -641,9 +641,10 @@ export class Game {
 
   /** Before the clock starts, the ghost gets ready out of sight. */
   private drawGhost(alpha: number): void {
-    const { ghost, sandbox: { run, settings } } = this;
+    const { ghost, sandbox } = this;
+    const { run, settings } = sandbox;
     const isRacing = run.phase === 'running' || run.phase === 'finished';
-    const clock = isRacing ? run.seconds - (1 - alpha) / settings.tickRate : 0;
+    const clock = isRacing ? sandbox.seconds - (1 - alpha) / settings.tickRate : 0;
     const isThere = ghost?.follow(clock) === true && isRacing;
     this.stage.showGhost(isThere ? ghost.spot : null);
   }

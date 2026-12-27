@@ -54,6 +54,8 @@ interface Played {
   readonly path: number[][];
   readonly seen: Seen;
   readonly clock: number;
+  /** The ticks after the last one that began in the start. */
+  readonly counted: number;
   readonly stages: number[];
 }
 
@@ -62,6 +64,7 @@ function playCourse(room: BuiltRoom, movement: MovementSettings | null, tickRate
   let path: number[][] = [];
   let isFresh = false;
   let clock = 0;
+  let counted = 0;
   const stages: number[] = [];
   const replays: Replay[] = [];
   const random = seededRandom(seed);
@@ -73,9 +76,9 @@ function playCourse(room: BuiltRoom, movement: MovementSettings | null, tickRate
       onPlace: ({ isSpawn }) => {
         isFresh ||= isSpawn;
       },
-      onStage: (_, seconds) => stages.push(Math.round(seconds * tickRate) + 1),
+      onStage: (_, seconds) => stages.push(seconds * tickRate),
       onScore: ({ value }) => {
-        clock = Math.round(value * tickRate);
+        clock = value * tickRate;
       },
       onReplay: (replay) => replays.push(replay),
     },
@@ -97,6 +100,7 @@ function playCourse(room: BuiltRoom, movement: MovementSettings | null, tickRate
     hands.act();
     hands.keys.apply(live.sandbox.player);
     live.tick();
+    counted = live.sandbox.run.phase === 'armed' ? 0 : counted + 1;
     path.push(stateOf(live.sandbox.player));
     if (isFresh) path = [];
     isFresh = false;
@@ -104,7 +108,7 @@ function playCourse(room: BuiltRoom, movement: MovementSettings | null, tickRate
   const [replay] = replays;
   const { x, y, z } = live.sandbox.player.origin;
   if (replay === undefined) throw new Error(`Never finished. At ${x} ${y} ${z}, ${JSON.stringify(hands.seen)}`);
-  return { replay, path, seen: hands.seen, clock, stages };
+  return { replay, path, seen: hands.seen, clock, counted, stages };
 }
 
 function versionIn(file: string, pattern: RegExp): string | undefined {
@@ -121,9 +125,11 @@ describe('the physics version', () => {
 describe.each(TICK_RATES)('a run at %i ticks', (tickRate) => {
   it.each(MOVEMENTS)('plays back to exactly the same with %s movement', async (_, movement) => {
     const room = buildRoom(REPLAY_ROOM);
-    const { replay, path, seen, clock, stages } = playCourse(room, movement, tickRate, 5);
+    const { replay, path, seen, clock, counted, stages } = playCourse(room, movement, tickRate, 5);
     expect(seen).toMatchObject({ water: true, ladder: true, ducked: true, teleports: 1, falls: 1, stages: 2 });
     expect(path.length).toBe(replay.header.ticks);
+    // Also through the fall, the gate and the teleport.
+    expect(clock).toBe(counted);
     // By way of the text, in a room that was built again.
     const decoded = await decodeReplay(await encodeReplay(replay));
     expect(decoded).toEqual(replay);
@@ -248,7 +254,7 @@ describe('playReplay', () => {
     walk(2, () => sandbox.run.phase === 'armed' && sandbox.player.origin.z > -150);
     driver.step(256);
     expect(sandbox.run).toMatchObject({ phase: 'running', teleports: 1 });
-    expect(sandbox.run.seconds * 128).toBe(ran + 1);
+    expect(sandbox.run.ticks).toBe(ran + 1);
   });
 });
 

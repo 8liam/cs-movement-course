@@ -1,6 +1,7 @@
+import { SENSITIVITY_RANGE } from '../../lib/input/view-angles.config';
 import type { MovementSettings } from '../../lib/room/room.types';
 import type { PersonalSettings } from '../../lib/storage/storage';
-import { FOV_RANGE, SENSITIVITY_RANGE, TICK_RATES } from '../../lib/storage/storage.config';
+import { FOV_RANGE, TICK_RATES } from '../../lib/storage/storage.config';
 import { el } from '../../utils/dom';
 import { AIR_ACCELERATE_RANGE, GHOST, PRESETS, PRESTRAFES, RESTART_NOTE, SCORE_NOTE, TOGGLES } from './settings-panel.config';
 import type { SettingsPanelHandlers } from './settings-panel.types';

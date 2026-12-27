@@ -82,7 +82,6 @@ function readHeader(bytes: Uint8Array): ReplayHeader {
   throw new ReplayError(newerSchema.safeParse(json).success ? 'newer-version' : 'broken', header.error);
 }
 
-/** Throws for a replay that `decodeReplay` would not take back. */
 function checkTracks({ header: { ticks, unit }, keys, yaw, pitch }: Replay): void {
   if ([keys, yaw, pitch].some(({ length }) => length !== ticks)) throw new ReplayError('broken', 'A track is too short.');
   if (keys.some((held) => held > ALL_KEYS)) throw new ReplayError('broken', 'A key is unknown.');
@@ -93,12 +92,17 @@ function checkTracks({ header: { ticks, unit }, keys, yaw, pitch }: Replay): voi
   if (counts * unit > REPLAY_LIMITS.turned) throw new ReplayError('broken', 'Turns too far.');
 }
 
-/** A replay as text: base64url, for a link or a file. */
-export async function encodeReplay(replay: Replay): Promise<string> {
+/** Throws for a replay that `decodeReplay` would not take back. Gives the header without anything foreign. */
+export function checkReplay(replay: Replay): ReplayHeader {
   const parsed = headerSchema.safeParse(replay.header);
   if (!parsed.success) throw new ReplayError('broken', parsed.error);
   checkTracks(replay);
-  const header = new TextEncoder().encode(JSON.stringify(parsed.data));
+  return parsed.data;
+}
+
+/** A replay as text: base64url, for a link or a file. */
+export async function encodeReplay(replay: Replay): Promise<string> {
+  const header = new TextEncoder().encode(JSON.stringify(checkReplay(replay)));
   if (header.length > REPLAY_LIMITS.header) throw new ReplayError('broken', 'The header is too long.');
   const bytes: number[] = [];
   writeVarint(bytes, header.length);

@@ -1,3 +1,4 @@
+import type { JudgeProblem } from './replay.config';
 import type { ReplayHeader } from './replay-schema';
 
 /**
@@ -30,8 +31,19 @@ export interface PlayOptions {
   readonly maxTicks?: number;
 }
 
+export interface JudgeOptions {
+  /** The hash of the room that was given. */
+  readonly hash: string;
+}
+
+export type Judgement =
+  | ({ readonly ok: true; readonly tickRate: 64 | 128 } & Pick<PlayResult, 'ticks' | 'teleports' | 'falls' | 'stages' | 'checksum'>)
+  | { readonly ok: false; readonly reason: JudgeProblem; readonly message: string };
+
 export interface PlayResult {
   readonly finished: boolean;
+  /** Ticks of the replay that were played, those before the clock too. Playing stops at the finish. */
+  readonly played: number;
   /** The official time: the clock in ticks, from leaving the start to the finish. */
   readonly ticks: number;
   readonly seconds: number;
@@ -41,6 +53,6 @@ export interface PlayResult {
   readonly stages: readonly number[];
   /** The tick of the replay, from 0, in which the clock started. Null when it never did. */
   readonly firstTickRunning: number | null;
-  /** Over the position, speed and view after every tick. The same in every browser and in Node. */
+  /** Over the position, speed and view after every tick. The same in every browser and in Node. For finding differences: it is no proof. */
   readonly checksum: string;
 }

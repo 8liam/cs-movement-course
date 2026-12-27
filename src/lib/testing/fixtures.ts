@@ -24,6 +24,18 @@ export const PLAIN_ROOM: RoomDefinition = {
   build: (builder) => builder.box([-HALF, -16, -HALF], [HALF, 0, HALF], 'floor'),
 };
 
+/** Straight ahead from the start to the finish. */
+export const DASH_ROOM: RoomDefinition = {
+  ...PLAIN_ROOM,
+  id: 'dash',
+  score: 'time',
+  build: (builder) => {
+    PLAIN_ROOM.build(builder);
+    builder.zone('start', [-100, 0, -100], [100, 100, 100]);
+    builder.zone('finish', [-100, 0, -500], [100, 100, -400]);
+  },
+};
+
 const PAD = {
   ahead: [0, 400],
   right: [-300, 300],

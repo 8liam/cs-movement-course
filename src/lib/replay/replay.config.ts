@@ -58,3 +58,18 @@ export const REPLAY_MESSAGES = {
   'other-physics': 'This run was made with another version of the physics. It would go differently here, so it is not played.',
 } as const;
 export type ReplayProblem = keyof typeof REPLAY_MESSAGES;
+
+/** Why a run gets no place on a board. */
+export const JUDGE_MESSAGES = {
+  broken: REPLAY_MESSAGES.broken,
+  'other-map': 'This run was played on another version of this map.',
+  'other-physics': 'This run was made with another version of the physics.',
+  'own-movement': 'This run was played with other movement settings than those of the map.',
+  sensitivity: 'This run has a sensitivity that the game does not offer.',
+  'no-clock': 'This map has no clock. It needs a start and a finish.',
+  'no-checkpoints': 'This run uses checkpoints, and this map has none.',
+  'two-commands': 'This run sets a checkpoint and teleports in the same tick. The game does one of them in a tick.',
+  'no-finish': 'This run does not reach the finish.',
+  'left-over': 'This run goes on after the finish.',
+} as const;
+export type JudgeProblem = keyof typeof JUDGE_MESSAGES;

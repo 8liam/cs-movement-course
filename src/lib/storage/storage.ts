@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS } from '@unsurf/cs-movement';
 import * as z from 'zod/mini';
-import { DEFAULT_TICK_RATE, FOV_RANGE, SENSITIVITY_RANGE, STORAGE_KEY, TICK_RATES } from './storage.config';
+import { SENSITIVITY_RANGE } from '../input/view-angles.config';
+import { DEFAULT_TICK_RATE, FOV_RANGE, STORAGE_KEY, TICK_RATES } from './storage.config';
 
 // Each field falls back on its own, so one bad value never costs the best scores.
 const personalSchema = z.object({

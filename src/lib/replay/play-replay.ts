@@ -25,6 +25,7 @@ export function playReplay(room: BuiltRoom, replay: Replay, { hash, maxTicks = R
   const { phase, ticks, teleports, falls, splits } = sandbox.run;
   return {
     finished: phase === 'finished',
+    played: player.ticks,
     ticks,
     seconds: sandbox.seconds,
     teleports,

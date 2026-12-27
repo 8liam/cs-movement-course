@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS } from '@unsurf/cs-movement';
+import { DEGREES_PER_COUNT } from '../input/view-angles.config';
 import type { BuiltRoom, SandboxMap } from '../map/map.types';
 import type { MovementSettings } from '../room/room.types';
 import type { Sandbox } from '../sandbox/sandbox';
@@ -33,7 +33,7 @@ export interface LiveOptions {
 }
 
 function unitOf({ sensitivity }: Hands): number {
-  return sensitivity * DEFAULT_SETTINGS.mYaw;
+  return sensitivity * DEGREES_PER_COUNT;
 }
 
 /** A person playing, with every run recorded. Write the keys to `sandbox.player.input` before each tick. */

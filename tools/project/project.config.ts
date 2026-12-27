@@ -21,3 +21,5 @@ export const PORTS_EACH = 10;
 
 /** Where a site looks for its leaderboard. */
 export const BOARD_ADDRESSES = 'https://raw.githubusercontent.com/**';
+/** The id of a copy of the map "Saved in the browser". */
+export const COPY_ID = 'saved-in-the-browser-copy';

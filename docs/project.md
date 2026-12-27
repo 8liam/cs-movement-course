@@ -43,7 +43,7 @@ An update of `cs-movement-course` can leave the old number behind. Then `dev`, `
 
 It reads every `maps/*.json` with `readMap`. What is wrong is told in the terminal and on the page, with the file and the part. A build stops at it. Warnings do not stop anything.
 
-In development, `/` is the editor with the first map, `/#second` with another one, and `/?play` is the site as others will see it. F2 goes from one to the other. The game loads again when a file changes. The editor is told, and decides for itself.
+In development, `/` is the editor with the first map, `/#second` with another one, and `/?play` is the site as others will see it. F2 goes from one to the other and stays with the same map. The game loads again when a file changes. The editor is told, and decides for itself.
 
 In a build there is one script with the game and one small file for each map. The scripts for the two cases are written separately (`src/vite/page.ts`), so a build never names the editor. `src/vite/build.test.ts` looks at the list of modules, and `npm run e2e:project` searches the finished files.
 

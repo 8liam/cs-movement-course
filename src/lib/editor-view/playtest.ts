@@ -15,14 +15,18 @@ import type { MapFile } from '../map-file/map-file.types';
 import type { Stage } from '../render/stage';
 import type { View } from '../render/stage.types';
 import { LiveRun } from '../replay/live-run';
-import type { ScoreEvent } from '../sandbox/sandbox.types';
+import type { RunState, ScoreEvent } from '../sandbox/sandbox.types';
 import { loadSaved } from '../storage/storage';
 import type { PersonalSettings } from '../storage/storage';
 import type { Point } from '../geometry/geometry.types';
+import { FIRST_STAGE } from '../editor/editor.config';
+import { stagesOf } from '../editor/stages';
 import { feetBelow } from './play-spot';
 import { PLAY_KEY, PLAY_TEXT } from './playtest.config';
 
-/** Where a player looks from who does not start at the spawn. */
+/** Where a player starts who does not start at the spawn: under a camera, or in a stage by its id. */
+export type PlayStart = PlayFrom | { readonly stage: string };
+
 export interface PlayFrom {
   readonly at: Point;
   readonly yaw: number;
@@ -36,7 +40,7 @@ export interface PlaytestOptions {
   readonly map: MapFile;
   readonly id: string;
   /** Null for the spawn. */
-  readonly from: PlayFrom | null;
+  readonly from: PlayStart | null;
   readonly onEnd: () => void;
 }
 
@@ -60,13 +64,23 @@ export class Playtest {
   private readonly stats: FrameStats = { drawCalls: 0, workMs: 0 };
   private lastFrame = performance.now();
   private request = 0;
+  private readonly noteText: string;
+  /** As the sandbox counts: 1 is the first zone. 0 for a start anywhere else. */
+  private readonly stageAtStart: number;
 
   constructor(options: PlaytestOptions) {
     this.options = options;
     const { stage, parent, map, id, from } = options;
     const built = layMap(map, id);
-    const feet = from === null ? null : feetBelow(built, from.at);
-    const room: BuiltRoom = from === null || feet === null ? built : { ...built, spawn: { at: feet, yaw: from.yaw, pitch: from.pitch } };
+    const spot = from === null || 'stage' in from ? null : from;
+    const feet = spot === null ? null : feetBelow(built, spot.at);
+    const ownStage = from !== null && 'stage' in from ? stagesOf(map).findIndex(({ zone }) => zone.id === from.stage) : -1;
+    const stageSpawn = built.stages[ownStage]?.spawn;
+    this.stageAtStart = stageSpawn === undefined ? 0 : ownStage + 1;
+    const room: BuiltRoom = {
+      ...built,
+      spawn: stageSpawn ?? (spot === null || feet === null ? built.spawn : { at: feet, yaw: spot.yaw, pitch: spot.pitch }),
+    };
     const course = { rooms: [room] };
     stage.setMap(course);
     this.live = new LiveRun({
@@ -75,7 +89,10 @@ export class Playtest {
       // Without a hash no run is kept: the map can be another one in a minute.
       hashOf: () => undefined,
       events: {
-        onReset: () => this.hud.blink(),
+        onReset: () => {
+          this.beginInStage();
+          this.hud.blink();
+        },
         onStage: (number, seconds) => this.hud.announce(stageReached(number, seconds)),
         onScore: (event) => this.showScore(event),
         onUnkept: (event) => this.showScore(event),
@@ -90,12 +107,18 @@ export class Playtest {
       },
     });
     const { sandbox } = this.live;
+    this.beginInStage();
     sandbox.settings.fov = this.personal.fov;
     this.view = startView(sandbox);
     this.hud.showRoom(room, NO_BEST);
     this.hud.showTuning(describeMovement(room.definition.settings));
     parent.append(this.hud.root, this.note);
-    if (from !== null && feet === null) this.note.textContent = `${PLAY_TEXT.blocked} ${PLAY_TEXT.note}`;
+    const hasNoFinish = from === null && room.stages.length > 0 && room.definition.score === 'none' && room.zones.finish.length === 0;
+    const more = this.stageAtStart > 0
+      ? PLAY_TEXT.stage(ownStage + FIRST_STAGE)
+      : spot !== null && feet === null ? PLAY_TEXT.blocked : hasNoFinish ? PLAY_TEXT.noFinish : '';
+    this.noteText = `${more} ${PLAY_TEXT.note}`.trim();
+    this.note.textContent = this.noteText;
     this.listen();
     this.takeMouse();
     this.fit();
@@ -119,6 +142,16 @@ export class Playtest {
     onEnd();
   }
 
+  /**
+   * As if all stages before had been played. So falls go back to this stage, also in a map that has no finish
+   * yet, and the stages after it count.
+   */
+  private beginInStage(): void {
+    const { run } = this.sandbox;
+    if (this.stageAtStart === 0 || run.phase !== 'idle') return;
+    Object.assign(run, { phase: 'running', stage: this.stageAtStart, splits: Array.from({ length: this.stageAtStart }, () => 0) } satisfies Partial<RunState>);
+  }
+
   private listen(): void {
     const { signal } = this.listeners;
     const { canvas } = this.options;
@@ -129,7 +162,7 @@ export class Playtest {
       // Esc under pointer lock only shows up as this.
       if (wasLocked && !isLocked) this.end();
       wasLocked = isLocked;
-      if (isLocked) this.note.textContent = PLAY_TEXT.note;
+      if (isLocked) this.note.textContent = this.noteText;
     }, { signal });
     document.addEventListener('mousemove', ({ movementX, movementY }) => {
       if (document.pointerLockElement === canvas) this.mouse.move(this.live, movementX, movementY);
@@ -171,7 +204,7 @@ export class Playtest {
     const { canvas } = this.options;
     if (document.pointerLockElement === canvas) return;
     const refused = (): void => {
-      if (!this.listeners.signal.aborted) this.note.textContent = `${PLAY_TEXT.click} ${PLAY_TEXT.note}`;
+      if (!this.listeners.signal.aborted) this.note.textContent = `${PLAY_TEXT.click} ${this.noteText}`;
     };
     // Raw counts of the mouse where the browser has them, as in the game.
     const plain = (): Promise<void> => Promise.resolve(canvas.requestPointerLock());

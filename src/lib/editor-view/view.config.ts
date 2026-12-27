@@ -21,8 +21,10 @@ export const COLOURS = {
   } satisfies Record<MapZone['type'], Colour>,
 } as const satisfies { readonly axes: readonly Colour[]; readonly zones: Readonly<Record<string, Colour>> } & Readonly<Record<string, unknown>>;
 
-/** How much of what is behind it a zone covers, from 0 to 1. */
-export const COVER = { zone: 0.16, zoneSelected: 0.28, spawn: 0.35, fall: 0.07, hidden: 0.28 } as const;
+/** How much of what is behind it a spawn covers, from 0 to 1. */
+export const COVER = { spawn: 0.25 } as const;
+/** How strongly a zone dyes what is behind it, from 0 to 1. Any number of them dyes no more than one does. */
+export const TINT = { zone: 0.2, selected: 0.4, fall: 0.1 } as const;
 
 export const ZONE_NAMES = { start: 'Start', stage: 'Stage', finish: 'Finish', reset: 'Reset' } as const satisfies Record<MapZone['type'], string>;
 
@@ -70,6 +72,8 @@ export const GRID_LINES = {
 
 /** Names further away than this many units are left out, unless what they name is selected. */
 export const NAME_REACH = 7000;
+/** More names than this are not written, so that a map with hundreds of zones stays quick. */
+export const MOST_NAMES = 40;
 export const PEN_FONT = "600 14px 'Barlow Condensed', 'Arial Narrow', sans-serif";
 
 export const TOOL_TEXT = {
@@ -85,7 +89,7 @@ export const TOOL_TEXT = {
 } as const;
 export const AXIS_LETTERS = ['X', 'Y', 'Z'] as const;
 /** What undo calls it. */
-export const STEP_NAMES = { move: 'Move', size: 'Size', turn: 'Turn' } as const;
+export const STEP_NAMES = { move: 'Move', size: 'Size', turn: 'Turn', add: (name: string) => `Add ${name}`, addText: 'Add text' } as const;
 /** How far the sheet at the fall height reaches past the map. */
 export const FALL_REACH = 512;
 /** Milliseconds a message stays. */
@@ -94,7 +98,13 @@ export const SAY_MS = 5000;
 export const OUTLINE = { selected: 2, hover: 2, locked: 0.45 } as const;
 /** From the feet of a spawn to the tip of its arrow, in units. */
 export const LOOK_ARROW = { length: 56, head: 14, height: 36 } as const;
+/** The dashes between a stage and its spawn, in pixels. */
+export const BELONG_DASH: readonly number[] = [6, 5];
 export const SELECT_TOOL = 'select';
+/** The id of the tool that draws one kind of zone begins with this. */
+export const ZONE_TOOL = 'zone-';
+export const TEXT_TOOL = 'text';
+
 /** The ray of a flat view begins this far in front of the map, so that everything is behind its start. */
 export const FLAT_START = 131_072;
 /** Closer to the edge of the window than this while looking around, the pointer is held so that it can go on. */
@@ -124,5 +134,4 @@ export const VIEW_NOTES = {
   pan: 'Move the mouse to push the picture along.',
   speed: (speed: number) => `Speed ${speed}`,
   fall: (height: string) => `Fall height ${height}`,
-  stage: (number: number, name: string | undefined) => (name === undefined ? `Stage ${number}` : `Stage ${number}: ${name}`),
 } as const;

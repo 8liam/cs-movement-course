@@ -1,8 +1,9 @@
-import type { Point } from '../geometry/geometry.types';
+import type { Box, Point } from '../geometry/geometry.types';
 import { turnerOf } from '../geometry/turn';
 import { add } from '../geometry/vector';
 import { boundsOfAll, middleOf, thingBounds } from '../editor/bounds';
 import type { Axis, Thing } from '../editor/editor.types';
+import { isCovered } from '../editor/pick';
 import { keyOf, thingsOf } from '../editor/things';
 import type { MapFile } from '../map-file/map-file.types';
 import type { FlatMode, Spot } from './camera';
@@ -11,7 +12,7 @@ import { outlineOf } from './outline';
 import type { Segment } from './outline';
 import type { Pen } from './pen';
 import type { Layer } from './tool.types';
-import { COLOURS, GRID_LINES, LOOK_ARROW, OUTLINE } from './view.config';
+import { BELONG_DASH, COLOURS, GRID_LINES, LOOK_ARROW, MOST_NAMES, OUTLINE } from './view.config';
 
 /** The axes that run to the right and up in each flat view. */
 const FLAT_AXES = { top: [0, 2], front: [0, 1], side: [2, 1] } as const satisfies Record<FlatMode, readonly [Axis, Axis]>;
@@ -54,10 +55,27 @@ function lookArrow(pen: Pen, thing: Extract<Thing, { readonly kind: 'spawn' }>):
   pen.lines([[point(0, 0), tip], [tip, point(head / 2, length - head)], [tip, point(-head / 2, length - head)]], { colour, width: 2.5 });
 }
 
+/** From a stage that is selected to the place where its falls go. */
+function belongLine(pen: Pen, feet: Point, zone: Box): void {
+  pen.line(middleOf(zone), add(feet, [0, LOOK_ARROW.height, 0]), { colour: COLOURS.zones.stage, width: 1.5, dash: BELONG_DASH });
+}
+
 export const spawnLayer: Layer = {
   id: 'spawns',
-  draw: (pen, { editor: { map, hidden } }) => {
-    for (const [key, thing] of thingsOf(map)) if (thing.kind === 'spawn' && !hidden.has(key)) lookArrow(pen, thing);
+  draw: (pen, { editor: { map, hidden, selection }, camera }) => {
+    let left = MOST_NAMES;
+    for (const [key, thing] of thingsOf(map)) {
+      if (thing.kind !== 'spawn' || hidden.has(key)) continue;
+      const { stage, item } = thing;
+      const isSelected = selection.has(key) || (stage !== undefined && selection.has(stage.id));
+      if (stage !== undefined && isSelected) belongLine(pen, item.at, stage);
+      const spot = camera.project(item.at);
+      if (!isSelected && (spot === null || !isOnCanvas(spot, camera.size) || left-- <= 0)) continue;
+      const middle = add(item.at, [0, LOOK_ARROW.height, 0]);
+      // As with names: a wall in front of it hides it.
+      if (!isSelected && !camera.isFlat && isCovered(map, camera.position, middle, (other) => hidden.has(other))) continue;
+      lookArrow(pen, thing);
+    }
   },
 };
 

@@ -6,10 +6,11 @@ import { fieldsOf, firstMessage, sharedValue, writeField } from '../../../lib/ed
 import type { FieldValue } from '../../../lib/editor/fields.types';
 import type { MapEditor } from '../../../lib/editor/map-editor';
 import { moveThing } from '../../../lib/editor/move-thing';
+import { stageOf } from '../../../lib/editor/stages';
 import { keyOf, nameOf, withThings } from '../../../lib/editor/things';
 import { el } from '../../../utils/dom';
 import { Form } from '../field/form.component';
-import { INSPECTOR_ACTIONS, INSPECTOR_TEXT, MOVE_BY, STAGE_ACTIONS } from './inspector.config';
+import { INSPECTOR_ACTIONS, INSPECTOR_TEXT, MOVE_BY, PLAY_STAGE, STAGE_ACTIONS } from './inspector.config';
 
 export interface InspectorHandlers {
   readonly onNote: (note: string | null) => void;
@@ -30,13 +31,15 @@ export class Inspector {
   private readonly title = el('h2', '');
   private readonly hint = el('p', 'ed-note');
   private readonly form: Form;
+  private readonly play: HTMLElement;
   private readonly order: HTMLElement;
 
   constructor(editor: MapEditor, { onNote, buttonFor }: InspectorHandlers) {
     this.editor = editor;
     this.form = new Form({ onChange: (path, value) => this.change(path, value), stepOf: () => editor.grid, onNote });
+    this.play = el('div', 'ed-actions', buttonFor(PLAY_STAGE.command, PLAY_STAGE.name));
     this.order = el('div', 'ed-actions', ...STAGE_ACTIONS.map(({ command, name }) => buttonFor(command, name)));
-    this.root = el('section', 'ed-panel ed-inspector', this.title, this.hint, this.form.root, this.order, el('div', 'ed-actions', ...INSPECTOR_ACTIONS.map(({ command, name }) => buttonFor(command, name))));
+    this.root = el('section', 'ed-panel ed-inspector', this.title, this.hint, this.form.root, this.play, this.order, el('div', 'ed-actions', ...INSPECTOR_ACTIONS.map(({ command, name }) => buttonFor(command, name))));
     this.root.setAttribute('aria-label', INSPECTOR_TEXT.title);
   }
 
@@ -50,6 +53,7 @@ export class Inspector {
     this.title.textContent = isOne ? nameOf(first) : INSPECTOR_TEXT.several(things.length);
     this.hint.textContent = isOne ? null : fields.length === 0 ? INSPECTOR_TEXT.nothingShared : INSPECTOR_TEXT.shared;
     this.hint.hidden = isOne;
+    this.play.hidden = stageOf(things) === null;
     this.order.hidden = !(isOne && first.kind === 'zone' && first.item.type === 'stage');
     this.form.show([...fields, MOVE_BY], (path) => (path.startsWith(`${MOVE_BY.path}.`) ? undefined : sharedValue(things, path)), [...this.editor.selection].join(' '));
   }

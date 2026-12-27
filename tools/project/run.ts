@@ -12,7 +12,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
 import { launch } from '../browsers/launch.ts';
-import { ADDRESS, BOARD_ADDRESSES, BROWSER_ARGS, COMMAND_TIMEOUT, EDITING_TRACES, FIRST_PORT, MANAGERS, NEEDED_MANAGER, PAGE_TIMEOUT, PORTS_EACH } from './project.config.ts';
+import { ADDRESS, BOARD_ADDRESSES, BROWSER_ARGS, COMMAND_TIMEOUT, COPY_ID, EDITING_TRACES, FIRST_PORT, MANAGERS, NEEDED_MANAGER, PAGE_TIMEOUT, PORTS_EACH } from './project.config.ts';
 
 type Manager = (typeof MANAGERS)[number];
 
@@ -161,8 +161,22 @@ async function checkEditing(browser: Browser, project: string, port: number, id:
     await problems.waitFor({ state: 'hidden' });
 
     await page.keyboard.press('F2');
-    await page.waitForURL(/\?play$/);
+    await page.waitForURL(new RegExp(`\\?play#${id}$`));
     await page.locator('.cs-movement-course h1').waitFor();
+    await page.keyboard.press('F2');
+    await page.getByRole('button', { name: 'Maps', exact: true }).click();
+    await page.getByRole('button', { name: /^Copy / }).click();
+    await page.waitForURL(new RegExp(`#${COPY_ID}$`));
+    await page.keyboard.press('F2');
+    await page.waitForURL(new RegExp(`\\?play#${COPY_ID}$`));
+    await page.keyboard.press('F2');
+    await page.waitForURL(new RegExp(`/#${COPY_ID}$`));
+    await page.getByRole('button', { name: 'Maps', exact: true }).click();
+    await page.getByRole('button', { name: /^Delete .* copy$/ }).click();
+    await page.getByRole('button', { name: 'Delete it' }).click();
+    await page.waitForURL(new RegExp(`#${id}$`));
+    assert.deepEqual((await readdir(join(project, 'maps'))).toSorted(), ['.trash', `${id}.json`]);
+    assert.equal((await readdir(join(project, 'maps', '.trash'))).length, 1);
     // What the browser says about the answers that were refused on purpose.
     assert.deepEqual(errors.filter((text) => !/status of (?:409|422)/.test(text)), []);
     await page.close();
@@ -208,7 +222,7 @@ try {
   const tarball = join(base, (await readdir(base)).find((name) => name.endsWith('.tgz')) ?? '');
   done('packed');
   // Machines of a CI often have Chrome and no browser of Playwright.
-  browser = await launch(chromium, BROWSER_ARGS).catch(() => chromium.launch({ channel: 'chrome', args: BROWSER_ARGS }));
+  browser = await chromium.launch({ channel: 'chromium', args: BROWSER_ARGS }).catch(() => launch(chromium, BROWSER_ARGS)).catch(() => chromium.launch({ channel: 'chrome', args: BROWSER_ARGS }));
   const shared = browser;
   const managers = MANAGERS.filter((name) => name === NEEDED_MANAGER || spawnSync(name, ['--version'], { shell: isWindows }).status === 0);
   await Promise.all(managers.map((name, index) => checkManager(name, tarball, base, shared, FIRST_PORT + index * PORTS_EACH)));

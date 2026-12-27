@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 /** Everything that decides how a run goes. It also has to run in Node. */
-const SOURCES = import.meta.glob<string>(['../{geometry,hub,map,room,sandbox}/**/*.ts', '!../**/*.test.ts'], {
+const SOURCES = import.meta.glob<string>(['../{geometry,hub,map,map-file,room,sandbox}/**/*.ts', '!../**/*.test.ts'], {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -13,7 +13,7 @@ const SOURCES = import.meta.glob<string>(['../{geometry,hub,map,room,sandbox}/**
  */
 const ENGINE_DEPENDENT = /Math\.(a?sinh?|a?cosh?|tanh?|exp|expm1|log\w*|pow|cbrt|hypot)\(/;
 const LEAST_FILES = 30;
-const ALLOWED_IMPORT = /^(@unsurf\/cs-movement|\.\/[\w.-]+|\.\.\/(geometry|hub|map|room|sandbox)\/[\w.-]+)$/;
+const ALLOWED_IMPORT = /^(@unsurf\/cs-movement|zod|@noble\/hashes\/[\w.-]+|\.\/[\w.-]+|\.\.\/(geometry|hub|map|map-file|room|sandbox)\/[\w.-]+)$/;
 
 const files = Object.entries(SOURCES);
 

@@ -11,10 +11,12 @@ import { MouseLook } from '../input/mouse-look';
 import { FixedLoop } from '../loop/fixed-loop';
 import type { BuiltRoom } from '../map/map.types';
 import { layMap } from '../map-file/lay-map';
+import { mapHash } from '../map-file/map-hash';
 import type { MapFile } from '../map-file/map-file.types';
 import type { Stage } from '../render/stage';
 import type { View } from '../render/stage.types';
 import { LiveRun } from '../replay/live-run';
+import type { Replay } from '../replay/replay.types';
 import type { RunState, ScoreEvent } from '../sandbox/sandbox.types';
 import { loadSaved } from '../storage/storage';
 import type { PersonalSettings } from '../storage/storage';
@@ -22,7 +24,7 @@ import type { Point } from '../geometry/geometry.types';
 import { FIRST_STAGE } from '../editor/editor.config';
 import { stagesOf } from '../editor/stages';
 import { feetBelow } from './play-spot';
-import { PLAY_KEY, PLAY_TEXT } from './playtest.config';
+import { NO_BEST, PLAY_KEY, PLAY_TEXT } from './playtest.config';
 
 /** Where a player starts who does not start at the spawn: under a camera, or in a stage by its id. */
 export type PlayStart = PlayFrom | { readonly stage: string };
@@ -41,14 +43,14 @@ export interface PlaytestOptions {
   readonly id: string;
   /** Null for the spawn. */
   readonly from: PlayStart | null;
+  /** Someone went all the way from the spawn of the map to its finish. */
+  readonly onFinish: (room: BuiltRoom, replay: Replay) => void;
   readonly onEnd: () => void;
 }
 
-const NO_BEST = { any: undefined, pro: undefined } as const;
-
 /**
  * The game in the middle of the editor: the same sandbox, input and HUD, in one map as it is right now.
- * Nothing of a run is kept. It is over when someone presses P or Esc, and is of no use after that.
+ * A run from the spawn to the finish is handed on. It is over when someone presses P or Esc, and is of no use after that.
  */
 export class Playtest {
   private readonly options: PlaytestOptions;
@@ -70,7 +72,7 @@ export class Playtest {
 
   constructor(options: PlaytestOptions) {
     this.options = options;
-    const { stage, parent, map, id, from } = options;
+    const { stage, parent, map, id, from, onFinish } = options;
     const built = layMap(map, id);
     const spot = from === null || 'stage' in from ? null : from;
     const feet = spot === null ? null : feetBelow(built, spot.at);
@@ -82,12 +84,13 @@ export class Playtest {
       spawn: stageSpawn ?? (spot === null || feet === null ? built.spawn : { at: feet, yaw: spot.yaw, pitch: spot.pitch }),
     };
     const course = { rooms: [room] };
+    const hash = from === null ? mapHash(room) : undefined;
     stage.setMap(course);
     this.live = new LiveRun({
       map: course,
       hands: this.personal,
-      // Without a hash no run is kept: the map can be another one in a minute.
-      hashOf: () => undefined,
+      // Without a hash there is no replay, and whoever began somewhere else has not done the whole map.
+      hashOf: () => hash,
       events: {
         onReset: () => {
           this.beginInStage();
@@ -95,6 +98,7 @@ export class Playtest {
         },
         onStage: (number, seconds) => this.hud.announce(stageReached(number, seconds)),
         onScore: (event) => this.showScore(event),
+        onReplay: (replay) => onFinish(room, replay),
         onUnkept: (event) => this.showScore(event),
         onCheckpoint: (worked) => {
           if (worked) this.hud.checkpoints.lightCheckpoint();

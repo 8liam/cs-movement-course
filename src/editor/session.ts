@@ -5,13 +5,17 @@ import { Drafts } from '../lib/editor/drafts';
 import type { Draft } from '../lib/editor/drafts';
 import { MapShelf } from '../lib/editor/map-shelf';
 import type { ShelfResult } from '../lib/editor/map-shelf';
+import { threadsFor } from '../lib/editor/person-check';
+import type { CheckSurroundings, LoadChecker } from '../lib/editor/person-check.types';
 import type { MapFile } from '../lib/map-file/map-file.types';
 import { readMap } from '../lib/map-file/read-map';
 import { writeMap } from '../lib/map-file/write-map';
 import type { MapStore, StoreFailure, StoredMap } from '../lib/map-store/map-store.types';
+import { loadSaved } from '../lib/storage/storage';
 import { button, el } from '../utils/dom';
 import { LOOK_AGAIN, SHELL_TEXT } from './editor.config';
 import type { EditorExtensions, MapDesk } from './extensions.types';
+import { EditorRuns } from './player-runs';
 import { Workspace } from './workspace';
 
 /** A storage of the browser that can be missing or forbidden. */
@@ -28,6 +32,14 @@ function whyNot(failure: StoreFailure, id: string): string {
   return failure.reason === 'exists' ? `There is a map "${id}" already.` : SHELL_TEXT.offline;
 }
 
+export interface SessionOptions {
+  readonly root: HTMLElement;
+  readonly store: MapStore;
+  readonly extensions: EditorExtensions;
+  readonly loadChecker: LoadChecker | null;
+  readonly onOpen?: (id: string | null) => void;
+}
+
 /** Decides what the page shows: a map, the text of a broken one, or how to make the first. */
 export class Session {
   private readonly root: HTMLElement;
@@ -36,6 +48,9 @@ export class Session {
   private readonly onOpen: (id: string | null) => void;
   private readonly drafts = browserDrafts();
   private readonly shelf: MapShelf;
+  private readonly runs = new EditorRuns();
+  /** What is known about any map stays while the page is open. */
+  private readonly around: CheckSurroundings;
   private readonly desk: MapDesk;
   /** One map after the other is opened, copied or deleted. */
   private isBusy = false;
@@ -44,11 +59,12 @@ export class Session {
   private isDisposed = false;
   workspace: Workspace | null = null;
 
-  constructor(root: HTMLElement, store: MapStore, extensions: EditorExtensions, onOpen: (id: string | null) => void = () => undefined) {
+  constructor({ root, store, extensions, loadChecker, onOpen = () => undefined }: SessionOptions) {
     this.root = root;
     this.store = store;
     this.extensions = extensions;
     this.onOpen = onOpen;
+    this.around = { loadChecker, runs: this.runs, memory: new Map(), threads: threadsFor(navigator.hardwareConcurrency), tickRate: () => loadSaved().personal.tickRate };
     this.shelf = new MapShelf(store);
     this.desk = {
       list: () => this.shelf.list(),
@@ -155,8 +171,8 @@ export class Session {
   private showMap(file: StoredMap, map: MapFile, draft: MapFile | null): void {
     this.clear();
     if (this.isDisposed) return;
-    const { root, store, drafts, extensions } = this;
-    const workspace = new Workspace({ root, store, maps: this.desk, drafts, file, map, draft: draft === map ? { ...map } : draft, extensions });
+    const { root, store, drafts, extensions, around, runs } = this;
+    const workspace = new Workspace({ root, store, maps: this.desk, drafts, file, map, draft: draft === map ? { ...map } : draft, extensions, around, runs });
     this.workspace = workspace;
     this.close = () => workspace.dispose();
     this.onOpen(file.id);

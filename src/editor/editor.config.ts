@@ -31,6 +31,8 @@ export const SHELL_TEXT = {
   tookFile: 'The file was changed outside. This is the new one, and undo gives back the last.',
   fileBroken: 'The file was changed outside and has errors now, so it stays as it was here.',
 
+  noRun: 'This run can not be shown.',
+
   busy: 'One moment, the last thing is not done yet.',
   notSaved: 'This map could not be saved, so it stays open. Click the state of saving at the top to see why.',
   remove: (id: string) => `Delete the map "${id}"?`,
@@ -38,5 +40,7 @@ export const SHELL_TEXT = {
   removeIt: 'Delete it',
   keepIt: 'Keep it',
 } as const;
+/** The id of the panel that answers "Can it be done?". */
+export const CHECK_PANEL = 'check';
 /** Milliseconds between looking whether a map without a file in it is there again. */
 export const LOOK_AGAIN = 3000;

@@ -1,3 +1,4 @@
+import type { LoadChecker } from '../lib/editor/person-check.types';
 import type { MapStore } from '../lib/map-store/map-store.types';
 
 export interface EditorOptions {
@@ -5,6 +6,8 @@ export interface EditorOptions {
   /** The id of the map to open. Without it there is none yet. */
   readonly open?: string;
   readonly parent?: HTMLElement;
+  /** Gets what answers "Can a person do it?". Without it that is the one of this package, and with null there is none. */
+  readonly loadChecker?: LoadChecker | null;
   /** Another map is on the page, or none (null) while there is no map. */
   readonly onOpen?: (id: string | null) => void;
 }

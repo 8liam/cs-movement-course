@@ -4,12 +4,15 @@ import '../client/client.css';
 import './editor.css';
 import { el } from '../utils/dom';
 import type { EditorOptions } from '../workshop/editor.types';
+import { LOAD_CHECKER } from './checker';
 import { EDITOR_CLASSES, EDITOR_FONTS, SHELL_TEXT } from './editor.config';
 import { EXTENSIONS } from './extensions';
 import { Session } from './session';
 import type { Workspace } from './workspace';
 
 export type { EditorOptions } from '../workshop/editor.types';
+export type { Checker } from '../check/check.types';
+export type { LoadChecker } from '../lib/editor/person-check.types';
 export type { MapEntry, MapStore, Revision, StoreFailure, StoreResult, StoredMap } from '../lib/map-store/map-store.types';
 export { memoryStore } from '../lib/map-store/memory-store';
 export type { MemoryStore, MemoryStoreOptions } from '../lib/map-store/memory-store';
@@ -25,10 +28,10 @@ export interface Editor {
  * Puts the editor on the page and opens a map of the store: the one with the id `open`, or the first. When
  * there is none, it asks what the first one should be. Changes are saved by themselves.
  */
-export async function startEditor({ store, open, onOpen, parent = document.body }: EditorOptions): Promise<Editor> {
+export async function startEditor({ store, open, onOpen, loadChecker = LOAD_CHECKER, parent = document.body }: EditorOptions): Promise<Editor> {
   const root = el('div', EDITOR_CLASSES);
   parent.append(root);
-  const session = new Session(root, store, EXTENSIONS, onOpen);
+  const session = new Session({ root, store, extensions: EXTENSIONS, loadChecker, ...(onOpen === undefined ? {} : { onOpen }) });
   const editor: Editor = {
     get workspace() {
       return session.workspace;

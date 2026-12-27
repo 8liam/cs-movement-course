@@ -1,5 +1,5 @@
 import type { MapFile, MapSpawn } from '../map-file/map-file.types';
-import { SPAWN_MARK } from './editor.config';
+import { FIRST_STAGE, SPAWN_MARK, THING_NAMES } from './editor.config';
 import type { Thing, ThingKey } from './editor.types';
 
 /** The name of the spawn of a map, or of that of a stage. */
@@ -20,9 +20,15 @@ export function thingsOf(map: MapFile): ReadonlyMap<ThingKey, Thing> {
   if (known !== undefined) return known;
   const things = new Map<ThingKey, Thing>([[spawnKey(), { kind: 'spawn', item: map.spawn }]]);
   for (const item of map.parts) things.set(item.id, { kind: 'part', item });
+  let number = FIRST_STAGE;
   for (const item of map.zones) {
-    things.set(item.id, { kind: 'zone', item });
-    if (item.type === 'stage') things.set(spawnKey(item.id), { kind: 'spawn', item: item.spawn, stage: item });
+    if (item.type !== 'stage') {
+      things.set(item.id, { kind: 'zone', item });
+      continue;
+    }
+    things.set(item.id, { kind: 'zone', item, number });
+    things.set(spawnKey(item.id), { kind: 'spawn', item: item.spawn, stage: item, number });
+    number++;
   }
   for (const item of map.signs) things.set(item.id, { kind: 'sign', item });
   INDEXES.set(map, things);
@@ -64,8 +70,12 @@ export function withThings(map: MapFile, changed: Iterable<Thing>): MapFile {
   return { ...map, spawn, parts: swap(map.parts, parts), zones: zoneList, signs: swap(map.signs, signs) };
 }
 
-/** What a person calls it. */
+/** What a person calls it. Stages and their spawns go by their number. */
 export function nameOf(thing: Thing): string {
-  if (thing.kind === 'spawn') return thing.stage === undefined ? 'Spawn' : `Spawn of ${thing.stage.name ?? thing.stage.id}`;
+  if (thing.kind === 'spawn') {
+    if (thing.stage === undefined) return THING_NAMES.spawn;
+    return thing.number === undefined ? THING_NAMES.spawnOf(thing.stage.id) : THING_NAMES.stageSpawn(thing.number);
+  }
+  if (thing.kind === 'zone' && thing.number !== undefined) return THING_NAMES.stage(thing.number, thing.item.name);
   return thing.item.name ?? thing.item.id;
 }

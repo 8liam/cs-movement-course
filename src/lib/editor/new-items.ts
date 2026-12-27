@@ -5,6 +5,7 @@ import type { Items } from './commands';
 import type { Axis } from './editor.types';
 import { minus, plus, snap, tidyPoint } from './exact';
 import { IdSource } from './new-id';
+import { spawnFor } from './stages';
 import { BEND_TURN, COLUMN_SIDES, HOLE_RIM, HULL_TAPER, NEW_SIZES, NEW_TEXT, STAIR_STEPS, ZONE_FIT, ZONE_SIZE } from './new-items.config';
 import type { NewKind } from './new-items.config';
 import { plainYaw, quartersOf } from './turn-thing';
@@ -124,12 +125,11 @@ function newPart(kind: Exclude<NewKind, 'start' | 'stage' | 'finish' | 'reset' |
   }
 }
 
-function newZone(type: 'start' | 'stage' | 'finish' | 'reset', landing: Landing, mode: MapFile['mode'], grid: number, ids: IdSource): MapZone {
-  if (type === 'reset') return { id: ids.next(type), type, ...boxAt(landing, NEW_SIZES[mode].reset, grid) };
+function newZone(type: 'start' | 'stage' | 'finish' | 'reset', landing: Landing, map: MapFile, grid: number, ids: IdSource): MapZone {
+  if (type === 'reset') return { id: ids.next(type), type, ...boxAt(landing, NEW_SIZES[map.mode].reset, grid) };
   const box = zoneBox(landing, grid);
   if (type !== 'stage') return { id: ids.keep(type), type, ...box };
-  const at: Point = [(box.min[0] + box.max[0]) / 2, box.min[1], (box.min[2] + box.max[2]) / 2];
-  return { id: ids.next(type), type, ...box, spawn: { at, yaw: quarterYaw(landing.yaw) } };
+  return { id: ids.next(type), type, ...box, spawn: spawnFor(map, box) };
 }
 
 function newSign(on: 'floor' | 'wall', landing: Landing, grid: number, ids: IdSource): MapSign {
@@ -155,7 +155,7 @@ export function newItem(map: MapFile, kind: NewKind, landing: Landing, grid: num
     case 'stage':
     case 'finish':
     case 'reset':
-      return { ...NO_ITEMS, zones: [newZone(kind, landing, map.mode, grid, ids)] };
+      return { ...NO_ITEMS, zones: [newZone(kind, landing, map, grid, ids)] };
     case 'floor-sign':
     case 'wall-sign':
       return { ...NO_ITEMS, signs: [newSign(kind === 'floor-sign' ? 'floor' : 'wall', landing, grid, ids)] };

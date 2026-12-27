@@ -7,16 +7,18 @@ import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
 import { launch } from '../browsers/launch.ts';
-import { ADDRESS, BOARD_ADDRESSES, BROWSER_ARGS, COMMAND_TIMEOUT, COPY_ID, EDITING_TRACES, FIRST_PORT, MANAGERS, NEEDED_MANAGER, PAGE_TIMEOUT, PORTS_EACH } from './project.config.ts';
+import { ADDRESS, BOARD_ADDRESSES, BROWSER_ARGS, CHECKED_MAPS, CHECK_PATIENCE, CHECK_THREADS, COMMAND_TIMEOUT, COPY_ID, EDITING_TRACES, EDITOR_IMPORT, FIRST_PORT, MANAGERS, NEEDED_MANAGER, PAGE_SCRIPT, PAGE_TIMEOUT, PORTS_EACH } from './project.config.ts';
 
 type Manager = (typeof MANAGERS)[number];
 
 const startedAt = performance.now();
+const FIXTURES = resolve(import.meta.dirname, '../../fixtures/maps');
 const isWindows = process.platform === 'win32';
 
 function done(what: string): void {
@@ -54,7 +56,7 @@ async function serve(project: string, task: 'dev' | 'preview', port: number): Pr
   const ended = new Promise<void>((settle) => child.once('close', () => settle()));
   let output = '';
   const url = await new Promise<string>((settle, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${task} printed no address:\n${output}`)), PAGE_TIMEOUT);
+    const timer = globalThis.setTimeout(() => reject(new Error(`${task} printed no address:\n${output}`)), PAGE_TIMEOUT);
     const read = (chunk: Buffer): void => {
       output += stripVTControlCharacters(chunk.toString('utf8'));
       const [address] = ADDRESS.exec(output) ?? [];
@@ -186,6 +188,59 @@ async function checkEditing(browser: Browser, project: string, port: number, id:
   }
 }
 
+/** The command, on maps of three kinds. */
+async function checkCommand(project: string, cwd: string): Promise<void> {
+  await mkdir(cwd);
+  await cp(FIXTURES, join(cwd, 'maps'), { recursive: true, filter: (path) => !path.endsWith('.json') || CHECKED_MAPS.some((id) => path.endsWith(`${sep}${id}.json`)) });
+  const cli = join(project, 'node_modules', 'cs-movement-course', 'dist', 'cli.js');
+  const output = await must(process.execPath, [cli, 'check', '--threads', CHECK_THREADS, '--patience', CHECK_PATIENCE, '--save'], cwd);
+  assert.equal(output.match(/Found a run of/g)?.length, CHECKED_MAPS.length, output);
+  assert.match(output, /proves that a run within the limits of a hand exists/);
+  assert.deepEqual((await readdir(cwd)).toSorted(), ['maps', ...CHECKED_MAPS.map((id) => `${id}.replay.json`)].toSorted());
+}
+
+/** The same in workers of the page that the editor is on. */
+async function checkInPage(browser: Browser, project: string, port: number): Promise<void> {
+  const server = await serve(project, 'dev', port);
+  try {
+    const { page, errors } = await open(browser, server.url);
+    await page.waitForFunction('window.workshop !== undefined');
+    let loads = 0;
+    page.on('load', () => loads++);
+    const workers = new Set<string>();
+    page.on('worker', (worker) => workers.add(worker.url()));
+    const module = EDITOR_IMPORT.exec(await (await page.request.get(`${server.url}${PAGE_SCRIPT}`)).text())?.[1] ?? null;
+    assert.ok(module !== null, 'The page does not import the editor.');
+    for (const id of CHECKED_MAPS) {
+      const map = await readFile(join(FIXTURES, `${id}.json`), 'utf8');
+      const answer: unknown = await page.evaluate(`(async () => {
+        const { createBrowserChecker } = await import(${JSON.stringify(module)});
+        const { kind, proof } = await createBrowserChecker()({ map: ${map}, tickRate: 64, seed: 1, patience: ${CHECK_PATIENCE}, measures: false, threads: ${CHECK_THREADS} });
+        return kind + ' ' + (proof?.ticks > 0);
+      })()`);
+      assert.equal(answer, 'proven true', id);
+    }
+    assert.ok(workers.size > 0, 'No worker was started.');
+    const stopped: unknown = await page.evaluate(`(async () => {
+      const { createBrowserChecker } = await import(${JSON.stringify(module)});
+      const stop = new AbortController();
+      const map = ${await readFile(join(FIXTURES, 'kz-hard.json'), 'utf8')};
+      return createBrowserChecker()({ map, tickRate: 64, seed: 1, patience: ${CHECK_PATIENCE}, measures: false, threads: ${CHECK_THREADS} }, { signal: stop.signal, onProgress: () => stop.abort() })
+        .then(({ kind }) => kind, ({ name }) => name);
+    })()`);
+    assert.equal(stopped, 'AbortError');
+    // The browser tells the script about their end a little later.
+    for (const until = performance.now() + PAGE_TIMEOUT; page.workers().length > 0 && performance.now() < until; ) await setTimeout(50);
+    assert.equal(page.workers().length, 0, 'A worker is still there.');
+    // Vite loads a page again when it finds a package too late.
+    assert.equal(loads, 0, 'The page was loaded again.');
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally {
+    await server.stop();
+  }
+}
+
 async function makeProject(manager: Manager, tarball: string, cwd: string, name: string, more: readonly string[]): Promise<string> {
   const start = manager === 'npm' ? ['exec', '--yes', `--package=${tarball}`, '--', 'cs-movement-course'] : [`--package=${tarball}`, 'dlx', 'cs-movement-course'];
   const output = await must(manager, [...start, name, ...more], cwd, { CS_MOVEMENT_COURSE_PACKAGE: tarball });
@@ -204,6 +259,13 @@ async function checkManager(manager: Manager, tarball: string, base: string, bro
   done(`${manager}: built it, without the editor in it, and it opens`);
   await checkEditing(browser, project, firstPort + 1, 'my-map');
   done(`${manager}: edited it: saved, broke, repaired and played a map`);
+
+  if (manager === NEEDED_MANAGER) {
+    await checkCommand(project, join(cwd, 'checked'));
+    done(`${manager}: the command proved ${CHECKED_MAPS.join(', ')}`);
+  }
+  await checkInPage(browser, project, firstPort + 3);
+  done(`${manager}: workers of the page proved them too`);
 
   await cp(join(project, 'maps', 'my-map.json'), join(project, 'maps', 'second.json'));
   await must(manager, ['run', 'build'], project);

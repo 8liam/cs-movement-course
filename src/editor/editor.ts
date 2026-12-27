@@ -9,6 +9,8 @@ import { EXTENSIONS } from './extensions';
 import { Session } from './session';
 import type { Workspace } from './workspace';
 
+export { createBrowserChecker } from '../check/browser-checker';
+export type { CheckAnswer, CheckOptions, CheckProgress, CheckRequest, Checker } from '../check/check.types';
 export type { EditorOptions } from '../workshop/editor.types';
 export type { MapEntry, MapStore, Revision, StoreFailure, StoreResult, StoredMap } from '../lib/map-store/map-store.types';
 export { memoryStore } from '../lib/map-store/memory-store';

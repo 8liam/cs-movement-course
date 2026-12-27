@@ -8,13 +8,13 @@ import { makeTestFolder } from '../lib/testing/dev-project';
 import type { TestFolder } from '../lib/testing/dev-project';
 import { mapWith } from '../lib/testing/map-files';
 import { course } from './vite';
-import { EDITOR_MODULE, GAME_MODULE, WORKSHOP_MODULE } from './vite.config';
+import { CHECK_MODULE, EDITOR_MODULE, GAME_MODULE, WORKSHOP_MODULE } from './vite.config';
 
 const SOURCE = resolve('src');
 /** What only the page of the development server may have. */
 const EDITING = /^(?:workshop|editor|vite|cli|components\/editor|lib\/(?:editor|editor-view|map-store|map-folder))\//;
 /** Texts that stay in the code when it is made small. */
-const TRACES = [MAPS_ENDPOINT, TOKEN_HEADER, ...Object.values(STORE_EVENTS), WORKSHOP_MODULE, EDITOR_MODULE];
+const TRACES = [MAPS_ENDPOINT, TOKEN_HEADER, ...Object.values(STORE_EVENTS), WORKSHOP_MODULE, EDITOR_MODULE, CHECK_MODULE];
 
 let folder: TestFolder;
 

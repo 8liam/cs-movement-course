@@ -28,6 +28,10 @@
       "types": "./dist/client.d.ts",
       "default": "./dist/client.js"
     },
+    "./board": {
+      "types": "./dist/board.d.ts",
+      "default": "./dist/board.js"
+    },
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"

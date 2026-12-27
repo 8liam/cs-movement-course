@@ -1,0 +1,109 @@
+import * as z from 'zod/mini';
+import { ID_PATTERN, LIMITS } from '../lib/map-file/map-file.config';
+import {
+  BOARD_LIMITS,
+  BOARD_VERSION,
+  DAY_PATTERN,
+  HASH_PATTERN,
+  LIST_IDS,
+  LOGIN_PATTERN,
+  RUN_PATTERN,
+  TICK_RATES,
+} from './board-file.config';
+
+/** Whole numbers from GitHub: the id of a person, the number of an issue. */
+export const numberSchema = z.int().check(z.gte(1));
+export const hashSchema = z.string().check(z.regex(HASH_PATTERN));
+export const mapIdSchema = z.string().check(z.maxLength(LIMITS.id), z.regex(ID_PATTERN));
+export const listIdSchema = z.enum(LIST_IDS);
+export type ListId = z.infer<typeof listIdSchema>;
+
+export const personSchema = z.object({
+  /** Stays when somebody changes their name, so it decides whose run it is. */
+  id: numberSchema,
+  login: z.string().check(z.maxLength(BOARD_LIMITS.login), z.regex(LOGIN_PATTERN)),
+});
+export type Person = z.infer<typeof personSchema>;
+
+const countSchema = z.int().check(z.gte(0), z.lte(BOARD_LIMITS.ticks));
+const daySchema = z.string().check(z.regex(DAY_PATTERN));
+
+/** What a list says about a run. */
+export const entrySchema = z.object({
+  user: personSchema,
+  /** The official time: the clock in ticks. */
+  ticks: z.int().check(z.gte(1), z.lte(BOARD_LIMITS.ticks)),
+  falls: countSchema,
+  teleports: countSchema,
+  /** The issue that the run came with. */
+  issue: numberSchema,
+  /** The day it was stored, in UTC. */
+  day: daySchema,
+});
+export type BoardEntry = z.infer<typeof entrySchema>;
+
+const listSchema = z.object({
+  /** All people in the list, also those who are not shown. */
+  count: z.int().check(z.gte(0)),
+  runs: z.array(entrySchema).check(z.maxLength(BOARD_LIMITS.shown)),
+});
+
+export const boardSchema = z.object({
+  version: z.literal(BOARD_VERSION),
+  map: mapIdSchema,
+  hash: hashSchema,
+  physics: z.string().check(z.minLength(1), z.maxLength(BOARD_LIMITS.version)),
+  rules: z.int().check(z.gte(1)),
+  /** Closed boards belong to an older version of the map or of the game. They stay, and take no more runs. */
+  isOpen: z.boolean(),
+  note: z.string().check(z.maxLength(BOARD_LIMITS.note)),
+  lists: z.object({ '64': listSchema, '128': listSchema, '64-teleports': listSchema, '128-teleports': listSchema }),
+});
+export type Board = z.infer<typeof boardSchema>;
+
+/** What a judged run is, apart from who made it. */
+export const judgedSchema = z.object({
+  map: mapIdSchema,
+  hash: hashSchema,
+  tickRate: z.union(TICK_RATES.map((rate) => z.literal(rate))),
+  ticks: entrySchema.shape.ticks,
+  falls: countSchema,
+  teleports: countSchema,
+  /** Over the decoded ticks. The same run written as other text has the same print. */
+  print: hashSchema,
+  /** What `encodeReplay` gave. */
+  data: z.string().check(z.maxLength(BOARD_LIMITS.run), z.regex(RUN_PATTERN)),
+});
+export type JudgedRun = z.infer<typeof judgedSchema>;
+
+/** The best run of one person in one list. */
+export const runFileSchema = z.object({
+  version: z.literal(BOARD_VERSION),
+  user: personSchema,
+  issue: numberSchema,
+  day: daySchema,
+  ...judgedSchema.shape,
+});
+export type RunFile = z.infer<typeof runFileSchema>;
+
+/** How many runs of a person were stored on their last day. */
+export const personFileSchema = z.object({
+  version: z.literal(BOARD_VERSION),
+  day: daySchema,
+  stored: z.int().check(z.gte(0)),
+});
+export type PersonFile = z.infer<typeof personFileSchema>;
+
+/** The list a run belongs to. */
+export function listOf({ tickRate, teleports }: Pick<JudgedRun, 'tickRate' | 'teleports'>): ListId {
+  return teleports === 0 ? `${tickRate}` : `${tickRate}-teleports`;
+}
+
+export function tickRateOf(list: ListId): (typeof TICK_RATES)[number] {
+  return list === '64' || list === '64-teleports' ? 64 : 128;
+}
+
+/** The text of any file here, so that a change to one run is a small change to a file. */
+export function fileText(content: Board | RunFile | PersonFile): string {
+  return `${JSON.stringify(content, null, 2)}\n`;
+}

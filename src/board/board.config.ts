@@ -1,0 +1,84 @@
+import type { JudgeProblem, ReplayProblem } from '../lib/replay/replay.config';
+import { BOARD_LIMITS } from './board-file.config';
+
+export const RESULT_VERSION = 1;
+
+/** The labels of the two fields, as the form of the board repository writes them into an issue. */
+export const FORM_FIELDS = { map: '### Map', run: '### Run' } as const;
+
+/** Why a run gets no place, apart from what `decodeReplay` and `judgeRun` say. */
+const OWN_REFUSALS = {
+  'too-big': `This is too big for a run. A run here has at most ${BOARD_LIMITS.run} characters and ${BOARD_LIMITS.ticks} ticks.`,
+  'no-form': 'This is not a run. Use the button "Submit" in the game, paste the run into the form, and change nothing in it.',
+  'no-map': 'There is no map with this name here.',
+  'no-board': 'The board of this map takes no runs at the moment. It is made a few minutes after a map arrives.',
+  'too-many': `You have ${BOARD_LIMITS.storedPerDay} new runs on the boards today. Come back tomorrow (UTC).`,
+  'same-run': 'This run is on the board already.',
+  slower: 'You have a run on this board that is as fast or faster.',
+  failed: 'The check did not come to an end. That may not be the fault of your run. This issue stays open until a maintainer has looked at it.',
+} as const;
+
+const REPLAY_REFUSALS = {
+  broken: 'The run is damaged and can not be read. Copy it from the game again, and paste all of it.',
+  'too-long': 'This run is too long for a board.',
+  'newer-version': 'This run was made by a newer version of the game than the one that checks runs here.',
+  'other-map': 'This run belongs to another map, or to another version of this one.',
+  'other-physics': 'This run was made with another version of the physics than the one that checks runs here.',
+} as const satisfies Record<Exclude<ReplayProblem, 'too-big'>, string>;
+
+const JUDGE_REFUSALS = {
+  'own-movement': 'This run was played with other movement settings than those of the map.',
+  sensitivity: 'This run has a sensitivity that the game does not offer.',
+  'no-clock': 'This map has no clock, so it has no board.',
+  'no-checkpoints': 'This run uses checkpoints, and this map has none.',
+  'two-commands': 'This run sets a checkpoint and teleports in the same tick. The game never does that.',
+  'no-finish': 'The keys of this run do not lead to the finish.',
+  'left-over': 'This run goes on after the finish.',
+} as const satisfies Record<Exclude<JudgeProblem, keyof typeof REPLAY_REFUSALS>, string>;
+
+/** Every sentence that a refused run can be answered with. Nothing from the issue is ever put into one. */
+export const REFUSALS = { ...OWN_REFUSALS, ...REPLAY_REFUSALS, ...JUDGE_REFUSALS } as const;
+export type Refusal = keyof typeof REFUSALS;
+
+export const ANSWERS = {
+  stored:
+    'This run is on the board. The game shows it after about five minutes.\n\nIt was played again from its keys, and they lead to the finish. That does not prove that a person pressed them.',
+  again: 'To try again, edit this issue or open a new one from the game.',
+} as const;
+
+export const CHANGE_LIMITS = {
+  /** Files in one pull request. */
+  files: 20,
+  /** Said about one file. A broken map can have thousands. */
+  messages: 20,
+  /** Characters of a name of a file in the log. */
+  name: 120,
+  /** Characters of one message in the log. */
+  message: 600,
+} as const;
+
+/** A plain file in git. Others are links, programs and repositories in repositories. */
+export const PLAIN_MODE = '100644';
+
+export const CHANGE_TEXT = {
+  tooMany: (count: number) => `This changes ${count} files. ${CHANGE_LIMITS.files} is the most in one pull request.`,
+  nothing: 'This changes nothing.',
+  notMap: 'Only files in maps/ with a name like my-map.json may be changed: lower case letters, digits and hyphens. A maintainer can still merge this by hand.',
+  removed: 'This takes a map away or gives it another name. A maintainer has to do that by hand.',
+  mode: 'This is not a plain file.',
+  size: (bytes: number, most: number) => `The file has ${bytes} bytes, and a map can have ${most}.`,
+  encoding: 'The file is not UTF-8 text.',
+  noClock: 'The map needs a start and a finish. Without them there is no clock, and so no board.',
+  sameMap: (id: string) => `This is the same map as ${id}, down to the last number, so both would share a board.`,
+  more: (count: number) => `And ${count} more.`,
+  newMap: 'A new map.',
+  newBoard: 'This map is here already and now plays in another way. It gets a new, empty board, and the old one is closed.',
+  sameBoard: 'This map is here already and plays as before. It keeps its board.',
+  good: 'These maps can be merged. Play them first: this check does not know whether a map is any good or whose it is.',
+  bad: 'This can not be merged as it is.',
+} as const;
+
+export const SYNC_TEXT = {
+  noClock: (id: string) => `${id} has no clock, so it gets no board.`,
+  shared: (id: string, other: string) => `${id} is the same map as ${other}, so they share a board.`,
+} as const;

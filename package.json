@@ -54,6 +54,7 @@
     "test": "vitest run",
     "browsers": "node tools/browsers/run.ts",
     "e2e:project": "node tools/project/run.ts",
+    "e2e:editor": "node tools/editor-tour/run.ts",
     "prepack": "npm run build"
   },
   "dependencies": {

@@ -19,7 +19,7 @@ const CLOSED = mapWith({ parts: [{ id: 'wall', type: 'block', min: [-256, 0, -10
 let bundle: CheckBundle;
 beforeAll(async () => {
   bundle = await bundleCheck();
-}, 30_000);
+});
 afterAll(() => bundle.remove());
 
 describe('a check in real threads', () => {
@@ -39,18 +39,18 @@ describe('a check in real threads', () => {
     // The same run given back is a proof by itself.
     const again = await createNodeChecker(bundle.thread)({ ...REQUEST, map, threads: 1, patience: 0, run: answer.proof.replay });
     expect(again).toEqual(answer);
-  }, 30_000);
+  });
 
   it('says where it got stuck when it finds nothing', async () => {
     const answer = await createNodeChecker(bundle.thread)({ ...REQUEST, map: CLOSED, threads: 2, patience: 1 });
     expect(answer).toMatchObject({ kind: 'open', stuck: [{ stage: 0 }] });
-  }, 20_000);
+  });
 
   it('refuses a map without a finish, and a run of another map', async () => {
     const check = createNodeChecker(bundle.thread);
     expect(await check({ ...REQUEST, threads: 1, map: { ...CLOSED, zones: CLOSED.zones.slice(0, 1) } })).toMatchObject({ kind: 'refused' });
     expect(await check({ ...REQUEST, threads: 1, map: CLOSED, run: 'abc' })).toMatchObject({ kind: 'refused', message: expect.stringContaining('The run can not be used') });
-  }, 20_000);
+  });
 });
 
 /** Threads that never answer, counted. */
@@ -77,7 +77,7 @@ describe('stopping a check', () => {
     const checking = createNodeChecker(bundle.thread)({ ...REQUEST, map: CLOSED, patience: 60 }, { signal: stop.signal, onProgress: () => stop.abort() });
     await expect(checking).rejects.toMatchObject({ name: 'AbortError' });
     expect(process.getActiveResourcesInfo().filter((name) => name === 'MessagePort').length).toBe(before);
-  }, 20_000);
+  });
 
   it('closes threads that never said a word', async () => {
     const { open, alive } = silentThreads();

@@ -10,7 +10,7 @@ You need [Node](https://nodejs.org) 22.18 or newer, git, and a computer with a m
 npx github:8liam/cs-movement-course my-map --package github:8liam/cs-movement-course
 ```
 
-It asks which kind of map you want, makes the folder `my-map` and installs what it needs. The package is not on npm yet, so this takes it from GitHub. Once it is there, `npx cs-movement-course my-map` does the same.
+It asks which kind of map you want, makes the folder `my-map` and installs what it needs. The package is not on npm yet, so this takes it from GitHub. Once it is there, `npx cs-movement-course my-map` does the same. npm may warn about an install script: that is the package, which is built while it is installed.
 
 ## 2. Build your map
 
@@ -26,7 +26,7 @@ Open the address it prints. You are in the editor, in a small map that already w
 - **P** plays the map from the spawn, and P again brings you back. The button "Keys" lists all other keys.
 - Every change is saved by itself, in `maps/my-map.json`.
 
-[docs/editor.md](docs/editor.md) has more about the editor.
+The [guide to the editor](docs/editor.md) shows the rest, from ramps that join exactly to stages.
 
 ## 3. Find out if it can be done
 
@@ -44,7 +44,7 @@ Press **B** in the editor, then "Check it". A bot looks for a way from the spawn
 
 The free plan of [Vercel](https://vercel.com) is enough, and there is nothing to set up.
 
-1. Put the folder `my-map` into a repository on GitHub.
+1. Put the folder `my-map` into a repository on GitHub. The readme in that folder has the commands.
 2. In Vercel, choose Add New, then Project, and pick the repository.
 3. Press Deploy.
 
@@ -61,8 +61,10 @@ To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](http
 | | |
 | --- | --- |
 | [Projects](docs/project.md) | The files of a project, all commands, how saving is kept safe |
+| [The editor](docs/editor.md) | How to build with it |
 | [Map files](docs/map-format.md) | The JSON of a map, to write one by hand |
 | [The package](docs/package.md) | The game, the editor and the simulation in your own code, and maps in TypeScript |
+| [The code of the editor](docs/editor-code.md) | How it is built, and how to add a tool |
 | [Replays](docs/replay-format.md) | What is in a run |
 | [Plan](docs/plan.md) | What was decided, and what was measured |
 

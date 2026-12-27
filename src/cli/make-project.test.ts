@@ -54,7 +54,7 @@ describe('makeProject', () => {
   it('uses the words of the package manager it was started with', async () => {
     await make({ folder: 'a' }, null, 'pnpm/10.1.0 npm/? node/v24.1.0');
     expect(said.join('\n')).toContain('pnpm install\n  pnpm dev');
-    expect(await read('a', 'README.md')).toContain('pnpm add --exact');
+    expect(await read('a', 'README.md')).toContain('pnpm add --exact cs-movement-course@latest');
   });
 
   it('writes nothing into a folder with something in it', async () => {

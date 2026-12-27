@@ -43,7 +43,12 @@ export default defineCourse({
 `;
 }
 
-function readme({ slug, title, manager: { name } }: ProjectPlan): string {
+/** A version of npm moves to the latest one. Any other place is asked again. */
+function latestOf(spec: string): string {
+  return /^\d/.test(spec) ? `${COMMAND}@latest` : spec;
+}
+
+function readme({ slug, title, spec, manager: { name } }: ProjectPlan): string {
   return `# ${title.replaceAll(/([\\`*_[\]<>#])/g, '\\$1')}
 
 A movement map for the browser, made with [cs-movement-course](https://github.com/8liam/cs-movement-course).
@@ -75,7 +80,16 @@ The name of the site is in \`${CONFIG_FILE}\`.
 
 The free plan of [Vercel](https://vercel.com) is enough, and there is nothing to set up.
 
-1. Put this folder into a repository on GitHub.
+1. Make an empty repository on [GitHub](https://github.com/new). Then type this in the folder of the project, with the address of your repository:
+
+   \`\`\`sh
+   git add .
+   git commit -m "My first map"
+   git branch -M main
+   git remote add origin https://github.com/you/${slug}.git
+   git push -u origin main
+   \`\`\`
+
 2. In Vercel, choose Add New, then Project, and pick the repository.
 3. Press Deploy.
 
@@ -88,7 +102,7 @@ Your site shows the best runs of each map that is in [cs-movement-maps](https://
 ## Update
 
 \`\`\`sh
-${addText(name, `${COMMAND}@latest`)}
+${addText(name, latestOf(spec))}
 \`\`\`
 
 If the new version has other physics, \`${runText(name, 'dev')}\` prints one more command to type. New physics can change how a map plays, so play it once before you put it online.

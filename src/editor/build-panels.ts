@@ -1,8 +1,8 @@
-import { CopyPanel } from '../../components/editor/copy-panel/copy-panel.component';
-import { CornerPanel } from '../../components/editor/corner-panel/corner-panel.component';
-import { LineUpPanel } from '../../components/editor/line-up-panel/line-up-panel.component';
-import { CORNER_TOOL } from '../../lib/editor-view/corner-tool.config';
-import type { Panel, PanelSource } from '../extensions.types';
+import { CopyPanel } from '../components/editor/copy-panel/copy-panel.component';
+import { CornerPanel } from '../components/editor/corner-panel/corner-panel.component';
+import { LineUpPanel } from '../components/editor/line-up-panel/line-up-panel.component';
+import { CORNER_TOOL } from '../lib/editor-view/corner-tool.config';
+import type { Panel, PanelSource } from './extensions.types';
 
 /** A panel that shows itself again after every change of the selection or the map. */
 function shown(panel: { readonly root: HTMLElement; show(): void }): Panel {

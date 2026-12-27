@@ -21,6 +21,8 @@ import { Markers } from './markers';
 import { Names } from './names';
 import { outlineOf } from './outline';
 import { Pen } from './pen';
+import { EYE_HEIGHT } from './playtest.config';
+import type { PlayFrom } from './playtest';
 import { inSight } from './sight';
 import { ToolBox } from './tool-box';
 import type { ToolSet } from './tool-box';
@@ -35,6 +37,7 @@ export interface ViewStatus {
   readonly at: Point | null;
   readonly hovered: string | null;
   readonly mode: CameraMode;
+  readonly areZonesOn: boolean;
 }
 
 export interface ViewportEvents {
@@ -70,6 +73,7 @@ export class Viewport {
   private ghosts: readonly Thing[] = [];
   private isMapOld = true;
   private isLent = false;
+  private areZonesOn = true;
   private request = 0;
   private lastFrame = 0;
 
@@ -85,7 +89,8 @@ export class Viewport {
     this.context = {
       editor,
       camera: this.camera,
-      hitsAt: (spot) => hitsAlong(editor.map, this.rayFrom(spot), (key) => editor.hidden.has(key) || editor.locked.has(key)),
+      hitsAt: (spot) => hitsAlong(editor.map, this.rayFrom(spot), (key) => editor.hidden.has(key) || editor.locked.has(key))
+        .filter(({ key, thing }) => thing.kind !== 'zone' || this.showsZones || editor.selection.has(key)),
       nameAt: (spot) => this.names.at(spot),
       landingAt: (spot) => this.landingAt(spot),
       gridFor: ({ isFree }) => (isFree ? null : editor.grid),
@@ -95,10 +100,11 @@ export class Viewport {
         this.redraw();
       },
       redraw: () => this.redraw(),
+      say: events.onSay,
       useTool: (id) => {
         this.tools.use(id);
+        this.isMapOld = true;
       },
-      say: events.onSay,
     };
     this.tools = new ToolBox(this.context, tools);
     const { spawn: { at, yaw } } = editor.map;
@@ -127,6 +133,25 @@ export class Viewport {
   setMode(mode: CameraMode): void {
     this.camera.setMode(mode, this.inFront());
     this.redraw();
+  }
+
+  /** Are zones and names in the picture? What is selected always is. */
+  get showsZones(): boolean {
+    return this.areZonesOn || this.tools.current.needsZones === true;
+  }
+
+  switchZones(): void {
+    this.areZonesOn = !this.areZonesOn;
+    this.isMapOld = true;
+    this.redraw();
+  }
+
+  /** Where someone starts to play who wants to play from here. From above that is under the middle of the picture. */
+  playSpot(): PlayFrom {
+    const { mode, state: { at, yaw, pitch, flatAt } } = this.camera;
+    if (mode === 'free') return { at, yaw, pitch };
+    const top = boundsOfAll(thingsOf(this.editor.map).values())?.max[1] ?? flatAt[1];
+    return { at: mode === 'top' ? [flatAt[0], top + EYE_HEIGHT, flatAt[2]] : flatAt, yaw, pitch: 0 };
   }
 
   /** Looks at what is selected, or at everything. */
@@ -359,7 +384,7 @@ export class Viewport {
     if (this.isMapOld) {
       this.isMapOld = false;
       this.live.show(editor);
-      this.markers.show(editor);
+      this.markers.show(editor, this.showsZones);
     }
     camera.toView(this.view);
     this.stage.render(this.view, 0);
@@ -378,7 +403,7 @@ export class Viewport {
     if (hovered !== undefined && !editor.selection.has(highlighted ?? '')) {
       pen.lines(outlineOf(hovered), { colour: COLOURS.hover, width: OUTLINE.hover });
     }
-    this.names.draw(pen, editor);
+    this.names.draw(pen, editor, this.showsZones);
     tool.draw?.(pen);
     if (this.ghosts.length > 0) drawGhosts(pen, this.ghosts);
     const note = this.dragging?.note?.() ?? '';
@@ -389,7 +414,7 @@ export class Viewport {
     const { camera, controls, pointer, highlighted, editor } = this;
     const hovered = highlighted === null ? undefined : thingsOf(editor.map).get(highlighted);
     const hint = { look: `${VIEW_NOTES.speed(Math.round(camera.speed))}. ${VIEW_NOTES.look}`, pan: VIEW_NOTES.pan, none: this.tools.current.hint() }[controls.active ?? 'none'];
-    return { hint, at: pointer === null ? null : this.placeAt(pointer), hovered: hovered === undefined ? null : nameOf(hovered), mode: camera.mode };
+    return { hint, at: pointer === null ? null : this.placeAt(pointer), hovered: hovered === undefined ? null : nameOf(hovered), mode: camera.mode, areZonesOn: this.areZonesOn };
   }
 
   private placeAt(spot: Spot): Point | null {

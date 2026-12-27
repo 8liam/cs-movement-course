@@ -70,6 +70,18 @@ describe('saving', () => {
     expect(keeper.hasWork).toBe(false);
   });
 
+  it('can be waited for before something else is opened', async () => {
+    const { store, keeper, write } = await openDesk();
+    write(SECOND);
+    void keeper.save();
+    write(THIRD);
+    expect(await keeper.flush()).toBe(true);
+    expect(store.textOf('one')).toBe(THIRD);
+    store.setOffline(true);
+    write(FIRST);
+    expect(await keeper.flush()).toBe(false);
+  });
+
   it('keeps a copy in the browser until the file has it', async () => {
     const { store, drafts, write } = await openDesk();
     store.setOffline(true);

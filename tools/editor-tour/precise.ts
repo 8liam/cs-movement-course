@@ -1,10 +1,10 @@
 /** Builds what has to be exact with mouse and keyboard: ramps that go on from each other, a row, a free shape and a hole. */
 import assert from 'node:assert/strict';
-import type { Browser } from 'playwright-core';
 import { z } from 'zod';
-import { PLAY_TIMEOUT } from './editor-tour.config.ts';
-import { Hands, done } from './hands.ts';
-import { BEND_PULL, PRECISE_SIZE, ROW, ROW_FINISH_BY, ROW_JUMP_AT, SURF } from './precise.config.ts';
+import { PLAY_TIMEOUT, SIZES } from './editor-tour.config.ts';
+import { Hands } from './hands.ts';
+import type { Tour } from './hands.ts';
+import { BEND_PULL, ROW, ROW_FINISH_BY, ROW_JUMP_AT, SURF } from './precise.config.ts';
 
 const point = z.tuple([z.number(), z.number(), z.number()]);
 const rampSchema = z.object({ type: z.literal('ramp'), id: z.string(), at: point, yaw: z.number(), turn: z.number().optional(), length: z.number(), fall: z.number(), width: z.number(), steepness: z.number() });
@@ -20,18 +20,19 @@ async function selected<Schema extends z.ZodType>(hands: Hands, schema: Schema):
   return schema.parse(await read(hands, 'editor.selected()[0].item'));
 }
 
-async function ramps(browser: Browser, url: string): Promise<void> {
-  const hands = await (await Hands.open(browser, `${url}?edit=new-surf`, PRECISE_SIZE)).ready();
+async function ramps(tour: Tour): Promise<void> {
+  const { url, done, canPlay } = tour;
+  const hands = await (await Hands.open(tour, `${url}?edit=new-surf`, SIZES.usual)).ready();
   const { page } = hands;
   await hands.pick('First ramp');
   await page.mouse.move(700, 300);
   await hands.key('f', '2');
-  await hands.pullHandle('ramp-turn', BEND_PULL.dx, BEND_PULL.dy, '20-bend');
+  await hands.pullHandle('ramp-turn', BEND_PULL.dx, BEND_PULL.dy, '40-bend');
   const first = await selected(hands, rampSchema);
   assert.ok((first.turn ?? 0) > 0 && (first.turn ?? 0) % 5 === 0, `It bends ${first.turn ?? 0} degrees.`);
   // Where the next one has to begin, asked of the picture of the first.
   await hands.key('Shift+N', 'Shift+N', 'f');
-  await hands.shot('21-chain-from-above');
+  await hands.shot('41-chain-from-above');
   const chain = z.array(z.unknown()).parse(await read(hands, 'editor.map.parts')).flatMap((part) => rampSchema.safeParse(part).data ?? []);
   assert.equal(chain.length, 3);
   for (const [index, ramp] of chain.entries()) {
@@ -45,8 +46,13 @@ async function ramps(browser: Browser, url: string): Promise<void> {
   done('bent a ramp with the mouse and chained two more to it');
 
   await hands.key('1', 'f');
-  await hands.shot('22-chain');
-  await hands.key('Shift+P');
+  await hands.shot('42-chain');
+  if (!canPlay) {
+    await hands.close();
+    return;
+  }
+  await page.mouse.move(SURF.mouse.from, SURF.mouse.y);
+  await hands.key('p');
   await page.locator('.hud').waitFor();
   await page.waitForFunction('document.pointerLockElement !== null');
   await page.keyboard.down('w');
@@ -58,7 +64,7 @@ async function ramps(browser: Browser, url: string): Promise<void> {
   assert.ok(start && second);
   const radians = (second.yaw * Math.PI) / 180;
   const way = [-Math.sin(radians), 0, -Math.cos(radians)] as const;
-  const mouse = { x: 700, y: 430 };
+  const mouse: { x: number; y: number } = { x: SURF.mouse.from, y: SURF.mouse.y };
   let past = -Infinity;
   while (past < SURF.past) {
     const { x, y, z: ahead, onGround } = await hands.player();
@@ -68,11 +74,11 @@ async function ramps(browser: Browser, url: string): Promise<void> {
     assert.ok(!onGround && (past < 0 || (y < ridge + SURF.over && y > ridge - second.width * second.steepness)), `Fell off at ${past.toFixed(0)} along the second ramp.`);
     const wanted = Math.min(1, Math.hypot(x - start.at[0], ahead - start.at[2]) / start.length) * second.yaw + (Math.max(0, past) / second.length) * (second.turn ?? 0);
     const yaw = z.number().parse(await read(hands, 'playing.sandbox.player.yaw'));
-    mouse.x -= (wanted - yaw) * SURF.pixels;
+    mouse.x = Math.max(SURF.mouse.to, mouse.x - (wanted - yaw) * SURF.pixels);
     await page.mouse.move(mouse.x, mouse.y);
     await page.waitForTimeout(SURF.look);
   }
-  await hands.shot('23-surfing');
+  await hands.shot('43-surfing');
   await page.keyboard.up('a');
   await hands.key('p');
   await page.locator('.hud').waitFor({ state: 'detached' });
@@ -80,8 +86,9 @@ async function ramps(browser: Browser, url: string): Promise<void> {
   done('surfed over the joint onto the second ramp of the chain');
 }
 
-async function row(browser: Browser, url: string): Promise<void> {
-  const hands = await (await Hands.open(browser, `${url}?edit=new-bhop`, PRECISE_SIZE)).ready();
+async function row(tour: Tour): Promise<void> {
+  const { url, done, canPlay } = tour;
+  const hands = await (await Hands.open(tour, `${url}?edit=new-bhop`, SIZES.usual)).ready();
   const { page } = hands;
   await hands.pick('finish, finish zone');
   await page.getByRole('option', { name: 'Finish, block' }).click({ modifiers: ['ControlOrMeta'] });
@@ -90,12 +97,12 @@ async function row(browser: Browser, url: string): Promise<void> {
   await hands.pick('First hop, block');
   await page.mouse.move(700, 300);
   await hands.key('f', 'k');
-  await hands.pullHandle('copy-step', 40, -50, '24-row-pulled');
+  await hands.pullHandle('copy-step', 40, -50, '44-row-pulled');
   await hands.type('Copies', String(ROW.copies));
   await hands.type('Step, X', '0');
   await hands.type('Step, Y', '0');
   await hands.type('Step, Z', String(ROW.step));
-  await hands.shot('25-row-typed');
+  await hands.shot('45-row-typed');
   const before = (await hands.map()).parts.length;
   await hands.button(`Add ${ROW.copies} copies`).click();
   await hands.leaveField();
@@ -107,7 +114,7 @@ async function row(browser: Browser, url: string): Promise<void> {
   // From one block straight across the gap to the next.
   await hands.pick('hop-2');
   await page.mouse.move(700, 300);
-  await hands.key('f', '2', '-', '-', 't');
+  await hands.key('f', '2', '-', '-', 'g');
   const [near, far] = blocks;
   assert.ok(near && far);
   const from = await hands.spot([near.min[0], near.max[1], near.min[2]]);
@@ -115,11 +122,15 @@ async function row(browser: Browser, url: string): Promise<void> {
   await hands.drag({ x: from.x + 3, y: from.y - 2 }, { x: to.x - 2, y: to.y + 3 });
   await page.mouse.move(from.x + 200, from.y + 60);
   assert.equal(await page.locator('.ed-hint').textContent().then((text) => text?.includes(`Z ${ROW.step + 128}`)), true);
-  await hands.shot('26-gap-measured');
-  await hands.key('t');
+  await hands.shot('46-gap-measured');
+  await hands.key('g');
   done('measured a gap');
 
-  await hands.key('1', 'Shift+P');
+  if (!canPlay) {
+    await hands.close();
+    return;
+  }
+  await hands.key('1', 'p');
   await page.locator('.hud').waitFor();
   await page.waitForFunction('document.pointerLockElement !== null');
   const isPast = (ahead: number): Promise<unknown> =>
@@ -136,8 +147,9 @@ async function row(browser: Browser, url: string): Promise<void> {
   done('played over the row to the finish');
 }
 
-async function shapes(browser: Browser, url: string): Promise<void> {
-  const hands = await (await Hands.open(browser, `${url}?edit=new-kz`, PRECISE_SIZE)).ready();
+async function shapes(tour: Tour): Promise<void> {
+  const { url, done } = tour;
+  const hands = await (await Hands.open(tour, `${url}?edit=new-kz`, SIZES.usual)).ready();
   const { page } = hands;
   const before = (await hands.map()).parts.length;
   const tile = await hands.button('Stairs').boundingBox();
@@ -146,7 +158,7 @@ async function shapes(browser: Browser, url: string): Promise<void> {
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(700, 560, { steps: 8 });
-  await hands.shot('27-out-of-the-palette');
+  await hands.shot('47-out-of-the-palette');
   await page.keyboard.press('Escape');
   await page.mouse.up();
   assert.equal((await hands.map()).parts.length, before);
@@ -169,7 +181,7 @@ async function shapes(browser: Browser, url: string): Promise<void> {
   await hands.type('Corner 5 at, Y', '77.5');
   assert.equal((await selected(hands, shapeSchema)).points[4]?.[1], 77.5);
   await hands.leaveField();
-  await hands.shot('28-corner');
+  await hands.shot('48-corner');
   await page.mouse.move(700, 700);
   await hands.key('v');
   assert.equal((await selected(hands, shapeSchema)).points.length, 9);
@@ -182,7 +194,7 @@ async function shapes(browser: Browser, url: string): Promise<void> {
   await page.mouse.move(700, 300);
   await hands.key('f');
   const wall = await selected(hands, windowSchema);
-  await hands.pullHandle('hole-1,1', 60, -40, '29-hole');
+  await hands.pullHandle('hole-1,1', 60, -40, '49-hole');
   const { hole } = await selected(hands, windowSchema);
   assert.deepEqual(hole.min, wall.hole.min);
   assert.notDeepEqual(hole.max, wall.hole.max);
@@ -190,6 +202,8 @@ async function shapes(browser: Browser, url: string): Promise<void> {
   done('pulled the hole of a window');
 }
 
-export async function precise(browser: Browser, url: string): Promise<void> {
-  await Promise.all([ramps(browser, url), row(browser, url), shapes(browser, url)]);
+export async function precise(tour: Tour): Promise<void> {
+  await ramps(tour);
+  await row(tour);
+  await shapes(tour);
 }

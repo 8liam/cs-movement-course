@@ -39,5 +39,16 @@ export async function editFixture(id: string): Promise<Editor> {
   });
   // For the console, and for tests that play another program changing the file.
   Object.assign(window, { store });
-  return startEditor({ store });
+  // The same address as in a project: /?edit=surf#my-map.
+  const named = location.hash.slice(1);
+  const list = await store.list();
+  const isThere = list.ok && list.value.some((entry) => entry.id === named);
+  addEventListener('hashchange', () => location.reload());
+  return startEditor({
+    store,
+    ...(isThere ? { open: named } : {}),
+    onOpen: (open) => {
+      if (open !== null && open !== named) history.replaceState(null, '', `#${open}`);
+    },
+  });
 }

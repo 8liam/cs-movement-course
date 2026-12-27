@@ -1,34 +1,24 @@
-/** What every tour of the editor needs: a real browser, a page with the editor, and hands on it. */
 import assert from 'node:assert/strict';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { chromium } from 'playwright-core';
+import { join } from 'node:path';
 import type { Browser, Locator, Page } from 'playwright-core';
 import { z } from 'zod';
-import { newestCached } from '../browsers/find-browser.ts';
-import { BROWSER_ARGS, CHANNEL, GRIP, PAGE_TIMEOUT, SHOTS_FOLDER, SIZES } from './editor-tour.config.ts';
+import { GRIP, PAGE_TIMEOUT, SIZES } from './editor-tour.config.ts';
 
-const [folder = join(tmpdir(), SHOTS_FOLDER)] = process.argv.slice(2);
-export const shots = resolve(folder);
-const startedAt = performance.now();
-
-export function done(what: string): void {
-  console.log(`ok  ${((performance.now() - startedAt) / 1000).toFixed(1).padStart(5)} s  ${what}`);
+/** One browser, and what it goes through. */
+export interface Tour {
+  readonly browser: Browser;
+  /** The address of the playground. */
+  readonly url: string;
+  /** Where its pictures go. */
+  readonly shots: string;
+  /** Can a page have the mouse to itself? Without that nothing can be played. */
+  readonly canPlay: boolean;
+  readonly done: (what: string) => void;
 }
 
-export async function launchFull(): Promise<Browser> {
-  const options = { channel: CHANNEL, args: BROWSER_ARGS };
-  try {
-    return await chromium.launch(options);
-  } catch (error) {
-    const executablePath = newestCached(chromium);
-    if (executablePath === null) throw error;
-    return chromium.launch({ args: BROWSER_ARGS, executablePath });
-  }
-}
-
+const textSchema = z.object({ id: z.string(), text: z.string() });
 const partSchema = z.object({ id: z.string(), type: z.string(), min: z.tuple([z.number(), z.number(), z.number()]).optional() });
-export const mapSchema = z.object({ title: z.string(), parts: z.array(partSchema), zones: z.array(partSchema) });
+const mapSchema = z.object({ title: z.string(), parts: z.array(partSchema), zones: z.array(partSchema), signs: z.array(textSchema) });
 export type SeenMap = z.infer<typeof mapSchema>;
 const placeSchema = z.object({ x: z.number(), y: z.number(), z: z.number(), onGround: z.boolean(), phase: z.string() });
 const spotSchema = z.object({ x: z.number(), y: z.number() });
@@ -38,8 +28,11 @@ export class Hands {
   readonly page: Page;
   readonly errors: string[] = [];
 
-  private constructor(page: Page) {
+  private readonly shots: string;
+
+  private constructor(page: Page, shots: string) {
     this.page = page;
+    this.shots = shots;
     page.setDefaultTimeout(PAGE_TIMEOUT);
     page.on('pageerror', (error) => this.errors.push(error.message));
     page.on('console', (message) => {
@@ -47,9 +40,11 @@ export class Hands {
     });
   }
 
-  static async open(browser: Browser, url: string, size: { readonly width: number; readonly height: number } = SIZES.small): Promise<Hands> {
-    const context = await browser.newContext({ viewport: size, permissions: ['clipboard-read', 'clipboard-write'] });
-    const hands = new Hands(await context.newPage());
+  static async open({ browser, shots }: Tour, url: string, size: { readonly width: number; readonly height: number } = SIZES.small): Promise<Hands> {
+    // The others have no such permissions, and copy without them when a key was pressed.
+    const permissions = browser.browserType().name() === 'chromium' ? ['clipboard-read', 'clipboard-write'] : [];
+    const context = await browser.newContext({ viewport: size, permissions });
+    const hands = new Hands(await context.newPage(), shots);
     await hands.page.goto(url);
     return hands;
   }
@@ -62,7 +57,7 @@ export class Hands {
 
   async shot(name: string): Promise<void> {
     await this.page.waitForTimeout(200);
-    await this.page.screenshot({ path: join(shots, `${name}.png`) });
+    await this.page.screenshot({ path: join(this.shots, `${name}.png`) });
   }
 
   button(name: string): Locator {

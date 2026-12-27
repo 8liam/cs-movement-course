@@ -5,6 +5,8 @@ export interface EditorOptions {
   /** The id of the map to open. Without it there is none yet. */
   readonly open?: string;
   readonly parent?: HTMLElement;
+  /** Another map is on the page, or none (null) while there is no map. */
+  readonly onOpen?: (id: string | null) => void;
 }
 
 /** What the workshop needs from `cs-movement-course/editor`. */

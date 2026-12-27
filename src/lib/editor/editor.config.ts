@@ -17,6 +17,15 @@ export const HISTORY_LIMIT = 500;
 /** The spawn has no id in the file. No id can have this sign in it. The spawn of a stage is this and the id of the stage. */
 export const SPAWN_MARK = '@';
 
+/** The map begins with stage 1, so the first stage in the file is the second. */
+export const FIRST_STAGE = 2;
+export const THING_NAMES = {
+  spawn: 'Spawn',
+  spawnOf: (id: string) => `Spawn of ${id}`,
+  stageSpawn: (number: number) => `Spawn of stage ${number}`,
+  stage: (number: number, name: string | undefined) => (name === undefined ? `Stage ${number}` : `Stage ${number}: ${name}`),
+} as const;
+
 /** A player around a spawn. */
 export const SPAWN_BOX = { halfWidth: 16, height: 72 } as const;
 /** A sign as something that can be clicked: its thickness, and how wide a letter is against its height. */

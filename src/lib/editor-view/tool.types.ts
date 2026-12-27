@@ -31,10 +31,10 @@ export interface ToolContext {
   readonly highlight: (key: ThingKey | null) => void;
   /** Asks for a new picture. Everything that changes the map does that by itself. */
   readonly redraw: () => void;
-  /** Puts another tool in the hand, or without an id the one that selects. */
-  readonly useTool: (id?: string) => void;
   /** Tells the person something, for a few seconds. */
   readonly say: (message: string) => void;
+  /** Puts another tool in the hand, or without an id the one that selects. */
+  readonly useTool: (id?: string) => void;
 }
 
 /** What goes on from pressing the mouse button until letting it go. */
@@ -56,6 +56,10 @@ export interface Tool {
   readonly id: string;
   /** For the button that picks it. */
   readonly name: string;
+  /** False for one that is started from somewhere else than the bar at the top. */
+  readonly isInBar?: boolean;
+  /** Zones are shown while it is in use, also when they are switched off. */
+  readonly needsZones?: boolean;
   /** What can be done now, in one line for the bottom of the page. */
   hint(): string;
   /** The left button went down. Null when there is nothing to drag. */

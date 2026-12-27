@@ -1,6 +1,6 @@
 # The editor
 
-`cs-movement-course/editor` has one function, `startEditor({ store, open?, parent? })`. It shows the map with the id `open`, or the first one in the store, and saves through the [`MapStore`](../src/lib/map-store/map-store.types.ts). In a project it opens by itself, see [project.md](project.md). In this repository `npm run dev` has it at `/?edit=bhop`, on any map in `fixtures/maps`, with a store that lives in the browser tab. `?edit=new-bhop`, `new-surf` and `new-kz` start small, `?edit=1000` is large, `?edit=none` and `?edit=broken` show what happens then.
+`cs-movement-course/editor` has one function, `startEditor({ store, open?, parent?, onOpen? })`. It shows the map with the id `open`, or the first one in the store, and saves through the [`MapStore`](../src/lib/map-store/map-store.types.ts). In a project it opens by itself, see [project.md](project.md). `onOpen` hears the id of each map that comes on the page, and the workshop puts it in the address. In this repository `npm run dev` has it at `/?edit=bhop`, on any map in `fixtures/maps`, with a store that lives in the browser tab. `?edit=new-bhop`, `new-surf` and `new-kz` start small, `?edit=1000` is large, `?edit=none` and `?edit=broken` show what happens then.
 
 ## How it is built
 
@@ -33,12 +33,12 @@ Everything is a list in [`src/editor/extensions.ts`](../src/editor/extensions.ts
 | To add | Write a | For example |
 | --- | --- | --- |
 | Something to grab on what is selected | `HandleSource` | `ramp-handles.ts`, `hole-handles.ts` |
-| Another use of the mouse | `ToolFactory` | `measure-tool.ts`, `corner-tool.ts`, drawing the box of a zone |
-| Something always drawn over the map | `Layer` | `copy-preview.ts`, warnings |
+| Another use of the mouse | `ToolFactory` | `measure-tool.ts`, `corner-tool.ts`, `zone-tool.ts` |
+| Something always drawn over the map | `Layer` | `copy-preview.ts`, `warning-layer.ts` |
 | Something with a key or a button | `Command` | The next ramp |
-| Something on the page | `PanelSource` | Rows and copies, a list of maps |
+| Something on the page | `PanelSource` | The list of maps, the stages (`panels.ts`), rows and copies (`build-panels.ts`) |
 
-A command is in the help by itself. A tool is taken in hand with `useTool(id)` of the `ToolContext`, and `useTool()` goes back to selecting. A tool may have `start` and `stop` for when it is taken and put away. A panel with the place `above` stands over the fields of what is selected.
+A command is in the help by itself. A tool is taken in hand with `useTool(id)` of the `ToolContext`, and `useTool()` goes back to selecting. A tool may have `start` and `stop` for when it is taken and put away. A panel with the place `above` stands over the fields of what is selected. One with `isInBar: false` has no button at the top, because something else starts it.
 
 A handle can have a `label`, one or two words beside the pointer that rests on it. While it is pulled, `note` says what the number is now, on as many lines as it needs. When `update` of a drag gives false, `drag.problem` says why.
 
@@ -101,7 +101,7 @@ Everything that a hand can pull can be typed as well, on the right. Alt turns th
 | A free shape | Corners, edges and sides, after the button Corners | C, V for a new corner, Del |
 | A window | Dots on the hole. The one inside moves all of it | |
 | Rows and circles | The dot on the first copy pulls the step | K |
-| A distance | Click or drag from one point to another | T |
+| A distance | Click or drag from one point to another | G |
 
 An arrow hides when it would point at the eye. The tilt of the end shows from the side, the bend and the direction from above.
 
@@ -115,6 +115,24 @@ Copies are one step of undo, however many there are. Their step is added as it i
 
 `rebuild.test.ts` builds `surf-orbit` again from a map with nothing in it. Lengths, falls, bends, directions and holes are pulled with the real handles, and places, sizes and words are typed. The outcome has the same hash as the original.
 
+## Zones, stages, maps and first steps
+
+**Drawing zones.** Start, stage, finish and reset in the palette are tools: one drag draws the floor, and the height comes by itself. A click covers a whole block. A box drawn on a block snaps to its edges. In the views from the front and the side, the drag goes from the bottom to the top. Dragging a tile into the map still drops a zone of the usual size. `zone-box.ts` has the sums, `zone-tool.ts` the hand.
+
+**Stages.** The map begins with stage 1, which has no zone. The stage zones are 2, 3 and so on, in the order of the file. A new stage is the last one. Its spawn goes on the floor closest to its middle and looks toward the finish, or away from the stage before when the finish lies behind. Moving a stage takes its spawn along. The spawn can also be moved alone.
+
+**Zones in the picture.** Zones colour what is behind them once, however many lie on top of each other, and not at all from the inside. Names behind walls are left out in 3D unless they are selected. Shift+Z hides zones and names. What is selected still shows.
+
+**Warnings.** `MapWarnings` runs `warningsOf` a moment after the last change and never during a drag. Where that takes long, it waits longer before the next look. Warnings never stop saving or playing.
+
+**Maps.** `MapShelf` makes, copies, renames and deletes maps through the `MapStore`. Before any of that, the open map is saved. If that fails, it stays open. A new title also renames the file, with a number behind it when the name is taken. Deleted maps go to `maps/.trash`.
+
+**First steps.** The card shows on a map with at most four parts, until its steps were done or skipped once. The browser remembers that in localStorage.
+
+**Playing.** P and the Play button start at the spawn, Shift P where the camera is. "Play from this stage" starts in a stage as if the ones before were done, so a fall goes back to it. In a map with stages and no finish, the clock does not run, and a fall goes back to the spawn.
+
+**Text.** T, or a text tile, writes on the floor or the wall that is clicked. A double click on text in the picture changes it.
+
 ## Trying it
 
-`npm run e2e:editor` opens a browser, builds a course with mouse and keyboard, plays it to the finish, breaks files, surfs a chain of bent ramps, pulls corners and holes, and measures a drag in a map of 1,000 parts. A folder after `--` keeps the pictures: `npm run e2e:editor -- shots`.
+`npm run e2e:editor` starts Chromium, Firefox and WebKit. In each it builds a course with mouse and keyboard, breaks files, and builds a chain of bent ramps, a row of blocks, a free shape and a hole, and makes a small bhop, surf and KZ map from "New map" on. It plays the maps to the finish and surfs the chain, and in Chromium it measures a drag in a map of 1,000 parts. The WebKit of Playwright does not give the mouse to a page, so nothing is played there. A folder after `--` keeps the pictures, and `--browsers` picks browsers: `npm run e2e:editor -- shots --browsers firefox`.

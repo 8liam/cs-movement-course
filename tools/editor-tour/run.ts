@@ -1,20 +1,63 @@
 /**
  * Uses the editor as a person would, with the mouse and the keyboard of a real browser: builds a small
- * course, saves it, loads the page again, plays it, and goes through everything that can go wrong with files.
+ * course, saves it, loads the page again, plays it, goes through everything that can go wrong with files, and
+ * makes three more maps from nothing, and builds what has to be exact. In Chromium, Firefox and WebKit, or those named after `--browsers`.
  * Takes pictures on the way. The page is only read, never told what to do.
  */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import type { Browser } from 'playwright-core';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { chromium, firefox, webkit } from 'playwright-core';
+import type { Browser, BrowserType } from 'playwright-core';
 import { createServer } from 'vite';
 import { z } from 'zod';
-import { DRAG, FINISH_BY, HOPS, JUMP_AT, HOP_X, PLAY_TIMEOUT, SIZES } from './editor-tour.config.ts';
-import { Hands, done, launchFull, part, shots } from './hands.ts';
+import type { BrowserName } from '../browsers/browsers.types.ts';
+import { launch } from '../browsers/launch.ts';
+import { wantedBrowsers } from '../browsers/wanted.ts';
+import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, HOPS, JUMP_AT, HOP_X, LOCK_SPOT, LOCK_WAIT, PLAY_TIMEOUT, SHOTS_FOLDER, SIZES } from './editor-tour.config.ts';
+import { fromNothing } from './from-nothing.ts';
+import { Hands, part } from './hands.ts';
+import type { Tour } from './hands.ts';
 import { precise } from './precise.ts';
 
+const args = process.argv.slice(2);
+const hasFolder = args[0] !== undefined && !args[0].startsWith('--');
+const folder = resolve(hasFolder ? (args[0] ?? '') : join(tmpdir(), SHOTS_FOLDER));
+const startedAt = performance.now();
 const framesSchema = z.object({ gaps: z.array(z.number()), work: z.array(z.number()) });
+const TYPES = { chromium, firefox, webkit } as const satisfies Record<BrowserName, BrowserType>;
 
-async function build(hands: Hands): Promise<void> {
+function say(what: string): void {
+  console.log(`ok  ${((performance.now() - startedAt) / 1000).toFixed(1).padStart(5)} s  ${what}`);
+}
+
+/** Only the full Chromium has a mouse to lock. The others have one build. */
+async function open(name: BrowserName): Promise<Browser> {
+  if (name !== 'chromium') return launch(TYPES[name]);
+  try {
+    return await chromium.launch({ channel: CHANNEL, args: BROWSER_ARGS });
+  } catch {
+    return launch(chromium, BROWSER_ARGS);
+  }
+}
+
+/** Asks for the mouse the way the game does, on an empty page. */
+async function canLock(browser: Browser, url: string): Promise<boolean> {
+  const page = await browser.newPage();
+  await page.goto(`${url}?edit=none`);
+  await page.mouse.click(LOCK_SPOT, LOCK_SPOT);
+  const answer = await page.evaluate(`new Promise((settle) => {
+    document.addEventListener('pointerlockchange', () => settle(document.pointerLockElement !== null));
+    document.addEventListener('pointerlockerror', () => settle(false));
+    setTimeout(() => settle(false), ${LOCK_WAIT});
+    Promise.resolve(document.body.requestPointerLock()).catch(() => settle(false));
+  })`);
+  await page.close();
+  return answer === true;
+}
+
+async function build(hands: Hands, { done }: Tour): Promise<void> {
   const { page } = hands;
   await hands.shot('01-first-look');
   await hands.pick('finish, finish zone');
@@ -53,7 +96,7 @@ async function build(hands: Hands): Promise<void> {
   done('copied, pasted and deleted');
 }
 
-async function pull(hands: Hands): Promise<void> {
+async function pull(hands: Hands, { done }: Tour): Promise<void> {
   const { page } = hands;
   await hands.pick('First hop, block');
   await page.mouse.move(700, 600);
@@ -64,7 +107,7 @@ async function pull(hands: Hands): Promise<void> {
   const at = await hands.spot([-40, 0, -340]);
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
-  const goal = await hands.spot([-40 + 70, 0, -340]);
+  const goal = await hands.spot([-40 + 64, 0, -340]);
   await page.mouse.move(goal.x, goal.y, { steps: 8 });
   await hands.shot('04-moving');
   await page.mouse.up();
@@ -102,7 +145,7 @@ async function pull(hands: Hands): Promise<void> {
 }
 
 /** Looks around with the right button, and flies. */
-async function lookAround({ page }: Hands): Promise<void> {
+async function lookAround({ page }: Hands, { done }: Tour): Promise<void> {
   const where = 'JSON.stringify(window.editor.workspace.viewport.camera.state)';
   const before = await page.evaluate(where);
   await page.mouse.move(640, 400);
@@ -116,12 +159,12 @@ async function lookAround({ page }: Hands): Promise<void> {
   done('looked around and flew');
 }
 
-async function play(hands: Hands): Promise<void> {
+async function play(hands: Hands, { done }: Tour): Promise<void> {
   const { page } = hands;
   await hands.pick('block-2, block');
   await page.mouse.move(700, 500);
   const camera = await page.evaluate('JSON.stringify(window.editor.workspace.viewport.camera.state)');
-  await hands.key('Shift+P');
+  await hands.key('p');
   await page.locator('.hud').waitFor();
   await page.waitForFunction('document.pointerLockElement !== null');
   await hands.shot('07-playing');
@@ -144,7 +187,7 @@ async function play(hands: Hands): Promise<void> {
   assert.equal(await hands.chosen.getAttribute('id'), 'editor-thing-block-2');
 
   // From the camera: it looks at a block from above, so the feet land on that.
-  await hands.key('p');
+  await hands.key('Shift+P');
   await page.locator('.hud').waitFor();
   await page.waitForTimeout(400);
   assert.ok(Number.isFinite((await hands.player()).y));
@@ -153,8 +196,9 @@ async function play(hands: Hands): Promise<void> {
   done('played it to the finish, and came back to the same view');
 }
 
-async function files(browser: Browser, url: string): Promise<void> {
-  const hands = await Hands.open(browser, `${url}?edit=new-kz`);
+async function files(tour: Tour): Promise<void> {
+  const { url, done } = tour;
+  const hands = await Hands.open(tour, `${url}?edit=new-kz`);
   const { page } = hands;
   await hands.ready();
   const outside = (title: string): Promise<unknown> => page.evaluate(`window.store.load('new-kz').then(({ value: { text } }) =>
@@ -184,7 +228,7 @@ async function files(browser: Browser, url: string): Promise<void> {
   await page.locator('.ed-save[data-state="saved"]').waitFor();
   await hands.close();
 
-  const broken = await Hands.open(browser, `${url}?edit=broken`);
+  const broken = await Hands.open(tour, `${url}?edit=broken`);
   await broken.page.getByText('What is wrong').waitFor();
   await broken.shot('12-broken-file');
   const text = broken.page.getByLabel('Text of the file');
@@ -193,7 +237,7 @@ async function files(browser: Browser, url: string): Promise<void> {
   await broken.ready();
   await broken.close();
 
-  const none = await Hands.open(browser, `${url}?edit=none`);
+  const none = await Hands.open(tour, `${url}?edit=none`);
   await none.page.getByText('Your first map').waitFor();
   await none.page.getByLabel('Surf').check();
   await none.shot('13-first-map');
@@ -210,8 +254,9 @@ function middle(values: readonly number[], part_: number): string {
 }
 
 /** Pulls one block around in a large map and counts what every frame takes. */
-async function measure(browser: Browser, url: string): Promise<void> {
-  const hands = await Hands.open(browser, `${url}?edit=${DRAG.map}`, SIZES.large);
+async function measure(tour: Tour): Promise<void> {
+  const { url } = tour;
+  const hands = await Hands.open(tour, `${url}?edit=${DRAG.map}`, SIZES.large);
   const { page } = hands;
   await hands.ready();
   await page.getByLabel('Find by name, id or kind').fill('field-113');
@@ -259,11 +304,12 @@ async function measure(browser: Browser, url: string): Promise<void> {
 }
 
 /** One map from the first look to the finish. */
-async function course(browser: Browser, url: string): Promise<void> {
-  const hands = await (await Hands.open(browser, `${url}?edit=new-bhop`)).ready();
-  await build(hands);
-  await pull(hands);
-  await lookAround(hands);
+async function course(tour: Tour): Promise<void> {
+  const { url, done, canPlay } = tour;
+  const hands = await (await Hands.open(tour, `${url}?edit=new-bhop`)).ready();
+  await build(hands, tour);
+  await pull(hands, tour);
+  await lookAround(hands, tour);
   await hands.key('ControlOrMeta+s');
   await hands.page.locator('.ed-save[data-state="saved"]').waitFor();
   const saved = await hands.map();
@@ -271,7 +317,7 @@ async function course(browser: Browser, url: string): Promise<void> {
   await hands.ready();
   assert.deepEqual(await hands.map(), saved);
   done('saved, and there again after a reload');
-  await play(hands);
+  if (canPlay) await play(hands, tour);
   await hands.page.setViewportSize(SIZES.large);
   await hands.shot('16-large');
   await hands.key('?');
@@ -279,19 +325,37 @@ async function course(browser: Browser, url: string): Promise<void> {
   await hands.close();
 }
 
-await mkdir(shots, { recursive: true });
+/** One page at a time: the game ends when another window takes the keyboard. */
+async function everything(tour: Tour): Promise<void> {
+  await course(tour);
+  await files(tour);
+  await fromNothing(tour);
+  await precise(tour);
+}
+
+async function inBrowser(name: BrowserName, url: string, work: (tour: Tour) => Promise<void>): Promise<void> {
+  const shots = join(folder, name);
+  await mkdir(shots, { recursive: true });
+  const browser = await open(name);
+  try {
+    const canPlay = await canLock(browser, url);
+    if (!canPlay) console.log(`--  ${name} ${browser.version()} gives no page the mouse here, so nothing is played in it`);
+    await work({ browser, url, shots, canPlay, done: (what) => say(`${name}: ${what}`) });
+  } finally {
+    await browser.close();
+  }
+}
+
 const server = await createServer({ logLevel: 'warn', server: { host: '127.0.0.1', port: 0 } });
-let browser: Browser | null = null;
 try {
   await server.listen();
   const url = server.resolvedUrls?.local[0];
   assert.ok(url, 'The server has no address.');
-  browser = await launchFull();
-  await Promise.all([course(browser, url), files(browser, url), precise(browser, url)]);
+  const names = wantedBrowsers(args.slice(hasFolder ? 1 : 0));
+  await Promise.all(names.map((name) => inBrowser(name, url, everything)));
   // Alone, or the others would be in the numbers.
-  await measure(browser, url);
-  done(`all of it. Pictures in ${shots}`);
+  if (names.includes('chromium')) await inBrowser('chromium', url, measure);
+  say(`all of it. Pictures in ${folder}`);
 } finally {
-  await browser?.close();
   await server.close();
 }

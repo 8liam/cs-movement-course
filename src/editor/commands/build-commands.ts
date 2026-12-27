@@ -46,6 +46,6 @@ export function buildCommands({ editor, viewport, context, say }: Workbench): re
     { id: 'copies', group: 'Change', does: 'Repeat it in a row, a circle or a spiral', keys: [{ code: 'KeyK' }], run: copies },
     { id: 'corners', group: 'Change', does: 'Move the corners of a free shape, or stop', keys: [{ code: 'KeyC' }], run: tool(CORNER_TOOL) },
     { id: 'corner-new', group: 'Change', does: 'New corner on a free shape', keys: [{ code: 'KeyV' }], run: newCorner },
-    { id: 'measure', group: 'Look around', does: 'Measure from one point to another, or stop', keys: [{ code: 'KeyT' }], run: tool(MEASURE_TOOL) },
+    { id: 'measure', group: 'Look around', does: 'Measure from one point to another, or stop', keys: [{ code: 'KeyG' }], run: tool(MEASURE_TOOL) },
   ];
 }

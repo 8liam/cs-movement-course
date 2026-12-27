@@ -31,8 +31,12 @@ export const SHELL_TEXT = {
   tookFile: 'The file was changed outside. This is the new one, and undo gives back the last.',
   fileBroken: 'The file was changed outside and has errors now, so it stays as it was here.',
 
-  emptyTitle: 'Give it a name first.',
-  playing: 'Playing',
+  busy: 'One moment, the last thing is not done yet.',
+  notSaved: 'This map could not be saved, so it stays open. Click the state of saving at the top to see why.',
+  remove: (id: string) => `Delete the map "${id}"?`,
+  removeLines: (id: string) => [`The file goes to the folder maps/.trash. To get it back, move it to maps and call it ${id}.json.`],
+  removeIt: 'Delete it',
+  keepIt: 'Keep it',
 } as const;
 /** Milliseconds between looking whether a map without a file in it is there again. */
 export const LOOK_AGAIN = 3000;

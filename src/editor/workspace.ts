@@ -3,7 +3,7 @@ import { buildHelp } from '../components/editor/help/help.component';
 import { keysText } from '../components/editor/help/key-text';
 import { Inspector } from '../components/editor/inspector/inspector.component';
 import { MapSettings } from '../components/editor/map-settings/map-settings.component';
-import { KIND_NAMES } from '../components/editor/palette/palette.config';
+import { KIND_NAMES, TOOL_OF } from '../components/editor/palette/palette.config';
 import { Palette } from '../components/editor/palette/palette.component';
 import type { PagePlace } from '../components/editor/palette/palette.component';
 import { StatusBar } from '../components/editor/status-bar/status-bar.component';
@@ -29,12 +29,13 @@ import { button, el } from '../utils/dom';
 import { listenToClipboard } from './clipboard-keys';
 import { STEPS } from './commands/commands.config';
 import { SHELL_TEXT } from './editor.config';
-import type { EditorExtensions, Panel, PanelPlace, Workbench } from './extensions.types';
+import type { EditorExtensions, MapDesk, Panel, PanelPlace, PlayPlace, Workbench } from './extensions.types';
 import { commandFor, typingIn } from './keyboard';
 
 export interface WorkspaceOptions {
   readonly root: HTMLElement;
   readonly store: MapStore;
+  readonly maps: MapDesk;
   readonly drafts: Drafts;
   readonly file: StoredMap;
   readonly map: MapFile;
@@ -65,7 +66,7 @@ export class Workspace {
   private playtest: Playtest | null = null;
   private isAsking = false;
 
-  constructor({ root, store, drafts, file, map, draft, extensions }: WorkspaceOptions) {
+  constructor({ root, store, maps, drafts, file, map, draft, extensions }: WorkspaceOptions) {
     this.root = root;
     const editor = new MapEditor(map);
     this.editor = editor;
@@ -75,7 +76,8 @@ export class Workspace {
       onSay: (message) => this.toast.say(message),
       onFrame: (status) => {
         this.status.showView(status);
-        this.top.showView(status.mode, this.viewport.tools.current.id);
+        this.top.showView(status.mode, this.viewport.tools.current.id, status.areZonesOn);
+        this.palette.showTool(this.viewport.tools.current.id);
       },
     });
     const note = (text: string | null): void => this.status.showNote(text);
@@ -85,6 +87,7 @@ export class Workspace {
       viewport: this.viewport,
       context: this.viewport.context,
       store,
+      maps,
       say: (message) => this.toast.say(message),
       note,
       run: (command) => this.run(command),
@@ -122,7 +125,7 @@ export class Workspace {
     this.page.append(
       this.top.root,
       el('aside', 'ed-left', this.palette.root, this.list.root, ...at('left')),
-      el('main', 'ed-middle', this.viewport.root, this.toast.root),
+      el('main', 'ed-middle', this.viewport.root, ...at('picture'), this.toast.root),
       el('aside', 'ed-right', ...at('above'), this.inspector.root, this.settings.root, ...at('right')),
       this.status.root,
       this.help,
@@ -138,6 +141,7 @@ export class Workspace {
   dispose(): void {
     this.playtest?.end();
     this.listeners.abort();
+    for (const panel of this.panels) panel.dispose?.();
     this.keeper.dispose();
     this.viewport.dispose();
     this.page.remove();
@@ -146,6 +150,11 @@ export class Workspace {
   /** The try that goes on, for scripts and tests. */
   get playing(): Playtest | null {
     return this.playtest;
+  }
+
+  /** Saves what is open, before something else is. False when that did not work. */
+  leave(): Promise<boolean> {
+    return this.keeper.flush();
   }
 
   // -- Keys -------------------------------------------------------------------
@@ -177,7 +186,7 @@ export class Workspace {
 
   /** Is the page the editor now, and not a question or the game? */
   private get isFree(): boolean {
-    return this.playtest === null && !this.isAsking && !this.help.open;
+    return this.playtest === null && !this.isAsking && this.root.querySelector('dialog[open]') === null;
   }
 
   private onKey(event: KeyboardEvent): void {
@@ -212,6 +221,11 @@ export class Workspace {
 
   private add(kind: NewKind, dropped: PagePlace | null): void {
     const { editor, viewport } = this;
+    const tool = TOOL_OF[kind];
+    if (dropped === null && tool !== undefined) {
+      viewport.context.useTool(viewport.tools.current.id === tool ? undefined : tool);
+      return;
+    }
     const spot = dropped === null ? null : viewport.spotAt(dropped.clientX, dropped.clientY);
     // Let go beside the picture: changed their mind.
     if (dropped !== null && spot === null) return;
@@ -229,12 +243,10 @@ export class Workspace {
 
   // -- Playing ----------------------------------------------------------------
 
-  private play(from: 'camera' | 'spawn'): void {
+  private play(from: PlayPlace): void {
     if (this.playtest !== null) return;
     const { viewport, editor, root } = this;
-    const { camera } = viewport;
-    // The flat views have no eyes to play from. What they look at is good enough to start over.
-    const at = from === 'spawn' ? null : camera.state;
+    const start = from === 'spawn' ? null : from === 'camera' ? viewport.playSpot() : from;
     const { stage, canvas } = viewport.lend();
     root.classList.add('is-playing');
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -244,13 +256,15 @@ export class Workspace {
       parent: root,
       map: editor.map,
       id: this.bench.id,
-      from: at === null ? null : { at: at.at, yaw: at.yaw, pitch: at.pitch },
+      from: start,
       onEnd: () => {
         this.playtest = null;
         root.classList.remove('is-playing');
         viewport.takeBack();
+        for (const panel of this.panels) panel.onPlay?.(false);
       },
     });
+    for (const panel of this.panels) panel.onPlay?.(true);
   }
 
   // -- Saving -----------------------------------------------------------------

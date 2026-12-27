@@ -3,7 +3,26 @@ import type { ToolSet } from '../lib/editor-view/tool-box';
 import type { Command, ToolContext } from '../lib/editor-view/tool.types';
 import type { Viewport } from '../lib/editor-view/viewport';
 import type { EditorChange } from '../lib/editor/editor.types';
+import type { ShelfEntry } from '../lib/editor/map-shelf';
+import type { MapFile } from '../lib/map-file/map-file.types';
 import type { MapStore } from '../lib/map-store/map-store.types';
+
+/** Where a try begins: `camera` is right here, and a stage goes by its id. */
+export type PlayPlace = 'spawn' | 'camera' | { readonly stage: string };
+
+/** All maps of the project. What does not work gives back why, for people, and null when it was done. */
+export interface MapDesk {
+  /** Null when nobody answers. */
+  readonly list: () => Promise<readonly ShelfEntry[] | null>;
+  readonly open: (id: string) => Promise<string | null>;
+  /** Makes a map and opens it. */
+  readonly make: (title: string, mode: MapFile['mode']) => Promise<string | null>;
+  /** Copies a map and opens the copy. */
+  readonly copy: (id: string) => Promise<string | null>;
+  readonly rename: (id: string, title: string) => Promise<string | null>;
+  /** Asks first. */
+  readonly remove: (id: string) => Promise<string | null>;
+}
 
 /** What commands and panels can work with. */
 export interface Workbench {
@@ -12,6 +31,7 @@ export interface Workbench {
   readonly viewport: Viewport;
   readonly context: ToolContext;
   readonly store: MapStore;
+  readonly maps: MapDesk;
   /** Tells the person something, for a few seconds. */
   readonly say: (message: string) => void;
   /** A line at the bottom of the page about what the pointer rests on, or null. */
@@ -20,8 +40,8 @@ export interface Workbench {
   readonly run: (command: string) => void;
   /** Saves now, not in a moment. */
   readonly save: () => Promise<void>;
-  /** Tries the map, from the camera or from its spawn. */
-  readonly play: (from: 'camera' | 'spawn') => void;
+  /** Tries the map. */
+  readonly play: (from: PlayPlace) => void;
   readonly showHelp: () => void;
 }
 
@@ -30,10 +50,14 @@ export interface Panel {
   readonly root: HTMLElement;
   /** Called after every change, also on each step of a drag: do little while `editor.isDragging`. */
   readonly update?: (change: EditorChange) => void;
+  /** The game took over the page, or gave it back. */
+  readonly onPlay?: (isPlaying: boolean) => void;
+  /** The map goes away. */
+  readonly dispose?: () => void;
 }
 
-/** left: under the list. above: over the numbers. right: under them. top: beside the name of the map. */
-export type PanelPlace = 'left' | 'above' | 'right' | 'top';
+/** left: under the list. above: over the numbers. right: under them. top: beside the name of the map. picture: over the picture. */
+export type PanelPlace = 'left' | 'above' | 'right' | 'top' | 'picture';
 
 export interface PanelSource {
   readonly id: string;

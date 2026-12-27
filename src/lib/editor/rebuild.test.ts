@@ -242,7 +242,7 @@ it('builds a technical level again to the last digit, from a map with nothing in
         "name": 66,
         "place": 155,
         "size": 154,
-        "spawn": 14,
+        "spawn": 21,
         "surface": 37,
         "text": 9,
         "tone": 1,

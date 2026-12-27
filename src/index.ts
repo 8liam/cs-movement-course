@@ -41,3 +41,14 @@ export type {
 } from './lib/room/room.types';
 export { Sandbox } from './lib/sandbox/sandbox';
 export type { JumpState, ResetReason, RunPhase, RunState, SandboxEvents } from './lib/sandbox/sandbox.types';
+export { LiveRun } from './lib/replay/live-run';
+export type { Hands, LiveEvents, LiveOptions } from './lib/replay/live-run';
+export { checkBelongs, playReplay } from './lib/replay/play-replay';
+export { FILE_ENDING, PHYSICS_VERSION, REPLAY_LIMITS, REPLAY_VERSION } from './lib/replay/replay.config';
+export type { ReplayProblem } from './lib/replay/replay.config';
+export type { PlayOptions, PlayResult, RecorderState, Replay, RunAbout } from './lib/replay/replay.types';
+export { decodeReplay, encodeReplay, fromReplayFile, toReplayFile } from './lib/replay/replay-codec';
+export { ReplayError } from './lib/replay/replay-error';
+export { ReplayPlayer } from './lib/replay/replay-player';
+export type { ReplayHeader } from './lib/replay/replay-schema';
+export { RunRecorder } from './lib/replay/run-recorder';

@@ -295,7 +295,7 @@ export class Sandbox {
     }
     if (run.phase === 'armed' || run.phase === 'idle') return;
     if (checkpoint === null || checkpoint.inStart) return;
-    this.parkedRun = { seconds: run.seconds, teleports: run.teleports };
+    this.parkedRun = { seconds: run.seconds + dt, teleports: run.teleports };
   }
 
   /** Does the player's hull overlap a zone of this kind in the current room? */
@@ -330,14 +330,16 @@ export class Sandbox {
   }
 
   private moveToSpawn(): void {
-    this.placeAt(this.currentRoom.spawn);
+    this.placeAt(this.currentRoom.spawn, true);
     // The physics compares times, which rounds differently later on. From zero, a run repeats exactly.
     this.player.time = 0;
+    // A jump key held through a restart counts as pressed again, as it does for a new player.
+    this.player.oldJump = false;
     this.forgetRun();
   }
 
-  private placeAt({ at: [x, y, z], yaw, pitch }: Required<Spawn>): void {
-    this.placePlayer([x, y + SPAWN_LIFT, z], yaw, pitch);
+  private placeAt({ at: [x, y, z], yaw, pitch }: Required<Spawn>, isSpawn = false): void {
+    this.placePlayer([x, y + SPAWN_LIFT, z], yaw, pitch, isSpawn);
   }
 
   /**
@@ -345,7 +347,7 @@ export class Sandbox {
    * spawn, so the position is written after it. Both ends of the frame
    * interpolation move too, or the view would sweep across the map.
    */
-  private placePlayer([x, y, z]: Point, yaw: number, pitch: number): void {
+  private placePlayer([x, y, z]: Point, yaw: number, pitch: number, isSpawn = false): void {
     const { player } = this;
     player.respawn();
     for (const target of [player.origin, player.prevPos, player.currPos]) {
@@ -357,6 +359,7 @@ export class Sandbox {
     player.yaw = yaw;
     player.pitch = pitch;
     this.prestrafe.reset(player);
+    this.events.onPlace?.({ yaw, pitch, isSpawn });
   }
 
   private forgetRun(): void {

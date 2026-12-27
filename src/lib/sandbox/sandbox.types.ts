@@ -46,7 +46,17 @@ export interface JumpState {
 
 export type ResetReason = 'fell' | 'zone' | 'player' | 'teleport' | 'portal';
 
+/** The player was put somewhere, looking this way. */
+export interface Placement {
+  readonly yaw: number;
+  readonly pitch: number;
+  /** On the spawn of the room, where every run begins. */
+  readonly isSpawn: boolean;
+}
+
 export interface SandboxEvents {
+  /** The only times the game itself turns the view. */
+  onPlace?: (placement: Placement) => void;
   onRoomChange?: (room: BuiltRoom) => void;
   onReset?: (room: BuiltRoom, reason: ResetReason) => void;
   /** A run got to the next stage. */

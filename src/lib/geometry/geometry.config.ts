@@ -7,6 +7,8 @@ export const MERGE_EPSILON = 1e-4;
 export const SAME_NORMAL_EPSILON = 1e-9;
 /** A cross product shorter than this comes from points on one line. */
 export const DEGENERATE_LENGTH = 1e-6;
+/** A solid has at least this many sides. */
+export const LEAST_FACES = 4;
 export const DEGREES_PER_TURN = 90;
 export const HALF_TURN = 180;
 export const FULL_TURN = 360;

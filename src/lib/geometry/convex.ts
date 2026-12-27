@@ -1,6 +1,6 @@
 import { brushFromAABB, vec3 } from '@unsurf/cs-movement';
 import type { Brush, Plane } from '@unsurf/cs-movement';
-import { DEGENERATE_LENGTH, MERGE_EPSILON, SAME_NORMAL_EPSILON } from './geometry.config';
+import { DEGENERATE_LENGTH, LEAST_FACES, MERGE_EPSILON, SAME_NORMAL_EPSILON } from './geometry.config';
 import type { Box, Convex, Face, Point } from './geometry.types';
 import { average, cross, dot, length, scale, subtract } from './vector';
 
@@ -30,7 +30,9 @@ export function boundsOf(points: readonly Point[]): Box {
 }
 
 function farthestAlong(points: readonly Point[], normal: Point): number {
-  return Math.max(...points.map((point) => dot(point, normal)));
+  let farthest = -Infinity;
+  for (const point of points) farthest = Math.max(farthest, dot(point, normal));
+  return farthest;
 }
 
 /** Counter-clockwise order seen from the tip of the normal. */
@@ -47,11 +49,23 @@ function orderFace(points: readonly Point[], normal: Point): Point[] {
   return points.toSorted((a, b) => angle(a) - angle(b));
 }
 
+/** The sides of a plane that have no corners beyond it. Most planes cut through the solid, which a few corners tell. */
+function emptySides(points: readonly Point[], [nx, ny, nz]: Point, distance: number): { front: boolean; back: boolean } {
+  let front = true;
+  let back = true;
+  for (const [x, y, z] of points) {
+    const along = x * nx + y * ny + z * nz;
+    if (along > distance + MERGE_EPSILON) front = false;
+    else if (along < distance - MERGE_EPSILON) back = false;
+    if (!front && !back) break;
+  }
+  return { front, back };
+}
+
 /** Every plane through three corners that has all other corners behind it. */
-function hullFaces(points: readonly Point[]): Face[] {
+export function hullFaces(points: readonly Point[]): Face[] {
   const faces: Face[] = [];
-  const consider = (corners: readonly Point[], normal: Point, distance: number): void => {
-    if (farthestAlong(points, normal) > distance + MERGE_EPSILON) return;
+  const add = (corners: readonly Point[], normal: Point, distance: number): void => {
     // A slightly twisted side is two triangles with nearly the same normal, so the corners count too.
     const isKnown = faces.some(
       (face) => dot(face.normal, normal) > 1 - MERGE_EPSILON && corners.every((corner) => face.points.includes(corner)),
@@ -63,13 +77,18 @@ function hullFaces(points: readonly Point[]): Face[] {
   for (const [i, a] of points.entries()) {
     for (const [j, b] of points.entries()) {
       if (j <= i) continue;
-      for (const c of points.slice(j + 1)) {
-        const direction = cross(subtract(b, a), subtract(c, a));
+      const along = subtract(b, a);
+      for (let k = j + 1; k < points.length; k++) {
+        const c = points[k];
+        if (c === undefined) continue;
+        const direction = cross(along, subtract(c, a));
         const size = length(direction);
         if (size < DEGENERATE_LENGTH) continue;
         const normal = scale(direction, 1 / size);
-        consider([a, b, c], normal, dot(normal, a));
-        consider([a, b, c], scale(normal, -1), -dot(normal, a));
+        const distance = dot(normal, a);
+        const { front, back } = emptySides(points, normal, distance);
+        if (front) add([a, b, c], normal, distance);
+        if (back) add([a, b, c], scale(normal, -1), -distance);
       }
     }
   }
@@ -81,15 +100,22 @@ function hullFaces(points: readonly Point[]): Face[] {
  * corners wrong unless the brush also has planes along the world axes and
  * along each of its edges. A map compiler adds these bevels, so do we.
  */
-function bevelNormals(faces: readonly Face[]): Point[] {
+function bevelNormals(corners: readonly Point[], faces: readonly Face[]): Point[] {
   const normals: Point[] = [];
   for (const axis of AXES) normals.push(axis, scale(axis, -1));
+  // Two faces share each edge. Once is enough.
+  const seen = new Set<number>();
   for (const { points } of faces) {
     for (const [i, start] of points.entries()) {
       const end = points[(i + 1) % points.length];
       if (end === undefined) continue;
+      const [from, to] = [corners.indexOf(start), corners.indexOf(end)];
+      const edge = Math.min(from, to) * corners.length + Math.max(from, to);
+      if (seen.has(edge)) continue;
+      seen.add(edge);
+      const along = subtract(end, start);
       for (const axis of AXES) {
-        const direction = cross(subtract(end, start), axis);
+        const direction = cross(along, axis);
         const size = length(direction);
         if (size < DEGENERATE_LENGTH) continue;
         const normal = scale(direction, 1 / size);
@@ -106,7 +132,7 @@ function toPlane(normal: Point, distance: number): Plane {
 
 function hullBrush(points: readonly Point[], faces: readonly Face[]): Brush {
   const normals = faces.map((face) => face.normal);
-  for (const candidate of bevelNormals(faces)) {
+  for (const candidate of bevelNormals(points, faces)) {
     const known = normals.some((normal) => dot(normal, candidate) > 1 - SAME_NORMAL_EPSILON);
     if (!known) normals.push(candidate);
   }
@@ -125,13 +151,31 @@ function isAxisAlignedBox(faces: readonly Face[]): boolean {
   );
 }
 
-/** The convex solid spanned by a set of corners. */
-export function convexFromPoints(points: readonly Point[]): Convex {
-  const faces = hullFaces(points);
-  if (faces.length < 4) throw new Error('A solid needs at least four corners that are not flat.');
+function toConvex(points: readonly Point[], faces: readonly Face[]): Convex {
   if (isAxisAlignedBox(faces)) {
     const { min, max } = boundsOf(points);
     return { brush: brushFromAABB(vec3(...min), vec3(...max)), faces };
   }
   return { brush: hullBrush(points, faces), faces };
+}
+
+/** The convex solid spanned by a set of corners. */
+export function convexFromPoints(points: readonly Point[]): Convex {
+  const faces = hullFaces(points);
+  if (faces.length < LEAST_FACES) throw new Error('A solid needs at least four corners that are not flat.');
+  return toConvex(points, faces);
+}
+
+/**
+ * The same for a solid whose sides are known, which spares looking for them among many corners. Each side
+ * is flat and is given by its corners, counter-clockwise seen from outside.
+ */
+export function convexFromSides(points: readonly Point[], sides: readonly (readonly Point[])[]): Convex {
+  const faces = sides.map((side): Face => {
+    const [a, b, c] = side;
+    if (a === undefined || b === undefined || c === undefined) throw new Error('A side needs at least three corners.');
+    const direction = cross(subtract(b, a), subtract(c, a));
+    return { normal: scale(direction, 1 / length(direction)), points: side };
+  });
+  return toConvex(points, faces);
 }

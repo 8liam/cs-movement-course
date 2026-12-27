@@ -2,7 +2,7 @@
 
 Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
 
-**This is an early base and it is not on npm yet.** What works now: the command that makes a project, and maps as JSON files or written in TypeScript, played in the browser and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is no editor and no check yet. They are in the [plan](docs/plan.md).
+**This is an early base and it is not on npm yet.** What works now: the command that makes a project, and maps as JSON files or written in TypeScript, played in the browser and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is a [map editor](docs/editor.md) for the browser, with the parts every map needs. Tools for ramps, rows and warnings are next, and there is no check yet. Both are in the [plan](docs/plan.md).
 
 ## Try it
 
@@ -40,12 +40,13 @@ npx --package=./cs-movement-course-0.0.0.tgz cs-movement-course ../my-map --pack
 
 ## The package
 
-There are three entries to use, and the command `cs-movement-course`. (`page`, `workshop` and `editor-stub` are what the plugin puts on a page.)
+There are four entries to use, and the command `cs-movement-course`. (`page` and `workshop` are what the plugin puts on a page.)
 
 | Import | Runs in | What it has |
 | --- | --- | --- |
 | `cs-movement-course` | Node and browsers | Building maps and simulating them, tick by tick. No DOM and no three.js |
 | `cs-movement-course/client` | Browsers, through a bundler such as Vite | `startCourse`, which puts the whole game on the page |
+| `cs-movement-course/editor` | Browsers, through a bundler | `startEditor`, the map editor. A project has it by itself while you work on it, and a finished site never does |
 | `cs-movement-course/vite` | Node | `course()`, the Vite plugin that makes a site from a folder of maps |
 
 ### Map files

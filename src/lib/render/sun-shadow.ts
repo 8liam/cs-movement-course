@@ -71,7 +71,7 @@ function sunCamera(bounds: Box): OrthographicCamera {
 }
 
 /** Renders the shadows of a room once. Nothing in it moves, so they hold until it is built again. */
-export function bakeSunShadow(renderer: WebGLRenderer, geometry: BufferGeometry, bounds: Box): SunShadow {
+export function bakeSunShadow(renderer: WebGLRenderer, geometries: readonly BufferGeometry[], bounds: Box): SunShadow {
   const camera = sunCamera(bounds);
   const width = texels(camera.right - camera.left);
   const height = texels(camera.top - camera.bottom);
@@ -82,7 +82,7 @@ export function bakeSunShadow(renderer: WebGLRenderer, geometry: BufferGeometry,
   const target = new WebGLRenderTarget(width, height, { depthTexture: depth });
   const material = new MeshBasicMaterial({ colorWrite: false });
   const casters = new Scene();
-  casters.add(new Mesh(geometry, material));
+  for (const geometry of geometries) casters.add(new Mesh(geometry, material));
   renderer.setRenderTarget(target);
   renderer.clear();
   renderer.render(casters, camera);

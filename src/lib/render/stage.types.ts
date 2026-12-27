@@ -12,8 +12,12 @@ export interface View {
   /** Source field of view: horizontal, on a 4:3 picture. */
   fov: number;
   submerged: boolean;
-  /** Only this one is drawn. All rooms share the same coordinates. */
-  room: RoomId;
+  /** Only this one is drawn. All rooms share the same coordinates. Null draws the live room. */
+  room: RoomId | null;
+  /** Without fog, to see a whole map at once. */
+  isClear?: boolean;
+  /** Without perspective, for exact work: so many units fit between the top and the bottom of the picture. */
+  flatHeight?: number | null;
 }
 
 export type Uniforms = Record<string, IUniform>;

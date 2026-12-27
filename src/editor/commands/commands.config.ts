@@ -1,0 +1,19 @@
+/** What undo calls a step. */
+export const STEPS = {
+  add: (name: string) => `Add ${name}`,
+  duplicate: 'Duplicate',
+  delete: 'Delete',
+  cut: 'Cut',
+  paste: 'Paste',
+  nudge: 'Nudge',
+  turn: 'Turn',
+  mirror: 'Mirror',
+  order: 'Change the order',
+} as const;
+
+export const COMMAND_TEXT = {
+  nothing: 'Select something first.',
+  spawnStays: 'Every map needs its spawn, and every stage its own, so they stay.',
+  spawnNoCopy: 'There is one spawn in a map. It can not be copied.',
+  copied: (count: number) => (count === 1 ? 'Copied.' : `Copied ${count} things.`),
+} as const;

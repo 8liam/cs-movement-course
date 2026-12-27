@@ -40,9 +40,9 @@
       "types": "./dist/workshop.d.ts",
       "default": "./dist/workshop.js"
     },
-    "./editor-stub": {
-      "types": "./dist/editor-stub.d.ts",
-      "default": "./dist/editor-stub.js"
+    "./editor": {
+      "types": "./dist/editor.d.ts",
+      "default": "./dist/editor.js"
     },
     "./package.json": "./package.json"
   },
@@ -54,6 +54,7 @@
     "test": "vitest run",
     "browsers": "node tools/browsers/run.ts",
     "e2e:project": "node tools/project/run.ts",
+    "e2e:editor": "node tools/editor-tour/run.ts",
     "prepack": "npm run build"
   },
   "dependencies": {

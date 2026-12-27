@@ -13,7 +13,7 @@ export const PAGE_TIMEOUT = 30_000;
 export const ADDRESS = /http:\/\/(?:localhost|127\.0\.0\.1):\d+/;
 
 /** Texts of the editor and of saving. The package has them, and a build may not. */
-export const EDITING_TRACES = ['/__cs-movement-course/maps', 'x-cs-movement-course-token', 'cs-movement-course:map', 'cs-movement-workshop', 'startEditor'];
+export const EDITING_TRACES = ['/__cs-movement-course/maps', 'x-cs-movement-course-token', 'cs-movement-course:map', 'cs-movement-workshop', 'cs-movement-editor', 'startEditor'];
 
 /** Each package manager gets its own ports, because they are tried at the same time. */
 export const FIRST_PORT = 4710;

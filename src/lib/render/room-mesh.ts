@@ -5,6 +5,8 @@ import type { Face, Point } from '../geometry/geometry.types';
 import { add, average, cross, dot, length, scale, subtract } from '../geometry/vector';
 import type { BuiltRoom } from '../map/map.types';
 import type { Ruling, Surface } from '../room/room.types';
+import { toGeometry } from './mesh-data';
+import type { MeshData } from './mesh-data';
 import {
   EDGE_PROBES,
   EDGE_PROBE_DEPTH,
@@ -57,7 +59,7 @@ function isOpen(world: World, { normal, points }: Face): boolean {
 }
 
 /** The faces of the water in a room that something other than a wall is in front of. */
-export function buildWaterGeometry({ water, world }: BuiltRoom): BufferGeometry {
+export function buildWaterGeometry({ water, world }: Pick<BuiltRoom, 'water' | 'world'>): BufferGeometry {
   const positions: number[] = [];
   for (const { faces } of water) {
     for (const face of faces) {
@@ -68,7 +70,7 @@ export function buildWaterGeometry({ water, world }: BuiltRoom): BufferGeometry 
     }
   }
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', floats(positions, 3));
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
   return geometry;
 }
 
@@ -117,10 +119,6 @@ function faceEdges(world: World, face: Face, siblings: readonly Face[]): FaceEdg
   });
 }
 
-function floats(values: readonly number[], size: number): BufferAttribute {
-  return new BufferAttribute(new Float32Array(values), size);
-}
-
 /** The way a face runs: along its longest edge. */
 function longestEdge(points: readonly Point[]): Point {
   let longest: Point = [1, 0, 0];
@@ -145,11 +143,6 @@ function ruleAt(point: Point, { normal, points }: Face, ruling: Ruling | undefin
   const run = scale(ridge, 1 / length(ridge));
   const offset = subtract(point, ruling.from);
   return [dot(offset, cross(normal, run)), ruling.laid + dot(offset, run)];
-}
-
-/** Four fractions per vertex, one byte each. */
-function bytes(values: readonly number[]): BufferAttribute {
-  return new BufferAttribute(new Uint8Array(values), 4, true);
 }
 
 /** Collects vertices. Each one carries its distance to up to four edges, which the shader draws. */
@@ -192,18 +185,21 @@ class MeshWriter {
     for (let i = 2; i < points.length; i++) this.indices.push(first, first + i - 1, first + i);
   }
 
-  build(): BufferGeometry {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', floats(this.positions, 3));
-    geometry.setAttribute('normal', floats(this.normals, 3));
-    geometry.setAttribute('edges', floats(this.edges, 4));
-    geometry.setAttribute('lines', bytes(this.lines));
-    geometry.setAttribute('corners', bytes(this.corners));
-    geometry.setAttribute('kind', floats(this.kinds, 1));
-    geometry.setAttribute('ruling', floats(this.rulings, 2));
-    geometry.setIndex(this.indices);
-    geometry.computeBoundingSphere();
-    return geometry;
+  get isEmpty(): boolean {
+    return this.kinds.length === 0;
+  }
+
+  data(): MeshData {
+    return {
+      position: this.positions,
+      normal: this.normals,
+      edges: this.edges,
+      lines: this.lines,
+      corners: this.corners,
+      kind: this.kinds,
+      ruling: this.rulings,
+      index: this.indices,
+    };
   }
 }
 
@@ -220,19 +216,21 @@ function writeFace(writer: MeshWriter, face: Face, edges: readonly FaceEdge[], s
   }
 }
 
-/** The panes of a room, or null when it has none. They are drawn after everything they let through. */
-export function buildGlassGeometry({ solids, world }: BuiltRoom): BufferGeometry | null {
-  const panes = solids.filter(({ surface }) => surface === 'glass');
-  if (panes.length === 0) return null;
+/** Solids, or the panes among them, in a world that may hold more. */
+type Pieces = Pick<BuiltRoom, 'solids' | 'ladders' | 'world'>;
+
+/** The panes, or null when there are none. */
+export function glassData({ solids, world }: Pieces): MeshData | null {
   const writer = new MeshWriter();
-  for (const { faces } of panes) {
+  for (const { faces, surface } of solids) {
+    if (surface !== 'glass') continue;
     for (const face of faces) writeFace(writer, face, faceEdges(world, face, faces), { kind: FACE_KIND.glass });
   }
-  return writer.build();
+  return writer.isEmpty ? null : writer.data();
 }
 
-/** All other solids and the ladders of a room as one mesh. The same faces the physics brushes were made from. */
-export function buildRoomGeometry({ solids, ladders, world }: BuiltRoom): BufferGeometry {
+/** All other solids and the ladders, or null when there are none. */
+export function solidData({ solids, ladders, world }: Pieces): MeshData | null {
   const writer = new MeshWriter();
   for (const { faces, surface, ruling } of solids) {
     if (surface === 'glass') continue;
@@ -245,5 +243,17 @@ export function buildRoomGeometry({ solids, ladders, world }: BuiltRoom): Buffer
       writeFace(writer, face, faceEdges(world, face, faces), { kind: FACE_KIND.ladder });
     }
   }
-  return writer.build();
+  return writer.isEmpty ? null : writer.data();
+}
+
+/** The panes of a room, or null when it has none. They are drawn after everything they let through. */
+export function buildGlassGeometry(room: BuiltRoom): BufferGeometry | null {
+  const data = glassData(room);
+  return data === null ? null : toGeometry([data]);
+}
+
+/** All other solids and the ladders of a room as one mesh. The same faces the physics brushes were made from. */
+export function buildRoomGeometry(room: BuiltRoom): BufferGeometry {
+  const data = solidData(room);
+  return toGeometry(data === null ? [] : [data]);
 }

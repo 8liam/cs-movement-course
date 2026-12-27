@@ -10,11 +10,8 @@ export const MAP_MODULE = '/@cs-movement-course/maps/';
 
 export const GAME_MODULE = 'cs-movement-course/page';
 export const WORKSHOP_MODULE = 'cs-movement-course/workshop';
-/**
- * The seam to the editor, and the only place that names it. Once the package has the entry
- * `cs-movement-course/editor`, put that here and delete `src/workshop/editor-stub.ts` and its entry.
- */
-export const EDITOR_MODULE = 'cs-movement-course/editor-stub';
+/** The seam to the editor, and the only place that names it. */
+export const EDITOR_MODULE = 'cs-movement-course/editor';
 
 /** Changes that come together are looked at once. */
 export const SETTLE_TIME = 50;

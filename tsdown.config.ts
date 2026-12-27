@@ -11,7 +11,7 @@ export default defineConfig({
     vite: 'src/vite/vite.ts',
     page: 'src/page/page.ts',
     workshop: 'src/workshop/workshop.ts',
-    'editor-stub': 'src/workshop/editor-stub.ts',
+    editor: 'src/editor/editor.ts',
   },
   platform: 'neutral',
   target: 'es2023',
@@ -21,6 +21,7 @@ export default defineConfig({
   copy: [
     { from: 'src/client/client.css', to: 'dist/client' },
     { from: 'src/workshop/workshop.css', to: 'dist/workshop' },
+    { from: 'src/editor/editor.css', to: 'dist/editor' },
   ],
   plugins: [
     {

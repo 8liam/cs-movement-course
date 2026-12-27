@@ -1,0 +1,84 @@
+import type { MapEditor } from '../../../lib/editor/map-editor';
+import type { SaveState } from '../../../lib/editor/save-keeper';
+import type { CameraMode } from '../../../lib/editor-view/camera';
+import type { ToolBox } from '../../../lib/editor-view/tool-box';
+import { LiveText, button, el } from '../../../utils/dom';
+import { SAVE_NAMES, TOP_TEXT, VIEW_NAMES } from './top-bar.config';
+
+export interface TopBarOptions {
+  readonly id: string;
+  readonly tools: ToolBox;
+  /** Does a command, by its id. */
+  readonly run: (command: string) => void;
+  readonly onTool: (id: string) => void;
+  /** The state of saving was clicked. */
+  readonly onSaveState: () => void;
+}
+
+function press(node: HTMLElement, isOn: boolean): void {
+  node.classList.toggle('on', isOn);
+  node.ariaPressed = String(isOn);
+}
+
+function group(label: string, nodes: Iterable<HTMLElement>): HTMLElement {
+  const node = el('div', 'ed-segments', ...nodes);
+  node.role = 'group';
+  node.ariaLabel = label;
+  return node;
+}
+
+/** The name of the map, undo, the views, how saving goes, and Play. */
+export class TopBar {
+  readonly root: HTMLElement;
+  /** Room for more, like a list of maps. */
+  readonly more = el('div', 'ed-more');
+  private readonly name = new LiveText('ed-title');
+  private readonly undo: HTMLButtonElement;
+  private readonly redo: HTMLButtonElement;
+  private readonly save: HTMLButtonElement;
+  private readonly views: ReadonlyMap<CameraMode, HTMLButtonElement>;
+  private readonly tools: ReadonlyMap<string, HTMLButtonElement>;
+
+  constructor({ id, tools, run, onTool, onSaveState }: TopBarOptions) {
+    this.undo = button('ed-button', TOP_TEXT.undo, () => run('undo'));
+    this.redo = button('ed-button', TOP_TEXT.redo, () => run('redo'));
+    this.save = button('ed-button ed-save', '', onSaveState);
+    this.views = new Map(VIEW_NAMES.map(({ mode, name, command }) => [mode, button('ed-button', name, () => run(command))]));
+    this.tools = new Map(tools.tools.map((tool) => [tool.id, button('ed-button', tool.name, () => onTool(tool.id))]));
+    const play = button('ed-button ed-play', TOP_TEXT.play, () => run('play'));
+    play.title = TOP_TEXT.playNote;
+    this.root = el(
+      'header', 'ed-top',
+      el('h1', '', this.name.node, el('small', '', id)),
+      this.more,
+      el('div', 'ed-segments', this.undo, this.redo),
+      // One tool is no choice.
+      ...(this.tools.size > 1 ? [group(TOP_TEXT.tools, this.tools.values())] : []),
+      group(TOP_TEXT.views, this.views.values()),
+      el('span', 'ed-space'),
+      this.save,
+      button('ed-button', TOP_TEXT.help, () => run('help')),
+      play,
+    );
+    this.root.ariaLabel = TOP_TEXT.label;
+  }
+
+  showMap({ map, undoLabel, redoLabel }: MapEditor): void {
+    this.name.set(map.title);
+    this.undo.disabled = undoLabel === null;
+    this.redo.disabled = redoLabel === null;
+    this.undo.title = undoLabel === null ? TOP_TEXT.undo : TOP_TEXT.undoOf(undoLabel);
+    this.redo.title = redoLabel === null ? TOP_TEXT.redo : TOP_TEXT.redoOf(redoLabel);
+  }
+
+  showView(mode: CameraMode, tool: string): void {
+    for (const [name, node] of this.views) press(node, name === mode);
+    for (const [name, node] of this.tools) press(node, name === tool);
+  }
+
+  showSaving(state: SaveState): void {
+    this.save.textContent = SAVE_NAMES[state.kind];
+    this.save.dataset['state'] = state.kind;
+    this.save.title = state.kind === 'failed' ? state.messages.join('\n') : TOP_TEXT.save;
+  }
+}

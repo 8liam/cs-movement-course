@@ -2,7 +2,7 @@ import { HULL_HALF_WIDTH } from '@unsurf/cs-movement';
 import { BoxGeometry, Mesh, ShaderMaterial } from 'three';
 import type { GhostSpot } from '../replay/ghost';
 import { DRAW_ORDER } from './render.config';
-import { noMist } from './room-view';
+import { noMist } from './room-look';
 import type { Uniforms } from './stage.types';
 import { GATE_VERTEX, GHOST_FRAGMENT } from './surfaces.glsl';
 

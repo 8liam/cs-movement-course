@@ -1,6 +1,8 @@
 import {
+  Color,
   DoubleSide,
   Mesh,
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   ShaderMaterial,
@@ -8,16 +10,19 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import type { IUniform, Texture } from 'three';
+import type { IUniform, Object3D, Texture } from 'three';
 import type { BuiltRoom, SandboxMap } from '../map/map.types';
 import type { GhostSpot } from '../replay/ghost';
 import type { RoomId } from '../room/room.types';
 import { GhostMarker } from './ghost-marker';
+import { LiveRoom } from './live-room';
 import { PortalPictures } from './portal-pictures';
 import {
   CAMERA_FAR,
+  CAMERA_FAR_CLEAR,
   CAMERA_NEAR,
   DRAW_ORDER,
+  FLAT_DEPTH,
   FOG_DENSITY,
   FOV_ASPECT,
   GREY,
@@ -26,7 +31,8 @@ import {
   UNDERWATER_FOG_DENSITY,
   WATER,
 } from './render.config';
-import { RoomView, noMist } from './room-view';
+import { noMist } from './room-look';
+import { RoomView } from './room-view';
 import type { ShadowTiming, StageMemory, Uniforms, View } from './stage.types';
 import { PORTAL_FRAGMENT, PORTAL_VERTEX, SKY_FRAGMENT, SKY_VERTEX } from './surfaces.glsl';
 
@@ -48,6 +54,7 @@ export class Stage {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(undefined, 1, CAMERA_NEAR, CAMERA_FAR);
+  private readonly flatCamera = new OrthographicCamera(-1, 1, 1, -1, -FLAT_DEPTH, FLAT_DEPTH);
   private readonly submerged: IUniform<number> = { value: 0 };
   private readonly fogDensity: IUniform<number> = { value: FOG_DENSITY };
   private readonly fog: IUniform<Vector3> = { value: new Vector3() };
@@ -68,12 +75,16 @@ export class Stage {
   /** Rooms all stand at the origin, and only one is seen at a time. */
   private readonly views = new Map<RoomId, RoomView>();
   private portals = new PortalPictures([]);
+  private live: LiveRoom | null = null;
   private readonly ghost = new GhostMarker(this.shared);
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.scene.matrixWorldAutoUpdate = false;
+    // Behind the flat views. The sky covers it in the others.
+    this.renderer.setClearColor(new Color(GREY.horizon, GREY.horizon, GREY.horizon).convertSRGBToLinear());
     this.camera.rotation.order = 'YXZ';
+    this.flatCamera.rotation.order = 'YXZ';
     this.sky = this.buildSky();
     this.scene.add(this.sky, this.ghost.mesh);
   }
@@ -114,10 +125,25 @@ export class Stage {
     this.ghost.show(spot);
   }
 
+  /** A map that is being edited, for `room: null`. */
+  get liveRoom(): LiveRoom {
+    if (this.live === null) {
+      this.live = new LiveRoom(this.renderer, this.shared);
+      this.scene.add(this.live.group);
+    }
+    return this.live;
+  }
+
+  /** Draws something more from now on, whatever room is shown. Whoever adds it moves it and frees it. */
+  add(object: Object3D): void {
+    this.scene.add(object);
+  }
+
   /** Frees everything on the graphics card. The stage can not be used after it. */
   dispose(): void {
     for (const view of this.views.values()) view.dispose();
     this.views.clear();
+    this.live?.dispose();
     this.portals.dispose();
     this.portalMaterial.dispose();
     this.ghost.dispose();
@@ -145,22 +171,45 @@ export class Stage {
   }
 
   render(view: View, seconds: number): void {
-    const { camera } = this;
-    const fov = (2 * Math.atan(Math.tan((view.fov * RADIANS) / 2) / FOV_ASPECT)) / RADIANS;
-    if (camera.fov !== fov) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
+    const camera = this.aim(view);
     for (const [id, { group }] of this.views) group.visible = id === view.room;
-    camera.position.set(view.x, view.y, view.z);
-    camera.rotation.set(view.pitch * RADIANS, view.yaw * RADIANS, 0);
-    camera.updateMatrixWorld();
+    if (this.live !== null) this.live.group.visible = view.room === null;
+    this.sky.visible = camera === this.camera;
     this.submerged.value = view.submerged ? 1 : 0;
-    this.fogDensity.value = view.submerged ? UNDERWATER_FOG_DENSITY : FOG_DENSITY;
+    this.fogDensity.value = view.isClear === true ? 0 : view.submerged ? UNDERWATER_FOG_DENSITY : FOG_DENSITY;
     if (view.submerged) this.fog.value.set(...WATER.fog);
     else this.fog.value.setScalar(GREY.horizon);
     this.time.value = seconds % TIME_WRAP;
     this.renderer.render(this.scene, camera);
+  }
+
+  /** The camera of this view, in its place. */
+  private aim(view: View): PerspectiveCamera | OrthographicCamera {
+    const { camera, flatCamera } = this;
+    const { flatHeight = null } = view;
+    if (flatHeight !== null) {
+      flatCamera.top = flatHeight / 2;
+      flatCamera.bottom = -flatHeight / 2;
+      flatCamera.right = (flatHeight / 2) * camera.aspect;
+      flatCamera.left = -flatCamera.right;
+      flatCamera.updateProjectionMatrix();
+      return this.place(flatCamera, view);
+    }
+    const fov = (2 * Math.atan(Math.tan((view.fov * RADIANS) / 2) / FOV_ASPECT)) / RADIANS;
+    const far = view.isClear === true ? CAMERA_FAR_CLEAR : CAMERA_FAR;
+    if (camera.fov !== fov || camera.far !== far) {
+      camera.fov = fov;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
+    return this.place(camera, view);
+  }
+
+  private place<Camera extends PerspectiveCamera | OrthographicCamera>(camera: Camera, { x, y, z, yaw, pitch }: View): Camera {
+    camera.position.set(x, y, z);
+    camera.rotation.set(pitch * RADIANS, yaw * RADIANS, 0);
+    camera.updateMatrixWorld();
+    return camera;
   }
 
   private viewOf(id: RoomId): RoomView {

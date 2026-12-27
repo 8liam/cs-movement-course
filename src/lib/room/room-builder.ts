@@ -1,15 +1,16 @@
 import { cos, sin } from '@unsurf/cs-movement';
-import { boundsOf, boxCorners } from '../geometry/convex';
+import { boundsOf, boxCorners, convexFromPoints } from '../geometry/convex';
 import type { Box, Point } from '../geometry/geometry.types';
 import { LABEL_LIFT, LABEL_SIZE } from './room.config';
 import type {
+  BuiltSolid,
+  BuiltVolume,
   Label,
   LabelOptions,
   Portal,
   RoomBuilder,
   RoomDefinition,
   RoomGeometry,
-  SolidShape,
   Stage,
   Surface,
   Zone,
@@ -25,11 +26,15 @@ function toBox(a: Point, b: Point): Box {
   return box;
 }
 
+function boxVolume(min: Point, max: Point): BuiltVolume {
+  return convexFromPoints(boxCorners(toBox(min, max)));
+}
+
 /** Runs the `build` of a definition and collects what it describes. */
-export function layOutRoom(definition: RoomDefinition, hasHub: boolean): RoomGeometry {
-  const solids: SolidShape[] = [];
-  const ladders: Box[] = [];
-  const water: Box[] = [];
+export function layOutRoom(definition: RoomDefinition): RoomGeometry {
+  const solids: BuiltSolid[] = [];
+  const ladders: BuiltVolume[] = [];
+  const water: BuiltVolume[] = [];
   const zones: Zone[] = [];
   const stages: Stage[] = [];
   const portals: Portal[] = [];
@@ -48,21 +53,25 @@ export function layOutRoom(definition: RoomDefinition, hasHub: boolean): RoomGeo
   };
 
   const builder: RoomBuilder = {
-    hasHub,
     box: (min, max, surface: Surface = 'block') => {
-      solids.push({ points: boxCorners(toBox(min, max)), surface });
+      solids.push({ ...boxVolume(min, max), surface });
     },
     hull: (points, surface: Surface = 'block') => {
-      solids.push({ points, surface });
+      solids.push({ ...convexFromPoints(points), surface });
     },
     slope: (points, ruling) => {
-      solids.push({ points, surface: 'block', ruling });
+      solids.push({ ...convexFromPoints(points), surface: 'block', ruling });
     },
     ladder: (min, max) => {
-      ladders.push(toBox(min, max));
+      ladders.push(boxVolume(min, max));
     },
     water: (min, max) => {
-      water.push(toBox(min, max));
+      water.push(boxVolume(min, max));
+    },
+    add: (parts) => {
+      solids.push(...parts.solids);
+      ladders.push(...parts.ladders);
+      water.push(...parts.water);
     },
     zone: (kind: ZoneKind, min, max) => {
       zones.push({ kind, ...toBox(min, max) });

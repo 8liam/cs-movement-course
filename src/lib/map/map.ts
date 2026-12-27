@@ -1,27 +1,19 @@
 import { World } from '@unsurf/cs-movement';
-import { boxCorners, convexFromPoints } from '../geometry/convex';
-import type { Box, Convex } from '../geometry/geometry.types';
+import type { Box } from '../geometry/geometry.types';
 import { portalExit, portalZone } from '../room/portal';
 import { layOutRoom } from '../room/room-builder';
-import { HUB_ID } from '../room/room.config';
 import type { RoomDefinition, Spawn, ZoneKind } from '../room/room.types';
 import type { BuiltRoom, SandboxMap } from './map.types';
-
-function toConvex(box: Box): Convex {
-  return convexFromPoints(boxCorners(box));
-}
 
 function fullSpawn({ at, yaw, pitch = 0 }: Spawn): Required<Spawn> {
   return { at, yaw, pitch };
 }
 
-/** Builds one room in a world of its own. `hasHub` gives it a way back to the hub. */
-export function buildRoom(definition: RoomDefinition, hasHub = false): BuiltRoom {
-  const geometry = layOutRoom(definition, hasHub);
+/** Builds one room in a world of its own. It is the same alone and beside others. */
+export function buildRoom(definition: RoomDefinition): BuiltRoom {
+  const geometry = layOutRoom(definition);
   const zonesOf = (kind: ZoneKind): Box[] => geometry.zones.filter((zone) => zone.kind === kind);
-  const solids = geometry.solids.map(({ points, ...look }) => ({ ...convexFromPoints(points), ...look }));
-  const ladders = geometry.ladders.map(toConvex);
-  const water = geometry.water.map(toConvex);
+  const { solids, ladders, water } = geometry;
   const world = new World();
   world.solids.push(...solids.map(({ brush }) => brush));
   world.ladders.push(...ladders.map(({ brush }) => brush));
@@ -52,5 +44,5 @@ export function buildMap(definitions: readonly RoomDefinition[]): SandboxMap {
     if (ids.has(id)) throw new Error(`Two maps have the id "${id}". Give one of them another.`);
     ids.add(id);
   }
-  return { rooms: definitions.map((definition) => buildRoom(definition, ids.has(HUB_ID))) };
+  return { rooms: definitions.map(buildRoom) };
 }

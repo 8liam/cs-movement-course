@@ -1,5 +1,8 @@
 export const PLAYGROUND_TITLE = 'Playground';
 export const ROOMS_QUERY = 'rooms';
+/** One map file, and several with a hub. */
+export const MAP_QUERY = 'map';
+export const MAPS_QUERY = 'maps';
 
 /** The page that builds rooms over and over and counts what stays on the graphics card. */
 export const LEAK_CHECK = {

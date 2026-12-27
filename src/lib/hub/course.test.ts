@@ -26,14 +26,16 @@ function standBefore({ player }: Sandbox, { exit, yaw }: BuiltPortal): void {
 }
 
 describe('courseRooms', () => {
-  it('leaves one map alone, with no hub, portal or doorway', () => {
+  it('leaves one map alone, with no hub', () => {
     expect(courseRooms([HOP_ROOM])).toEqual([HOP_ROOM]);
     const [room, ...others] = buildMap(courseRooms([HOP_ROOM])).rooms;
     expect(others).toEqual([]);
     expect(room?.portals).toEqual([]);
-    // One piece for the front wall, where a doorway takes six.
-    const beside = map.rooms.find(({ definition }) => definition === HOP_ROOM);
-    expect((beside?.solids.length ?? 0) - (room?.solids.length ?? 0)).toBe(6);
+  });
+
+  it('builds a map the same alone and beside others', () => {
+    const [alone] = buildMap(courseRooms([HOP_ROOM])).rooms;
+    expect(map.rooms.find(({ definition }) => definition === HOP_ROOM)).toEqual(alone);
   });
 
   it('puts a hub in front of two, and leaves their order alone', () => {
@@ -57,7 +59,7 @@ describe('a course with a hub', () => {
   });
 
   it.each(rooms.map((definition) => [definition.id, definition] as const))(
-    'walks from the hub into %s, gets its settings, and walks back',
+    'walks from the hub into %s, gets its settings, and comes back out of the same portal',
     (id, definition) => {
       const reached: string[] = [];
       const sandbox = new Sandbox(map, { onReset: (room, reason) => reached.push(`${room.definition.id} ${reason}`) });
@@ -73,21 +75,25 @@ describe('a course with a hub', () => {
       expect(sandbox.player.origin.x).toBe(sandbox.room.spawn.at[0]);
       expect(sandbox.player.origin.z).toBe(sandbox.room.spawn.at[2]);
 
-      standBefore(sandbox, portalTo(sandbox, HUB_ID));
-      expect(tickUntil(sandbox, 2, () => sandbox.room.definition.id === HUB_ID)).not.toBeNull();
+      expect(sandbox.returnToHub()).toBe(true);
+      expect(sandbox.room.definition.id).toBe(HUB_ID);
       expect(sandbox.player.origin.x).toBeCloseTo(portal.exit.at[0]);
       expect(sandbox.player.origin.z).toBeCloseTo(portal.exit.at[2]);
-      expect(reached).toEqual([`${id} portal`, `${HUB_ID} portal`]);
+      expect(reached).toEqual([`${id} portal`, `${HUB_ID} teleport`]);
     },
   );
 
   it('does nothing to someone who backs into a portal', () => {
     const sandbox = new Sandbox(map);
-    sandbox.enterRoom(SURF_ROOM.id);
-    standBefore(sandbox, portalTo(sandbox, HUB_ID));
+    standBefore(sandbox, portalTo(sandbox, SURF_ROOM.id));
     sandbox.player.yaw += 180;
     sandbox.player.input.back = true;
-    expect(tickUntil(sandbox, 2, () => sandbox.room.definition.id === HUB_ID)).toBeNull();
+    expect(tickUntil(sandbox, 2, () => sandbox.room.definition.id !== HUB_ID)).toBeNull();
+  });
+
+  it('has no way back to a hub that is not there, or from the hub to itself', () => {
+    expect(new Sandbox(buildMap([HOP_ROOM])).returnToHub()).toBe(false);
+    expect(new Sandbox(map).returnToHub()).toBe(false);
   });
 
   it('jumps to every room and lands on its spawn', () => {

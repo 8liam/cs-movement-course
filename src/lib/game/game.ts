@@ -5,6 +5,7 @@ import { MENU_TEXT } from '../../components/menu/menu.config';
 import { Menu } from '../../components/menu/menu.component';
 import { SettingsPanel } from '../../components/settings-panel/settings-panel.component';
 import { count, score } from '../../utils/format';
+import { HUB_KEY } from '../hub/hub.config';
 import { KeyState } from '../input/key-state';
 import { MouseLook } from '../input/mouse-look';
 import { ShortcutGuard, browserPage } from '../input/shortcut-guard';
@@ -303,6 +304,10 @@ export class Game {
     const isReload = isShortcut && !this.guard.isOn;
     if (event.code === RESET_KEY && !isReload) {
       if (!event.repeat) this.sandbox.reset('player');
+      return;
+    }
+    if (event.code === HUB_KEY && !isShortcut) {
+      if (!event.repeat) this.sandbox.returnToHub();
       return;
     }
     if (this.useCheckpointKey(event) || this.keys.press(event.code)) event.preventDefault();

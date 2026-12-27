@@ -2,7 +2,6 @@ import { vec3 } from '@unsurf/cs-movement';
 import { describe, expect, it } from 'vitest';
 import { HALF_TURN } from '../geometry/geometry.config';
 import type { Box } from '../geometry/geometry.types';
-import { buildRoom } from '../map/map';
 import { DOOR_WIDTH, HUB_ID } from '../room/room.config';
 import type { RoomDefinition } from '../room/room.types';
 import { SPAWN_LIFT } from '../sandbox/sandbox.config';
@@ -52,9 +51,9 @@ export function describeRoom(definition: RoomDefinition): void {
       if (definition.score === 'time') expect(fresh.run.phase).toBe('armed');
     });
 
-    it('has portals to walk into beside a hub, and none without one', () => {
-      if (definition.id !== HUB_ID) expect(room.portals).toEqual([]);
-      const { portals, world } = definition.id === HUB_ID ? room : buildRoom(definition, true);
+    it('has portals to walk into in the hub, and none anywhere else', () => {
+      const { portals, world } = room;
+      expect(portals.length > 0).toBe(definition.id === HUB_ID);
       const side = DOOR_WIDTH / 2 - MAXS.x - 1;
       for (const { at, yaw, exit, zone, to } of portals) {
         const [x, y, z] = exit.at;
@@ -73,9 +72,8 @@ export function describeRoom(definition: RoomDefinition): void {
       }
     });
 
-    it('has no overlapping faces that would flicker, with a hub or without', () => {
+    it('has no overlapping faces that would flicker', () => {
       expect(findFlicker(room)).toEqual([]);
-      expect(findFlicker(buildRoom(definition, true))).toEqual([]);
     });
 
     it('has no spot the player cannot leave', () => {

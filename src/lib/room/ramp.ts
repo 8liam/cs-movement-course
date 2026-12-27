@@ -13,14 +13,15 @@ export function from({ at: [x, y, z], yaw }: Cursor, ahead: number, right: numbe
   return [x - sine * ahead + cosine * right, y + up, z - cosine * ahead - sine * right];
 }
 
-function cutBend({ turn = 0, fall, fallAtEnd = fall }: RampShape): number {
+/** How many straight pieces a ramp is cut into. */
+export function countPieces({ turn = 0, fall, fallAtEnd = fall }: RampShape): number {
   return Math.max(1, Math.round(Math.abs(turn) / PIECE_TURN), Math.round(Math.abs(fallAtEnd - fall) / PIECE_FALL));
 }
 
 /** Lays a ramp down and says where its ridge ends. */
 export function layRamp(start: Cursor, plan: RampShape): { ramp: Ramp; end: Cursor } {
   const { face, length, fall, fallAtEnd = fall, turn = 0, width, steepness, back: behind = BACK_WIDTH } = plan;
-  const pieces = cutBend(plan);
+  const pieces = countPieces(plan);
   const out = face === 'right' ? 1 : -1;
   const height = width * steepness;
   const ridge: Point[] = [];

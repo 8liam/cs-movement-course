@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "title": "The spire",
+  "mode": "kz",
+  "movement": "kzt",
+  "killY": -256,
+  "spawn": { "at": [0, 0, -96], "yaw": 0, "pitch": 12 },
+  "parts": [
+    { "id": "wall-back", "type": "block", "min": [-640, -16, -1296], "max": [640, 1200, -1280], "surface": "wall" },
+    { "id": "wall-left", "type": "block", "min": [-640, -16, -1280], "max": [-624, 1200, 0], "surface": "wall" },
+    { "id": "wall-right", "type": "block", "min": [624, -16, -1280], "max": [640, 1200, 0], "surface": "wall" },
+    { "id": "wall-front", "type": "block", "min": [-624, -16, -16], "max": [624, 1200, 0], "surface": "wall" },
+    { "id": "floor-1", "type": "block", "min": [-624, -16, -1280], "max": [624, 0, -828], "surface": "floor" },
+    { "id": "floor-2", "type": "block", "min": [-624, -16, -828], "max": [-128, 0, -572], "surface": "floor" },
+    { "id": "floor-3", "type": "block", "min": [128, -16, -828], "max": [624, 0, -572], "surface": "floor" },
+    { "id": "floor-4", "type": "block", "min": [-624, -16, -572], "max": [624, 0, -176], "surface": "floor" },
+    { "id": "floor-5", "type": "block", "min": [-624, -16, -176], "max": [-128, 0, -16], "surface": "floor" },
+    { "id": "floor-6", "type": "block", "min": [128, -16, -176], "max": [624, 0, -16], "surface": "floor" },
+    { "id": "start-pad", "type": "block", "min": [-128, -16, -176], "max": [128, 0, -16], "surface": "start" },
+    { "id": "run-up", "type": "block", "min": [440, 38, -190], "max": [590, 62, -50] },
+    { "id": "needle-1", "type": "block", "min": [500, 0, -464], "max": [528, 62, -436] },
+    { "id": "needle-2", "type": "block", "min": [362, 0, -678], "max": [390, 62, -650] },
+    { "id": "landing", "type": "block", "min": [-600, 416, -1010], "max": [-470, 440, -900] },
+    { "id": "needle-3", "type": "block", "min": [-530, 180, -694], "max": [-502, 440, -666] },
+    { "id": "rest", "type": "block", "min": [-600, 416, -419], "max": [-480, 440, -309] },
+    { "id": "corner", "type": "block", "min": [-600, 416, -76], "max": [-480, 440, -20] },
+    { "id": "lookout", "type": "block", "min": [-248, 814, -100], "max": [-30, 838, -30] },
+    { "id": "needle-4", "type": "block", "min": [217, 578, -74], "max": [245, 838, -46] },
+    { "id": "needle-5", "type": "block", "min": [203, 578, -352], "max": [231, 838, -324] },
+    { "id": "spire", "type": "block", "min": [-128, 0, -828], "max": [128, 850, -572], "surface": "goal" },
+    { "id": "roof", "type": "block", "min": [-624, 559, -289], "max": [-380, 583, -96] },
+    { "id": "post", "type": "block", "min": [-290, 460, -120], "max": [-274, 814, -20] },
+    { "id": "side-ladder", "type": "ladder", "min": [128, 110, -824], "max": [132, 480, -756] },
+    { "id": "back-ladder", "type": "ladder", "min": [40, 230, -832], "max": [104, 760, -828] },
+    { "id": "post-ladder", "type": "ladder", "min": [-294, 500, -88], "max": [-290, 814, -52] },
+    { "id": "slope-1", "type": "wedge", "min": [-390, 500, -1136], "max": [120, 660, -1016], "rise": "north" }
+  ],
+  "zones": [
+    { "id": "start", "type": "start", "min": [-128, 0, -176], "max": [128, 96, -16] },
+    { "id": "finish", "type": "finish", "min": [-128, 850, -828], "max": [128, 946, -572] }
+  ],
+  "signs": [
+    { "id": "sign-needles", "text": "1  NEEDLES", "at": [515, 62, -120], "on": "floor", "size": 22 },
+    { "id": "sign-legs-up", "text": "2  LEGS UP", "at": [-540, 440, -364], "yaw": 180, "on": "floor", "size": 20 },
+    { "id": "sign-all-of-it", "text": "3  ALL OF IT", "at": [-139, 838, -65], "yaw": -90, "on": "floor", "size": 24 },
+    { "id": "sign-finish", "text": "FINISH", "at": [0, 850, -700], "on": "floor", "size": 48, "tone": "paper" }
+  ]
+}

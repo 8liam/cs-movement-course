@@ -46,6 +46,7 @@ export const CHECK_TEXT = {
   goOn: 'You can go on building.',
   oldWork: 'The map changed since. This is still about the map from before.',
   stop: 'Stop',
+  since: (time: string) => `${time} so far.`,
   begins: 'Getting ready.',
   searching: (stage: string, number: number, stages: number) => (stages === 1 ? 'Looking for a way through the map.' : `Looking for a way through ${stage}. That is ${number} of ${stages}.`),
   joining: 'Joining the stages to one run.',
@@ -53,7 +54,7 @@ export const CHECK_TEXT = {
   measuring: (stage: string, number: number, stages: number) => (stages === 1 ? 'Playing the map again and again.' : `Playing ${stage} again and again. That is ${number} of ${stages}.`),
 
   howHard: 'How hard is it?',
-  howHardNote: 'The bot plays it many times with the mistakes of a person. That takes minutes.',
+  howHardNote: 'The bot plays it many times with the mistakes of a person. That takes less than a minute on a small map, and more than ten on a long one.',
   hardness: 'How hard it is',
   measured: (worked: number, tries: number) => `The bot got through in ${worked} of ${tries} tries with the mistakes of a person.`,
   notMeasured: 'This stage could not be measured.',
@@ -64,6 +65,9 @@ export const CHECK_TEXT = {
   done: (short: string) => `Can it be done? ${short}.`,
   playFirst: 'Nobody has finished this map here yet. Play it from the spawn to the finish, and the run is kept.',
 } as const;
+
+/** Milliseconds between two looks at the clock while a check goes on. */
+export const CLOCK_STEP = 1000;
 
 export const HARDNESS_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const satisfies Record<Hardness, string>;
 export const NOT_MEASURED = 'Not measured';

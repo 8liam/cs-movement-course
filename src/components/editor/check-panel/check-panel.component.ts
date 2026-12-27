@@ -4,7 +4,8 @@ import type { FinishedRun } from '../../../lib/editor/person-check.types';
 import { LiveText, button, el } from '../../../utils/dom';
 import { Flyout } from '../flyout/flyout.component';
 import { describeCheck } from './check-card';
-import { CHECK_TEXT } from './check-panel.config';
+import { minutes } from '../../../utils/format';
+import { CHECK_TEXT, CLOCK_STEP } from './check-panel.config';
 import type { CheckAction, CheckBlock, CheckCard, HardnessLine } from './check-panel.types';
 
 const NOWHERE: readonly Stuck[] = [];
@@ -30,6 +31,8 @@ export class CheckPanel {
   private readonly flyout = new Flyout({ name: CHECK_TEXT.question, stays: true, onOpen: () => void this.check.refresh() });
   private readonly short = el('span', 'ed-check-short');
   private readonly progress = new LiveText('ed-check-progress');
+  private readonly clock = new LiveText('ed-check-clock');
+  private ticking: ReturnType<typeof setInterval> | undefined;
   private readonly stop: () => void;
   private wasWorking = false;
   private shown = '';
@@ -46,6 +49,7 @@ export class CheckPanel {
 
   dispose(): void {
     this.stop();
+    clearInterval(this.ticking);
     this.flyout.dispose();
   }
 
@@ -77,6 +81,16 @@ export class CheckPanel {
     // Whoever closed the box to go on building still hears of it.
     if (this.wasWorking && work === null && !this.flyout.isOpen) this.handlers.say(CHECK_TEXT.done(card.short));
     this.wasWorking = work !== null;
+    this.showClock();
+    if (work === null) {
+      clearInterval(this.ticking);
+      this.ticking = undefined;
+    } else this.ticking ??= setInterval(() => this.showClock(), CLOCK_STEP);
+  }
+
+  private showClock(): void {
+    const { work } = this.check.view;
+    if (work !== null) this.clock.set(CHECK_TEXT.since(minutes((Date.now() - work.begun) / 1000)));
   }
 
   /** Only built again when it says something else, so that a button keeps the keyboard while a check goes on. */
@@ -109,7 +123,7 @@ export class CheckPanel {
     return el(
       'section', 'ed-check-block',
       ...(title === null ? [] : [el('h2', '', title)]),
-      ...(hasProgress ? [this.progress.node] : []),
+      ...(hasProgress ? [this.progress.node, this.clock.node] : []),
       ...(stages.length === 0 ? [] : [el('ul', 'ed-hardness', ...stages.map((stage) => this.stage(stage)))]),
       ...lines.map((line) => el('p', '', line)),
       ...(actions.length === 0 ? [] : [el('div', 'ed-actions', ...actions)]),

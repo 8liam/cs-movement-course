@@ -19,6 +19,7 @@ interface Looked {
 interface Working {
   readonly kind: WorkKind;
   readonly stop: AbortController;
+  readonly begun: number;
   readonly on: Looked | null;
   readonly progress: CheckProgress | null;
 }
@@ -82,6 +83,7 @@ export class PersonCheck {
       isOld: now !== null && answered !== null && answered !== now.hash,
       work: working === null ? null : {
         kind: working.kind,
+        begun: working.begun,
         progress: working.progress,
         isOld: working.on !== null && working.on.hash !== now?.hash,
         map: working.on?.map ?? this.editor.map,
@@ -100,7 +102,7 @@ export class PersonCheck {
     return this.begin('search');
   }
 
-  /** Measures how hard the stages are, along a run that is there. */
+  /** Measures how hard the stages are, along the run of a player when there is one. */
   measure(): Promise<void> {
     return this.begin('measure');
   }
@@ -143,7 +145,8 @@ export class PersonCheck {
     if (this.working !== null || loadChecker === null || this.isDisposed) return;
     const stop = new AbortController();
     const { signal } = stop;
-    this.working = { kind, stop, on: null, progress: null };
+    const begun = Date.now();
+    this.working = { kind, stop, begun, on: null, progress: null };
     this.problem = null;
     this.tell();
     try {
@@ -151,7 +154,7 @@ export class PersonCheck {
       await this.refresh();
       const on = this.now;
       if (signal.aborted || on === null) return;
-      this.working = { kind, stop, on, progress: null };
+      this.working = { kind, stop, begun, on, progress: null };
       this.tell();
       const checker = await loadChecker().catch(() => null);
       if (signal.aborted) return;
@@ -174,8 +177,7 @@ export class PersonCheck {
 
   private requestFor(kind: WorkKind, { map, hash, player }: Looked): CheckRequest {
     const { threads, tickRate } = this.around;
-    const { tries, bot } = this.knownOf(hash);
-    const run = player ?? bot;
+    const { tries } = this.knownOf(hash);
     return {
       map,
       tickRate: tickRate(),
@@ -183,7 +185,8 @@ export class PersonCheck {
       patience: Math.min(PATIENCE.most, PATIENCE.first * 2 ** tries),
       measures: kind === 'measure',
       threads,
-      ...(kind === 'measure' && run !== null ? { run: run.text } : {}),
+      // The search finds the way of the bot again in the time it took before, and then it can go on from what it learned.
+      ...(kind === 'measure' && player !== null ? { run: player.text } : {}),
     };
   }
 

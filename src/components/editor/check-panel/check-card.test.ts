@@ -93,7 +93,7 @@ it('says that the map changed', () => {
 });
 
 it('says what it does while it works, and offers nothing but to stop', () => {
-  const work = { kind: 'search', isOld: false, map: STAGED, progress: { kind: 'searching', stage: 1, stages: 2, found: 0 } } as const;
+  const work = { kind: 'search', begun: 0, isOld: false, map: STAGED, progress: { kind: 'searching', stage: 1, stages: 2, found: 0 } } as const;
   const card = cardOf({ work });
   expect(card).toMatchObject({ short: 'Checking', progress: 'Looking for a way through Stage 2: The bend. That is 2 of 2.' });
   expect(actionsOf(card)).toEqual(['stop']);

@@ -13,6 +13,12 @@ export function seconds(value: number): string {
   return (Math.ceil(value * 100) / 100).toFixed(2);
 }
 
+/** Like 1:05. */
+export function minutes(value: number): string {
+  const spent = Math.max(0, Math.floor(value));
+  return `${Math.floor(spent / 60)}:${String(spent % 60).padStart(2, '0')}`;
+}
+
 export function score(value: number, kind: ScoreKind): string {
   return kind === 'distance' ? `${value.toFixed(1)} u` : `${seconds(value)} s`;
 }

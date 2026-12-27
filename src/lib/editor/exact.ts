@@ -74,3 +74,13 @@ export function furthest(wanted: number, step: number, isAllowed: (amount: numbe
   }
   return good * step * direction + 0;
 }
+
+/**
+ * The number closest to `wanted` in whole steps. The one it came from counts as well, so a number between
+ * the steps is not lost by touching it. Without a step it goes anywhere.
+ */
+export function stepTo(from: number, wanted: number, step: number | null, places: number = TIDY_PLACES): number {
+  if (step === null) return tidy(wanted, places);
+  const line = tidy(snap(wanted, step), MOST_PLACES);
+  return Math.abs(wanted - from) <= Math.abs(wanted - line) ? from : line;
+}

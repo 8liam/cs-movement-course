@@ -50,6 +50,15 @@ export function copyItems({ parts, zones, signs }: MapFile, keys: ReadonlySet<Th
   return { parts: parts.filter(isIn), zones: zones.filter(isIn), signs: signs.filter(isIn) };
 }
 
+/** The same as things, for whatever works with those. */
+export function thingsIn({ parts, zones, signs }: Items): Thing[] {
+  return [
+    ...parts.map((item): Thing => ({ kind: 'part', item })),
+    ...zones.map((item): Thing => ({ kind: 'zone', item })),
+    ...signs.map((item): Thing => ({ kind: 'sign', item })),
+  ];
+}
+
 export function countItems({ parts, zones, signs }: Items): number {
   return parts.length + zones.length + signs.length;
 }

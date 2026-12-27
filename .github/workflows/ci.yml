@@ -48,3 +48,6 @@ jobs:
             }
           "
           test -f node_modules/cs-movement-course/dist/client/client.css
+      # Uses the Chrome that is on the machine.
+      - name: Make a project with the packed package, build it, open it and save a map
+        run: npm run e2e:project

@@ -20,12 +20,12 @@ Anyone who wants to make a movement map: bhop, surf or KZ. They may never have w
 | Failed check | A warning. It never blocks saving, deploying or sharing |
 | Deploy | The project works on Vercel's free plan with no setup, no database and no secret |
 | Leaderboard | Runs are files in a GitHub repository. A GitHub account is needed to submit, not to play |
-| Physics version | The newest `@unsurf/cs-movement` when the project is made, then an exact version |
+| Physics version | The one `@unsurf/cs-movement` that this version of the package was tested with, as an exact version. [Why](project.md#versions) |
 | Licence | MIT for everything here |
 
 ## How it fits together
 
-One npm package, `cs-movement-course`, is both the command that makes a project and the thing the project depends on. A project holds only what belongs to its owner: `maps/*.json`, a small config, `package.json` and a page. The game, editor and checker stay in the package, so a fix reaches a project with an update.
+One npm package, `cs-movement-course`, is both the command that makes a project and the thing the project depends on. A project holds only what belongs to its owner: `maps/*.json`, a small config and `package.json`. The page comes from the package too, unless the owner writes an `index.html`. The game, editor and checker stay in the package, so a fix reaches a project with an update.
 
 ### Map file
 
@@ -36,7 +36,7 @@ One npm package, `cs-movement-course`, is both the command that makes a project 
 
 ### Saving
 
-The editor runs only in development. It saves through the development server into `maps/`. That endpoint writes files on someone's computer, so it listens on localhost, checks the origin, accepts only valid maps, and can not leave the maps folder. A build has no editor endpoint in it.
+The editor runs only in development. It saves through the development server into `maps/`. That endpoint writes files on someone's computer, so it answers only this computer and its own page, accepts only valid maps, and can not leave the maps folder. A build has no editor endpoint in it. [project.md](project.md#saving) has the rules.
 
 ### Replays
 

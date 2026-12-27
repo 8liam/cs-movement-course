@@ -2,7 +2,7 @@
 
 Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
 
-**This is an early base and it is not on npm yet.** What works now: maps as JSON files or written in TypeScript, played in the browser, and simulated in Node. There is no editor, no check, no replay and no `npx` command yet. They are in the [plan](docs/plan.md).
+**This is an early base and it is not on npm yet.** What works now: the command that makes a project, maps as JSON files or written in TypeScript, played in the browser, and simulated in Node. There is no editor, no check and no replay yet. They are in the [plan](docs/plan.md).
 
 ## Try it
 
@@ -21,14 +21,32 @@ The sample is in [`playground/rooms/sample`](playground/rooms/sample). Change it
 
 The levels in [`fixtures/maps`](fixtures/maps) are map files. `?map=kz` opens one of them, and `?maps=bhop,kz,surf-orbit` makes a course of several.
 
+## Make a project
+
+Once the package is on npm, this is all it takes:
+
+```sh
+npx cs-movement-course my-map
+```
+
+It asks which kind of map you want, makes a folder and installs what it needs. `npm run dev` then opens your map, and the project can go to Vercel as it is. Until then, make one from a packed file:
+
+```sh
+npm pack
+npx --package=./cs-movement-course-0.0.0.tgz cs-movement-course ../my-map --package ./cs-movement-course-0.0.0.tgz
+```
+
+[docs/project.md](docs/project.md) says what is in a project, how saving is kept safe, and why the versions are what they are.
+
 ## The package
 
-There are two entries.
+There are three entries to use, and the command `cs-movement-course`. (`page`, `workshop` and `editor-stub` are what the plugin puts on a page.)
 
 | Import | Runs in | What it has |
 | --- | --- | --- |
 | `cs-movement-course` | Node and browsers | Building maps and simulating them, tick by tick. No DOM and no three.js |
 | `cs-movement-course/client` | Browsers, through a bundler such as Vite | `startCourse`, which puts the whole game on the page |
+| `cs-movement-course/vite` | Node | `course()`, the Vite plugin that makes a site from a folder of maps |
 
 ### Map files
 
@@ -97,6 +115,7 @@ Every map has a physics world of its own at the origin. A map is the same alone 
 | `npm test` | Unit tests, and scripted runs through the sample maps |
 | `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes. It uses the browsers that Playwright has installed, and says which ones it did not find |
 | `npm run build` | The package, in `dist/` |
+| `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, and saves a map. Takes about 10 seconds |
 
 `/leaks.html` in the playground rebuilds a map 200 times and says whether GPU memory grew.
 

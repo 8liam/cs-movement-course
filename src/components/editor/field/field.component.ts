@@ -2,8 +2,9 @@ import { plus } from '../../../lib/editor/exact';
 import { readNumber } from '../../../lib/editor/fields';
 import type { ChoiceField, Field, FieldValue, FlagField, NumberField, TextField } from '../../../lib/editor/fields.types';
 import { el } from '../../../utils/dom';
-import { FIELD_TEXT, LARGE_STEP, MIXED, SHOWN_PLACES } from './field.config';
+import { DIGITS, FIELD_TEXT, LARGE_STEP, MIXED } from './field.config';
 import type { FieldHandlers, ReadValue } from './field.types';
+import { shortNumber } from './short-number';
 
 type TextBox = HTMLInputElement | HTMLTextAreaElement;
 
@@ -17,10 +18,6 @@ let count = 0;
 
 function nextId(): string {
   return `editor-field-${++count}`;
-}
-
-function shownNumber(value: number): string {
-  return String(Number(value.toFixed(SHOWN_PLACES)) + 0);
 }
 
 /** What is typed and not taken yet stays when the map changes. `defaultValue` is what was shown last. */
@@ -63,11 +60,11 @@ export class FieldRow {
   private build(field: Field, id: string): readonly (readonly [string, Control])[] {
     switch (field.type) {
       case 'number':
-        return [[field.path, this.number(field.path, id, field)]];
+        return [[field.path, this.number(field.path, id, DIGITS.alone, field)]];
       case 'numbers':
         return field.names.map((name, index) => {
           const path = `${field.path}.${index}`;
-          const control = this.number(path, nextId(), {});
+          const control = this.number(path, nextId(), DIGITS.beside, {});
           control.node.setAttribute('aria-label', FIELD_TEXT.part(field.label, name));
           control.node.dataset['axis'] = name;
           return [path, control];
@@ -98,13 +95,27 @@ export class FieldRow {
     return message === null;
   }
 
-  private number(path: string, id: string, { step, fallback }: Pick<NumberField, 'step' | 'fallback'>): Control {
+  /** Shows a number that fits, and all of it while the keyboard is in the field. `digits` is how many fit. */
+  private number(path: string, id: string, digits: number, { step, fallback }: Pick<NumberField, 'step' | 'fallback'>): Control {
     const input = el('input', 'ed-input ed-number');
     input.id = id;
     input.inputMode = 'decimal';
     input.autocomplete = 'off';
     input.spellcheck = false;
     let shown: FieldValue | null = undefined;
+    let isIn = false;
+    const print = (): void => {
+      const exact = typeof shown === 'number' ? String(shown) : '';
+      const short = typeof shown === 'number' ? shortNumber(shown, digits) : '';
+      write(input, isIn ? exact : short);
+      input.title = exact === short ? '' : exact;
+      input.classList.toggle('is-long', exact !== short);
+    };
+    // Before `takeText`, which selects what is there.
+    input.addEventListener('focus', () => {
+      isIn = true;
+      if (!isDirty(input)) print();
+    });
     const take = (value: FieldValue): void => {
       const text = input.value;
       const isTaken = this.send(path, value, input);
@@ -120,6 +131,11 @@ export class FieldRow {
       if (value === null) this.say(FIELD_TEXT.notNumber, input);
       else take(value);
     });
+    // After `takeText`, which takes what was typed. When nobody typed, nothing but the text changes.
+    input.addEventListener('blur', () => {
+      isIn = false;
+      if (!isDirty(input)) print();
+    });
     input.addEventListener('keydown', (event) => {
       const way = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
       const from = isDirty(input) ? readNumber(input.value) : shown;
@@ -134,9 +150,7 @@ export class FieldRow {
         input.placeholder = value === null ? FIELD_TEXT.mixed : (fallback ?? '');
         if (value === shown && isDirty(input)) return;
         shown = value;
-        write(input, typeof value === 'number' ? shownNumber(value) : '');
-        // The rest of a long number is for whoever wants to know.
-        input.title = typeof value === 'number' && String(value) !== input.value ? String(value) : '';
+        print();
         this.say(null, input);
       },
     };

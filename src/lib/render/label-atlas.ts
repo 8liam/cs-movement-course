@@ -10,89 +10,21 @@ import {
 import type { Point } from '../geometry/geometry.types';
 import { add, scale } from '../geometry/vector';
 import type { Label } from '../room/room.types';
-import {
-  GREY,
-  LABEL_ANISOTROPY,
-  LABEL_ATLAS_MAX_HEIGHT,
-  LABEL_ATLAS_WIDTH,
-  LABEL_FONT,
-  LABEL_LINE_HEIGHT,
-  LABEL_MAX_PIXELS,
-  LABEL_MIN_PIXELS,
-  LABEL_PADDING,
-  LABEL_PIXELS_PER_UNIT,
-} from './render.config';
-
-/** A label's rectangle in the atlas, in pixels. */
-interface Cell {
-  readonly label: Label;
-  readonly lines: readonly string[];
-  readonly fontPixels: number;
-  readonly width: number;
-  readonly height: number;
-  x: number;
-  y: number;
-}
-
-function fontPixels(size: number): number {
-  const wanted = Math.round(size * LABEL_PIXELS_PER_UNIT);
-  return Math.max(LABEL_MIN_PIXELS, Math.min(LABEL_MAX_PIXELS, wanted));
-}
+import { layOutLabels } from './label-layout';
+import type { LabelCell, LabelPage } from './label-layout';
+import { GREY, LABEL_ANISOTROPY, LABEL_ATLAS_WIDTH, LABEL_FONT, LABEL_LINE_HEIGHT, LABEL_PADDING } from './render.config';
 
 function setFont(context: CanvasRenderingContext2D, pixels: number): void {
   context.font = LABEL_FONT.replace('{size}', `${pixels}`);
 }
 
-function measure(context: CanvasRenderingContext2D, label: Label): Cell {
-  const lines = label.text.split('\n');
-  let pixels = fontPixels(label.size);
-  const widest = (): number => {
-    setFont(context, pixels);
-    return Math.max(...lines.map((line) => context.measureText(line).width));
-  };
-  let width = widest();
-  const room = LABEL_ATLAS_WIDTH - 2 * LABEL_PADDING;
-  if (width > room) {
-    pixels = Math.floor((pixels * room) / width);
-    width = widest();
-  }
-  return {
-    label,
-    lines,
-    fontPixels: pixels,
-    width: Math.ceil(width) + 2 * LABEL_PADDING,
-    height: Math.ceil(lines.length * pixels * LABEL_LINE_HEIGHT) + 2 * LABEL_PADDING,
-    x: 0,
-    y: 0,
-  };
-}
-
-/** Rows of cells, tallest first. Returns the height used. */
-function pack(cells: Cell[]): number {
-  let x = 0;
-  let y = 0;
-  let row = 0;
-  for (const cell of cells.toSorted((a, b) => b.height - a.height)) {
-    if (x + cell.width > LABEL_ATLAS_WIDTH) {
-      x = 0;
-      y += row;
-      row = 0;
-    }
-    cell.x = x;
-    cell.y = y;
-    x += cell.width;
-    row = Math.max(row, cell.height);
-  }
-  return y + row;
-}
-
-function drawCell(context: CanvasRenderingContext2D, cell: Cell): void {
-  setFont(context, cell.fontPixels);
+function drawCell(context: CanvasRenderingContext2D, cell: LabelCell): void {
+  setFont(context, cell.pixels);
   context.textAlign = cell.label.align;
   const inner = cell.width - 2 * LABEL_PADDING;
   const anchor = { left: 0, center: inner / 2, right: inner }[cell.label.align];
   for (const [i, line] of cell.lines.entries()) {
-    const middle = (i + 0.5) * cell.fontPixels * LABEL_LINE_HEIGHT;
+    const middle = (i + 0.5) * cell.pixels * LABEL_LINE_HEIGHT;
     context.fillText(line, cell.x + LABEL_PADDING + anchor, cell.y + LABEL_PADDING + middle);
   }
 }
@@ -105,14 +37,14 @@ function labelAxes({ yaw, on }: Label): { right: Point; up: Point } {
   return { right, up: on === 'floor' ? forward : [0, 1, 0] };
 }
 
-function buildGeometry(cells: readonly Cell[], atlasHeight: number): BufferGeometry {
+function buildGeometry(cells: readonly LabelCell[], atlasHeight: number): BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const greys: number[] = [];
   const indices: number[] = [];
   for (const [index, cell] of cells.entries()) {
     const { label } = cell;
-    const unitsPerPixel = label.size / cell.fontPixels;
+    const unitsPerPixel = label.size / cell.pixels;
     const width = cell.width * unitsPerPixel;
     const height = cell.height * unitsPerPixel;
     const pad = LABEL_PADDING * unitsPerPixel;
@@ -150,22 +82,17 @@ function toTexture(context: CanvasRenderingContext2D, width: number, height: num
   return texture;
 }
 
+/** One mesh and its texture. */
 export interface Labels {
   readonly geometry: BufferGeometry;
   readonly texture: DataTexture;
 }
 
-/** The labels of a room as one mesh and one texture, or null when it has none. The font has to be loaded first. */
-export function buildLabels(labels: readonly Label[]): Labels | null {
-  if (labels.length === 0) return null;
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (context === null) throw new Error('No 2D canvas.');
-  const cells = labels.map((label) => measure(context, label));
-  const used = pack(cells);
-  if (used > LABEL_ATLAS_MAX_HEIGHT) throw new Error('Too much text in one room.');
+function buildPage(context: CanvasRenderingContext2D, { cells, height }: LabelPage): Labels {
+  const { canvas } = context;
+  // This also wipes the page before it.
   canvas.width = LABEL_ATLAS_WIDTH;
-  canvas.height = Math.ceil(used / 4) * 4;
+  canvas.height = height;
   context.fillStyle = '#000';
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = '#fff';
@@ -175,4 +102,19 @@ export function buildLabels(labels: readonly Label[]): Labels | null {
     geometry: buildGeometry(cells, canvas.height),
     texture: toTexture(context, canvas.width, canvas.height),
   };
+}
+
+/**
+ * The labels of a room. Most rooms get by with one mesh and one texture. One with a lot of text gets
+ * more of them, and smaller letters if need be, but never none. The font has to be loaded first.
+ */
+export function buildLabels(labels: readonly Label[]): readonly Labels[] {
+  if (labels.length === 0) return [];
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (context === null) throw new Error('No 2D canvas.');
+  const pages = layOutLabels(labels, (line, pixels) => {
+    setFont(context, pixels);
+    return context.measureText(line).width;
+  });
+  return pages.map((page) => buildPage(context, page));
 }

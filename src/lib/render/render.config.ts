@@ -87,6 +87,11 @@ export const PORTAL_LIFT = 0.5;
 
 export const LABEL_ATLAS_WIDTH = 2048;
 export const LABEL_ATLAS_MAX_HEIGHT = 4096;
+/** Textures for the text of one room. When it does not fit in these, all letters shrink. */
+export const LABEL_ATLAS_MAX_PAGES = 4;
+/** By how much they shrink at a time, down to this many pixels. */
+export const LABEL_SHRINK = 0.8;
+export const LABEL_LEAST_PIXELS = 4;
 export const LABEL_PADDING = 6;
 export const LABEL_LINE_HEIGHT = 1.05;
 export const LABEL_MIN_PIXELS = 32;

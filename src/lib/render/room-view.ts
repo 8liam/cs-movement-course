@@ -53,6 +53,7 @@ export class RoomView {
   private readonly label: ShaderMaterial;
   private readonly gate: ShaderMaterial;
   private geometries: BufferGeometry[] = [];
+  private textures: Texture[] = [];
   private shadow: SunShadow | null = null;
   /** The room and mesh whose shadows are still to be baked. */
   private unshaded: { readonly room: BuiltRoom; readonly geometry: BufferGeometry } | null = null;
@@ -108,7 +109,7 @@ export class RoomView {
 
   /** Draws this room from now on, and frees what was drawn before. */
   set(room: BuiltRoom, pictures: PortalPictures, shadows: ShadowTiming): void {
-    // Labels first: they are the only part that can fail, and then the old room stays.
+    // Before anything is taken away: without a canvas for them the old room stays.
     const labels = buildLabels(room.labels);
     this.clear();
     const { top, bottom, fall = 0 } = room.definition.mist;
@@ -120,10 +121,7 @@ export class RoomView {
     this.add(solids, this.solid, DRAW_ORDER.solid);
     this.add(buildGlassGeometry(room), this.glass, DRAW_ORDER.glass);
     if (room.water.length > 0) this.add(buildWaterGeometry(room), this.water, DRAW_ORDER.water);
-    if (labels !== null) {
-      this.atlas.value = labels.texture;
-      this.add(labels.geometry, this.label, DRAW_ORDER.label);
-    }
+    for (const { geometry, texture } of labels) this.addLabels(geometry, texture);
     this.add(pictures.geometryOf(room), this.portalMaterial, DRAW_ORDER.solid);
     for (const stage of room.stages) if (stage.isWarp === true) this.add(gateGeometry(stage), this.gate, DRAW_ORDER.gate);
 
@@ -152,19 +150,32 @@ export class RoomView {
     this.group.removeFromParent();
   }
 
-  private add(geometry: BufferGeometry | null, material: ShaderMaterial, order: number): void {
-    if (geometry === null) return;
+  private add(geometry: BufferGeometry | null, material: ShaderMaterial, order: number): Mesh | null {
+    if (geometry === null) return null;
     const mesh = new Mesh(geometry, material);
     mesh.renderOrder = order;
     this.geometries.push(geometry);
     this.group.add(mesh);
+    return mesh;
+  }
+
+  /** All pages share one material, which gets the right texture just before each is drawn. */
+  private addLabels(geometry: BufferGeometry, texture: Texture): void {
+    this.textures.push(texture);
+    const mesh = this.add(geometry, this.label, DRAW_ORDER.label);
+    if (mesh === null) return;
+    mesh.onBeforeRender = () => {
+      this.atlas.value = texture;
+      this.label.uniformsNeedUpdate = true;
+    };
   }
 
   private clear(): void {
     this.group.clear();
     for (const geometry of this.geometries) geometry.dispose();
     this.geometries = [];
-    this.atlas.value?.dispose();
+    for (const texture of this.textures) texture.dispose();
+    this.textures = [];
     this.atlas.value = null;
     this.unshaded = null;
   }

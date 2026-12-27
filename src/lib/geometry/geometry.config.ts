@@ -16,3 +16,5 @@ export const FULL_TURN = 360;
 /** Exact cosine and sine per quarter turn, so turned walls stay on whole units. */
 export const TURN_COS = [1, 0, -1, 0] as const;
 export const TURN_SIN = [0, 1, 0, -1] as const;
+/** Three directions span space when the box between them is larger than this. Less, and they lie in one plane. */
+export const SPREAD_EPSILON = 1e-6;

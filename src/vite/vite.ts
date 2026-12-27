@@ -98,9 +98,15 @@ export function course(): Plugin {
   return {
     name: PLUGIN_NAME,
     enforce: 'pre',
-    config: (_config, { command }) =>
-      // Vite would find these only when the page asks for them, and load the page twice.
-      command === 'serve' ? { optimizeDeps: { entries: [], include: [WORKSHOP_MODULE, EDITOR_MODULE] } } : { build: { chunkSizeWarningLimit: CHUNK_WARNING } },
+    config: ({ server }, { command }) =>
+      command === 'serve'
+        ? {
+            // Vite would find these only when the page asks for them, and load the page twice.
+            optimizeDeps: { entries: [], include: [WORKSHOP_MODULE, EDITOR_MODULE] },
+            // By itself Vite lets every other server on this computer read the page, and the token is in there.
+            server: { cors: server?.cors ?? false },
+          }
+        : { build: { chunkSizeWarningLimit: CHUNK_WARNING } },
     configResolved: ({ root, command }) => {
       const path = resolve(root);
       paths = { root: path, index: normalizePath(resolve(path, INDEX_FILE)), folder: openMapFolder(path) };

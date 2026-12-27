@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline/promises';
+import { LIMITS } from '../lib/map-file/map-file.config';
 import type { Mode } from '../lib/room/room.types';
 import { PlainError, modeOf } from './arguments';
 import { CLI_TEXT, DEFAULTS, EXIT } from './cli.config';
@@ -21,7 +22,13 @@ export function openQuestions(input: NodeJS.ReadableStream, output: NodeJS.Writa
   const ask = async (question: string): Promise<string> => (await Promise.race([lines.question(question), stopped])).trim();
 
   return {
-    title: async () => (await ask(CLI_TEXT.askTitle)) || DEFAULTS.title,
+    title: async () => {
+      for (;;) {
+        const title = (await ask(CLI_TEXT.askTitle)) || DEFAULTS.title;
+        if (title.length <= LIMITS.title) return title;
+        output.write(`${CLI_TEXT.titleAgain}\n`);
+      }
+    },
     mode: async () => {
       for (;;) {
         const answer = await ask(CLI_TEXT.askMode);

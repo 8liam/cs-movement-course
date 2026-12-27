@@ -1,3 +1,4 @@
+import { LIMITS } from '../lib/map-file/map-file.config';
 import { PLUGIN_NAME } from '../vite/vite.config';
 
 export const COMMAND = PLUGIN_NAME;
@@ -49,6 +50,7 @@ In a project:
 export const CLI_TEXT = {
   askTitle: `What is your map called? (${DEFAULTS.title}) `,
   askMode: `Which kind of map? 1 bhop, 2 surf, 3 kz (${DEFAULTS.mode}) `,
+  titleAgain: `That is too long. A name has at most ${LIMITS.title} characters.`,
   modeAgain: 'Type bhop, surf or kz, or its number.',
   mode: (value: string) => `"${value}" is no kind of map. Use --mode bhop, --mode surf or --mode kz.`,
   port: (value: string) => `"${value}" is no port. Use a number from 1 to ${HIGHEST_PORT}.`,

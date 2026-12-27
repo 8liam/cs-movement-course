@@ -46,7 +46,7 @@ describe('placeOf', () => {
     expect(placeOf('nul', 'C:\\Users\\Me', win32, never).folder).toContain('nul-map');
   });
 
-  it('keeps the name of a folder that is there', () => {
+  it('keeps the name of what is there already', () => {
     expect(placeOf('.', '/home/My_Map', posix, () => true)).toEqual({ folder: '/home/My_Map', title: 'My Map' });
   });
 });

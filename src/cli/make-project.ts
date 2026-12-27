@@ -48,12 +48,14 @@ function cdText(cwd: string, folder: string): string | null {
   const path = relative(cwd, folder);
   if (path === '') return null;
   const short = path.startsWith('..') || isAbsolute(path) ? folder : path;
-  return `cd ${/^[\w./\\:~-]+$/.test(short) ? short : `"${short}"`}`;
+  if (/^[\w./\\:~-]+$/.test(short)) return `cd ${short}`;
+  // Between single quotes a shell reads everything as it is. Windows has only double ones, and no path with one in it.
+  return process.platform === 'win32' ? `cd "${short}"` : `cd '${short.replaceAll("'", String.raw`'\''`)}'`;
 }
 
 /** Makes a project and gives back the exit code. */
 export async function makeProject(wish: Extract<Wish, { do: 'make' }>, { cwd, manager, questions, say }: Surroundings): Promise<number> {
-  const place = (typed: string): Place => placeOf(typed, cwd, paths, isFolder);
+  const place = (typed: string): Place => placeOf(typed, cwd, paths, existsSync);
   let target: Place;
   if (wish.folder !== undefined) target = place(wish.folder);
   else {

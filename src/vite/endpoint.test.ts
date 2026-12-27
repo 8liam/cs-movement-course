@@ -15,6 +15,7 @@ import { makeTestFolder, serveProject } from '../lib/testing/dev-project';
 import type { DevProject, TestFolder } from '../lib/testing/dev-project';
 import { mapWith } from '../lib/testing/map-files';
 import { refusalOf } from './guard';
+import { PAGE_SCRIPT } from './vite.config';
 
 const FIRST = writeMap(mapWith({ title: 'First' }));
 const SECOND = writeMap(mapWith({ title: 'Second' }));
@@ -94,6 +95,13 @@ describe('who may ask', () => {
       headers: { origin: 'https://evil.example', 'access-control-request-method': 'POST' },
     });
     expect(headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('keeps the page, and the token in it, from other servers on this computer', async () => {
+    for (const path of ['/', PAGE_SCRIPT]) {
+      const { headers } = await project.ask({ method: 'GET', path, headers: { origin: 'http://localhost:1' } });
+      expect(headers['access-control-allow-origin']).toBeUndefined();
+    }
   });
 
   it.each(['GET', 'PUT', 'DELETE'])('refuses %s', async (method) => {

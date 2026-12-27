@@ -35,11 +35,11 @@ export interface Place {
 
 /**
  * Where a project goes, for what someone typed as its folder. The last part may be a title. A folder that is
- * there already keeps its name.
+ * there already keeps its name, and so does a file, which is refused later.
  */
-export function placeOf(typed: string, cwd: string, paths: typeof win32, isFolder: (path: string) => boolean): Place {
+export function placeOf(typed: string, cwd: string, paths: typeof win32, isThere: (path: string) => boolean): Place {
   const path = paths.resolve(cwd, typed);
   const name = paths.basename(path);
-  const folder = isFolder(path) ? path : paths.join(paths.dirname(path), slugOf(name));
+  const folder = isThere(path) ? path : paths.join(paths.dirname(path), slugOf(name));
   return { folder, title: titleOf(name) };
 }

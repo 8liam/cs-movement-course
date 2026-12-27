@@ -54,7 +54,7 @@ The editor keeps maps through the `MapStore` in `src/lib/map-store`. Its other e
 - The connection comes from this computer.
 - `Host` is `localhost`, `127.0.0.1` or `[::1]`, or a name in `server.allowedHosts`. When that is `true`, no other name counts, because then a foreign name that points at this computer would do.
 - `Origin` is there and is the same place as `Host`. For a name in `allowedHosts` it may be https, because a proxy may stand in front.
-- The secret of this start of the server is in a header. The page gets it from the plugin, and it changes with every start.
+- The secret of this start of the server is in a header. The page gets it from the plugin, and it changes with every start. No other site can read the page, because the plugin turns off the CORS headers that Vite sends to every server on the same computer. A `server.cors` of your own is left alone.
 - It is a `POST` with JSON of at most twice the size of a map, in one of six known forms.
 
 Then the folder has rules of its own (`src/lib/map-folder`):
@@ -65,6 +65,11 @@ Then the folder has rules of its own (`src/lib/map-folder`):
 - Each change names the revision it was made on, a hash of the file. When the file is another by now, nothing is written.
 - Changes happen one after the other. Another program that writes in the same instant, between the look and the write, can still lose its change.
 - A removed map goes to `maps/.trash/` with the time in its name.
+
+Two things it does not keep out:
+
+- A program that runs as the same user. It can write the files without any endpoint.
+- Whoever a proxy lets in. A name in `allowedHosts` means that everyone who can open that address can edit the maps.
 
 ## Vercel
 

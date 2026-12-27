@@ -1,8 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readConfig } from '../lib/course-config/read-config';
+import { LIMITS } from '../lib/map-file/map-file.config';
 import { readMap } from '../lib/map-file/read-map';
 import { MODES } from '../lib/room/room.config';
 import { PHYSICS_VERSION } from '../lib/sandbox/sandbox.config';
@@ -64,6 +66,21 @@ describe('makeProject', () => {
     await expect(make({ folder: 'file' })).rejects.toThrow('is a file');
   });
 
+  it('refuses a file, also one with a name that would be changed', async () => {
+    await writeFile(join(folder.outside, 'Existing File'), 'mine');
+    await expect(make({ folder: 'Existing File' })).rejects.toThrow('is a file');
+    expect(await readdir(folder.outside)).toEqual(['Existing File']);
+  });
+
+  it.skipIf(process.platform === 'win32')('prints a way to the folder that a shell takes as it is', async () => {
+    const name = "it's $(here) \"now\"";
+    await mkdir(join(folder.outside, name));
+    await make({ folder: name });
+    const line = said.map((text) => text.trim()).find((text) => text.startsWith('cd '));
+    const pwd = spawnSync('sh', ['-c', `${line ?? ''} && pwd`], { cwd: folder.outside, encoding: 'utf8' });
+    expect(pwd.stdout.trim()).toBe(join(folder.outside, name));
+  });
+
   it('takes an empty folder, also one with only the files of git', async () => {
     await mkdir(join(folder.outside, 'Empty_One', '.git'), { recursive: true });
     expect(await make({ folder: 'Empty_One' })).toBe(0);
@@ -83,12 +100,13 @@ describe('the questions', () => {
   it('asks for a name and a mode, and asks again when it does not understand', async () => {
     const [input, output] = [new PassThrough(), new PassThrough()];
     let shown = '';
-    const answers = ['Night Surf', 'fly', '2'];
+    const answers = ['x'.repeat(LIMITS.title + 1), 'Night Surf', 'fly', '2'];
     output.on('data', (chunk: Buffer) => {
       shown += chunk.toString('utf8');
       if (chunk.toString('utf8').endsWith(') ')) input.write(`${answers.shift() ?? ''}\n`);
     });
     expect(await make({ yes: false }, openQuestions(input, output))).toBe(0);
+    expect(shown).toContain('That is too long');
     expect(shown).toContain('Type bhop, surf or kz');
     expect(readMap(await read('night-surf', 'maps', 'night-surf.json'))).toMatchObject({ ok: true, map: { title: 'Night Surf', mode: 'surf' } });
   });

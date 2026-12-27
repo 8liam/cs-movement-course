@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "title": "Bhop",
+  "mode": "bhop",
+  "movement": "bhop",
+  "killY": -320,
+  "spawn": { "at": [0, 0, -96], "yaw": 0 },
+  "parts": [
+    { "id": "wall-back", "type": "block", "name": "Back wall", "min": [-256, -1000, -5028], "max": [256, 320, -5012], "surface": "wall" },
+    { "id": "wall-left", "type": "block", "name": "Left wall", "min": [-256, -1000, -5012], "max": [-240, 320, 0], "surface": "wall" },
+    { "id": "wall-right", "type": "block", "name": "Right wall", "min": [240, -1000, -5012], "max": [256, 320, 0], "surface": "wall" },
+    { "id": "wall-front", "type": "block", "name": "Front wall", "min": [-240, -1000, -16], "max": [240, 320, 0], "surface": "wall" },
+    { "id": "start-pad", "type": "block", "name": "Start pad", "min": [-240, -1000, -320], "max": [240, 0, -16], "surface": "start" },
+    { "id": "block-1", "type": "block", "name": "Block 1", "min": [-136, -1000, -528], "max": [56, 0, -400] },
+    { "id": "block-2", "type": "block", "name": "Block 2", "min": [-56, -1000, -748], "max": [136, 0, -624] },
+    { "id": "block-3", "type": "block", "name": "Block 3", "min": [-136, -1000, -980], "max": [56, 0, -860] },
+    { "id": "block-4", "type": "block", "name": "Block 4", "min": [-56, -1000, -1224], "max": [136, 0, -1108] },
+    { "id": "block-5", "type": "block", "name": "Block 5", "min": [-136, -1000, -1480], "max": [56, 0, -1368] },
+    { "id": "block-6", "type": "block", "name": "Block 6", "min": [-56, -1000, -1748], "max": [136, 0, -1640] },
+    { "id": "block-7", "type": "block", "name": "Block 7", "min": [-136, -1000, -2028], "max": [56, 0, -1924] },
+    { "id": "block-8", "type": "block", "name": "Block 8", "min": [-56, -1000, -2320], "max": [136, 0, -2220] },
+    { "id": "block-9", "type": "block", "name": "Block 9", "min": [-136, -1000, -2624], "max": [56, 0, -2528] },
+    { "id": "block-10", "type": "block", "name": "Block 10", "min": [-56, -1000, -2940], "max": [136, 0, -2848] },
+    { "id": "block-11", "type": "block", "name": "Block 11", "min": [-136, -1000, -3268], "max": [56, 0, -3180] },
+    { "id": "block-12", "type": "block", "name": "Block 12", "min": [-56, -1000, -3608], "max": [136, 0, -3524] },
+    { "id": "block-13", "type": "block", "name": "Block 13", "min": [-136, -1000, -3960], "max": [56, 0, -3880] },
+    { "id": "block-14", "type": "block", "name": "Block 14", "min": [-56, -1000, -4324], "max": [136, 0, -4248] },
+    { "id": "finish-pad", "type": "block", "name": "Finish pad", "min": [-240, -1000, -5012], "max": [240, 0, -4628], "surface": "goal" }
+  ],
+  "zones": [
+    { "id": "start", "type": "start", "min": [-240, 0, -320], "max": [240, 96, -16] },
+    { "id": "finish", "type": "finish", "min": [-240, 0, -5012], "max": [240, 128, -4628] }
+  ],
+  "signs": [
+    { "id": "sign-speed-255", "text": "255", "at": [-40, 0, -2576], "on": "floor", "size": 56 },
+    { "id": "sign-speed-276", "text": "276", "at": [40, 0, -2894], "on": "floor", "size": 56 },
+    { "id": "sign-speed-297", "text": "297", "at": [-40, 0, -3224], "on": "floor", "size": 56 },
+    { "id": "sign-speed-318", "text": "318", "at": [40, 0, -3566], "on": "floor", "size": 56 },
+    { "id": "sign-speed-340", "text": "340", "at": [-40, 0, -3920], "on": "floor", "size": 56 },
+    { "id": "sign-speed-361", "text": "361", "at": [40, 0, -4286], "on": "floor", "size": 56 }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "title": "KZ",
+  "mode": "kz",
+  "movement": "kz",
+  "killY": -256,
+  "spawn": { "at": [0, 0, -96], "yaw": 0, "pitch": 8 },
+  "parts": [
+    { "id": "wall-back", "type": "block", "name": "Back wall", "min": [-256, -16, -1024], "max": [768, 960, -1008], "surface": "wall" },
+    { "id": "wall-left", "type": "block", "name": "Left wall", "min": [-256, -16, -1008], "max": [-240, 960, 0], "surface": "wall" },
+    { "id": "wall-right", "type": "block", "name": "Right wall", "min": [752, -16, -1008], "max": [768, 960, 0], "surface": "wall" },
+    { "id": "wall-front", "type": "block", "name": "Front wall", "min": [-240, -16, -16], "max": [752, 960, 0], "surface": "wall" },
+    { "id": "floor-1", "type": "block", "name": "Floor 1", "min": [-240, -16, -1008], "max": [-128, 0, -176], "surface": "floor" },
+    { "id": "floor-2", "type": "block", "name": "Floor 2", "min": [-128, -16, -1008], "max": [128, 0, -176], "surface": "floor" },
+    { "id": "floor-3", "type": "block", "name": "Floor 3", "min": [128, -16, -1008], "max": [752, 0, -176], "surface": "floor" },
+    { "id": "floor-4", "type": "block", "name": "Floor 4", "min": [-240, -16, -176], "max": [-128, 0, -16], "surface": "floor" },
+    { "id": "start-pad", "type": "block", "name": "Start pad", "min": [-128, -16, -176], "max": [128, 0, -16], "surface": "start" },
+    { "id": "floor-5", "type": "block", "name": "Floor 5", "min": [128, -16, -176], "max": [752, 0, -16], "surface": "floor" },
+    { "id": "step-1", "type": "block", "name": "Step 1", "min": [-240, 24, -320], "max": [-112, 48, -224] },
+    { "id": "step-2", "type": "block", "name": "Step 2", "min": [-240, 72, -496], "max": [-112, 96, -400] },
+    { "id": "step-3", "type": "block", "name": "Step 3", "min": [-240, 120, -672], "max": [-112, 144, -576] },
+    { "id": "corner", "type": "block", "name": "Corner", "min": [-240, 182, -1008], "max": [-64, 206, -720] },
+    { "id": "landing", "type": "block", "name": "Landing", "min": [112, 182, -1008], "max": [240, 206, -880] },
+    { "id": "pad", "type": "block", "name": "Small pad", "min": [384, 212, -968], "max": [432, 236, -920] },
+    { "id": "before-fin", "type": "block", "name": "Ledge before the fin", "min": [592, 242, -1008], "max": [752, 266, -760] },
+    { "id": "after-fin", "type": "block", "name": "Ledge behind the fin", "min": [640, 242, -616], "max": [752, 266, -516] },
+    { "id": "ladder-block", "type": "block", "name": "Ladder block", "min": [640, 176, -380], "max": [752, 640, -300] },
+    { "id": "high", "type": "block", "name": "Ledge at the top of the ladder", "min": [640, 616, -300], "max": [752, 640, -16] },
+    { "id": "low", "type": "block", "name": "Lower ledge", "min": [424, 616, -144], "max": [552, 640, -16] },
+    { "id": "runway", "type": "block", "name": "Runway", "min": [200, 668, -224], "max": [312, 692, -16] },
+    { "id": "tower", "type": "block", "name": "Tower", "min": [160, 0, -608], "max": [352, 692, -416], "surface": "goal" },
+    { "id": "fin", "type": "block", "name": "Fin wall", "min": [624, 130, -708], "max": [752, 480, -692] },
+    { "id": "low-roof", "type": "block", "name": "Low roof", "min": [536, 740, -144], "max": [632, 764, -16] },
+    { "id": "ladder", "type": "ladder", "name": "Ladder", "min": [672, 250, -384], "max": [720, 640, -380] }
+  ],
+  "zones": [
+    { "id": "start", "type": "start", "min": [-128, 0, -176], "max": [128, 96, -16] },
+    { "id": "finish", "type": "finish", "min": [160, 692, -608], "max": [352, 788, -416] }
+  ],
+  "signs": [
+    { "id": "sign-start-here", "text": "START HERE", "at": [-240, 116, -272], "yaw": 90, "on": "wall", "size": 26 },
+    { "id": "sign-up", "text": "62 UP\nSPACE, THEN C", "at": [-240, 290, -780], "yaw": 90, "on": "wall", "size": 32 },
+    { "id": "sign-gap", "text": "176 GAP", "at": [24, 302, -1008], "yaw": 0, "on": "wall", "size": 48 },
+    { "id": "sign-go-around", "text": "GO AROUND\nA + TURN LEFT", "at": [688, 344, -708], "yaw": 180, "on": "wall", "size": 20 },
+    { "id": "sign-hold-w", "text": "HOLD W", "at": [752, 376, -450], "yaw": -90, "on": "wall", "size": 32 },
+    { "id": "sign-low-roof", "text": "LOW ROOF", "at": [584, 700, -16], "yaw": 180, "on": "wall", "size": 22 },
+    { "id": "sign-finish", "text": "FINISH", "at": [256, 644, -416], "yaw": 0, "on": "wall", "size": 48, "tone": "paper" },
+    { "id": "sign-speed-192", "text": "192", "at": [256, 692, -184], "on": "floor", "size": 40 }
+  ]
+}

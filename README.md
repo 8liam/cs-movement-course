@@ -1,143 +1,80 @@
 # cs-movement-course
 
-Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
+Build your own Counter-Strike movement map in the browser: bhop, surf or KZ. Play it as you build, let a bot find out whether it can be done, and put it online for free.
 
-**This is an early base and it is not on npm yet.** What works now: the command that makes a project, and maps as JSON files or written in TypeScript, played in the browser and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is a [map editor](docs/editor.md) for the browser: ramps that chain, rows and copies, corners, measuring, zones, stages and warnings. A [check](docs/check.md) looks for a run through a map that a hand can do: `npx cs-movement-course check`.
+**It is not on npm yet**, so the first step below takes three commands more than it will.
 
-## Try it
+## 1. Make a project
 
-You need Node 22.18 or newer, and a computer with a mouse and WebGL 2.
+You need [Node](https://nodejs.org) 22.18 or newer, git, and a computer with a mouse.
 
 ```sh
 git clone https://github.com/8liam/cs-movement-course.git
 cd cs-movement-course
 npm install
-npm run dev
-```
-
-Vite prints an address. It opens a small sample map with hops, a pool, a ladder and a surf ramp. Add `?rooms=2` to the address to get two maps and a hub with a portal to each.
-
-The sample is in [`playground/rooms/sample`](playground/rooms/sample). Change it and the page reloads.
-
-The levels in [`fixtures/maps`](fixtures/maps) are map files. `?map=kz` opens one of them, and `?maps=bhop,kz,surf-orbit` makes a course of several.
-
-## Make a project
-
-Once the package is on npm, this is all it takes:
-
-```sh
-npx cs-movement-course my-map
-```
-
-It asks which kind of map you want, makes a folder and installs what it needs. `npm run dev` then opens your map, and the project can go to Vercel as it is. Until then, make one from a packed file:
-
-```sh
 npm pack
 npx --package=./cs-movement-course-0.0.0.tgz cs-movement-course ../my-map --package ./cs-movement-course-0.0.0.tgz
 ```
 
-[docs/project.md](docs/project.md) says what is in a project, how saving is kept safe, and why the versions are what they are.
+It asks which kind of map you want and makes the folder `my-map` beside this one. Once the package is on npm, all of this is `npx cs-movement-course my-map`.
 
-## The package
+## 2. Build your map
 
-There are five entries to use, and the command `cs-movement-course`. (`page` and `workshop` are what the plugin puts on a page.)
-
-| Import | Runs in | What it has |
-| --- | --- | --- |
-| `cs-movement-course` | Node and browsers | Building maps and simulating them, tick by tick. No DOM and no three.js |
-| `cs-movement-course/client` | Browsers, through a bundler such as Vite | `startCourse`, which puts the whole game on the page |
-| `cs-movement-course/editor` | Browsers, through a bundler | `startEditor`, the map editor. A project has it by itself while you work on it, and a finished site never does |
-| `cs-movement-course/board` | Node | Judges runs from GitHub issues and keeps [leaderboards](docs/leaderboard.md) as files |
-| `cs-movement-course/vite` | Node | `course()`, the Vite plugin that makes a site from a folder of maps |
-
-### Map files
-
-A map file is JSON, described in [docs/map-format.md](docs/map-format.md). `readMap` gives the map, or everything that is wrong with the file in plain words.
-
-```ts
-import { layMap, mapHash, readMap, roomOf } from 'cs-movement-course';
-import { startCourse } from 'cs-movement-course/client';
-
-const reading = readMap(text);
-if (reading.ok) {
-  await startCourse({ rooms: [roomOf('my-map', reading.map)], title: 'My map' });
-  console.log(mapHash(layMap(reading.map)));
-} else {
-  for (const { message } of reading.problems) console.error(message);
-}
+```sh
+cd ../my-map
+npm run dev
 ```
 
-`emptyMap(mode)` is a small map to begin with, `writeMap` turns a map back into the text of its file, and `layPart` lays out one part alone. `mapHash` names one version of a map as it is played: moving a wall changes it, fixing a typo in a sign does not.
+Open the address it prints. You are in the editor, in a small map that already works.
 
-### Maps in TypeScript
+- **Parts** are on the left: blocks, ramps, ladders, water and text. Click one or drag it into the map. Drag its handles, or type exact numbers on the right.
+- **Zones** are boxes you draw: start, stage, finish and reset. Click one, then drag over the floor.
+- **P** plays the map from the spawn, and P again brings you back. The button "Keys" lists all other keys.
+- Every change is saved by itself, in `maps/my-map.json`.
 
-A map can also be a `RoomDefinition`: its size, its movement settings, where the player starts, and a `build` function that places the parts.
+[docs/editor.md](docs/editor.md) has more about the editor.
 
-```ts
-import { startCourse } from 'cs-movement-course/client';
-import { FREE_MOVEMENT, buildShell } from 'cs-movement-course';
-import type { RoomDefinition } from 'cs-movement-course';
+## 3. Find out if it can be done
 
-const bounds = { min: [-400, -16, -1600], max: [400, 400, 0] } as const;
+Press **B** in the editor, then "Check it". A bot looks for a way from the spawn to the finish that a hand could do. When it finds one, you can watch it.
 
-const first: RoomDefinition = {
-  id: 'first',
-  title: 'First',
-  goal: 'Reach the other end.',
-  hint: 'Hold W.',
-  settings: FREE_MOVEMENT,
-  score: 'time',
-  mode: 'bhop',
-  bounds,
-  killY: -300,
-  mist: { top: -256, bottom: -512 },
-  spawn: { at: [0, 0, -60], yaw: 0 },
-  build: (builder) => {
-    buildShell(builder, bounds, { wallBottom: -16, wallTop: 400 });
-    builder.box([-384, -16, -1584], [384, 0, -16], 'floor');
-    builder.zone('start', [-384, 0, -200], [384, 100, -16]);
-    builder.zone('finish', [-384, 0, -1500], [384, 100, -1300]);
-  },
-};
-
-const course = await startCourse({ rooms: [first], title: 'My map' });
-```
-
-With one map the player starts in that map. With two or more there is a hub first, in the order you gave. `startCourse` gives back `openRoom(id)` and `dispose()`, or `null` on a device that can not play.
-
-Every map has a physics world of its own at the origin. A map is the same alone and next to others, and so is a run with the same inputs. Portals only stand in the hub. `H` or the menu leads back there.
-
-## Runs
-
-Every run is recorded as keys and view, with no positions in it. The [replay format](docs/replay-format.md) says how.
-
-| In the game | What it does |
+| It says | What it means |
 | --- | --- |
-| V | Watches your best run of this map, and stops watching |
-| Copy link, Save file, Open a run | In the menu. A file can also be dropped on the page |
-| Settings, Ghost | Shows your best run beside you while you play |
+| Done by a player | Somebody finished this map in your browser |
+| Done by the bot | There is a way. It may be a skip you did not mean, so watch it |
+| Not shown yet | The bot found nothing in this time. A person may still do it |
 
-In Node, `playReplay` plays a run again and gives its time:
+"How hard is it?" gives easy, medium or hard. Take that as a hint: on hard maps it is often wrong. In the terminal, `npx cs-movement-course check` does the same for all your maps. [docs/check.md](docs/check.md) says how far the answers can be trusted.
 
-```ts
-import { buildRoom, decodeReplay, mapHash, playReplay } from 'cs-movement-course';
+## 4. Put it online
 
-const replay = await decodeReplay(text);
-const room = buildRoom(first);
-const { finished, seconds } = playReplay(room, replay, { hash: mapHash(room) });
-```
+The free plan of [Vercel](https://vercel.com) is enough, and there is nothing to set up.
 
-A replay of another map or another version of the physics is an error. A run that finishes proves that its keys lead to the finish. It does not prove that a person pressed them.
+1. Put the folder `my-map` into a repository on GitHub.
+2. In Vercel, choose Add New, then Project, and pick the repository.
+3. Press Deploy.
 
-`playReplay` is for watching. For a leaderboard use `judgeRun(room, replay, { hash })`, which also refuses what the game would never record, and says why.
+Until the package is on npm, a project made from a packed file only builds on your own computer. `npm run build` and `npm run preview` show you the finished site there.
 
-## Leaderboard
+## 5. Runs and the leaderboard
 
-A site shows the best runs of each map that is in [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps). You can watch them, race one as a ghost, and submit your own with a GitHub account. A workflow there plays every run again before it gets a place. That proves that the keys lead to the finish, not that a person pressed them.
+Every run is recorded. Press V to watch your best one, or Esc for the menu: there you can copy it as a link, save it as a file, or race it as a ghost.
 
-`leaderboard` in `course.config.ts` names another repository, or is `false` for none. [docs/leaderboard.md](docs/leaderboard.md) says how it works and what it does not stop.
+To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps) as a pull request. After that, "Submit best" in the menu sends a run. It needs a GitHub account. A workflow plays the run again before it gets a place, which proves that the keys lead to the finish, not that a person pressed them. More is in [docs/leaderboard.md](docs/leaderboard.md).
 
-## Work on it
+## More to read
+
+| | |
+| --- | --- |
+| [Projects](docs/project.md) | The files of a project, all commands, how saving is kept safe |
+| [Map files](docs/map-format.md) | The JSON of a map, to write one by hand |
+| [The package](docs/package.md) | The game, the editor and the simulation in your own code, and maps in TypeScript |
+| [Replays](docs/replay-format.md) | What is in a run |
+| [Plan](docs/plan.md) | What was decided, and what was measured |
+
+## Work on this repository
+
+`npm run dev` opens a sample map with hops, a pool, a ladder and a surf ramp. Change [`playground/rooms/sample`](playground/rooms/sample) and the page reloads. `?rooms=2` makes a hub with two maps, `?map=kz` opens a level from [`fixtures/maps`](fixtures/maps), `?maps=bhop,kz,surf-orbit` makes a course of several, and `?edit=new-bhop` opens the editor.
 
 | Command | What it does |
 | --- | --- |
@@ -148,6 +85,7 @@ A site shows the best runs of each map that is in [`8liam/cs-movement-maps`](htt
 | `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes, random play and the runs in `fixtures/runs`. It uses the browsers that Playwright has installed. One that is missing is an error. `npm run browsers -- --browsers chromium,firefox` runs only those |
 | `npm run build` | The package, in `dist/` |
 | `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, saves a map, and checks three maps with the command and in the page. Takes about 20 seconds |
+| `npm run e2e:editor` | Uses the editor with mouse and keyboard in three browsers, down to a checked map. Takes about a minute and a half |
 | `npm run e2e:check` | Searches runs through six fixture maps with real threads. Takes less than a minute, and more with `-- --maps all --hard` |
 | `npm run e2e:board` | Builds a site with a leaderboard, and watches, races, plays and submits a run in Chromium. GitHub is never asked. Takes about 20 seconds |
 

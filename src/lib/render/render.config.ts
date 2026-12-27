@@ -45,6 +45,10 @@ export const NO_MIST = { top: -1e6, bottom: -2e6 } as const;
 
 export const CAMERA_NEAR = 4;
 export const CAMERA_FAR = 14000;
+/** The same for an open view, which may be far outside of the map. */
+export const CAMERA_FAR_CLEAR = 60_000;
+/** A flat view sees everything in front of it and behind it, in units each way. */
+export const FLAT_DEPTH = 200_000;
 /** Source measures field of view across a 4:3 picture and widens it on wider screens. */
 export const FOV_ASPECT = 4 / 3;
 

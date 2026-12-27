@@ -65,7 +65,7 @@
     "e2e:editor": "node tools/editor-tour/run.ts",
     "e2e:check": "node tools/check/run.ts",
     "e2e:board": "node tools/board/run.ts",
-    "prepack": "npm run build"
+    "prepare": "npm run build"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",

@@ -61,6 +61,10 @@ Open the address it prints, in a browser on the same computer. F2 changes betwee
 
 Your map is the file \`${MAPS_FOLDER}/${slug}${MAP_EXTENSION}\`. A map you remove goes to \`${MAPS_FOLDER}/${TRASH_FOLDER}/\`, and you can move it back from there.
 
+## Can it be done?
+
+Press B in the editor, then "Check it". A bot looks for a way to the finish that a hand could do, and you can watch what it found. That may be a skip you did not mean. When it finds nothing, a person may still do it.
+
 ## Add a second map
 
 Put another file into \`${MAPS_FOLDER}/\`, for example a copy with a new name like \`second${MAP_EXTENSION}\`. Names have lower case letters, digits and hyphens. With two maps or more, players start in a hub with a door to each. To edit it, add its name to the address: \`/#second\`.
@@ -76,6 +80,10 @@ The free plan of [Vercel](https://vercel.com) is enough, and there is nothing to
 3. Press Deploy.
 
 Every push puts the new version online. To see the finished site on your own computer first, type \`${runText(name, 'build')}\` and then \`${runText(name, 'preview')}\`.
+
+## Leaderboard
+
+Your site shows the best runs of each map that is in [cs-movement-maps](https://github.com/8liam/cs-movement-maps). Send the file of your map there as a pull request, and it gets a board. Players need a GitHub account to send a run.
 
 ## Update
 

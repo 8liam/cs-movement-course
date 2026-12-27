@@ -18,5 +18,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "playground", "*.config.ts"]
+  "include": ["src", "playground", "tools", "*.config.ts"]
 }

@@ -75,12 +75,12 @@ export const WARNING_LIMITS = {
   steepness: { from: 1.000_001, to: 1.100_001 },
   /** A spawn may be this far over the ground. */
   drop: 8,
-  /** Two planes or corners this close are in the same place. Written with this many decimals to compare them. */
-  decimals: 3,
   /** Spots tried in a zone on each axis, before looking closer. */
   zoneGrid: 5,
-  /** More spots than this are not tried. The zone gets no warning then. */
+  /** A zone with more spots than this is not looked at closer. */
   zoneSpots: 20_000,
+  /** Positions tried in one map, for all zones and spawns together. */
+  positions: 100_000,
   /** So far off a wall a player is not touching it. */
   gap: 0.1,
 } as const;

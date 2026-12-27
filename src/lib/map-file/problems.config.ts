@@ -77,6 +77,8 @@ export const WARNING_TEXT = {
   spawnTooLow: 'the spawn is under the height at which a player has fallen, so nobody can start there. Move it up, or make that height lower.',
   noStart: 'Map: there is no start zone, so the clock never runs.',
   noFinish: 'Map: there is no finish zone, so nobody can complete the map.',
-  zoneBlocked: 'nobody can get into this zone. It is inside something solid, or under the height at which a player has fallen.',
+  zoneBlocked: 'nobody can get into this zone. It is inside something solid, or under the height at which a player has fallen by then.',
+  unchecked: (count: number) =>
+    `Map: there is too much in it to look everywhere, so ${count} of its zones and spawns ${count === 1 ? 'was' : 'were'} not checked. Try yourself whether a player has room there.`,
   samePlace: (other: string) => `it is in exactly the same place as ${other}. One of them can go.`,
 } as const;

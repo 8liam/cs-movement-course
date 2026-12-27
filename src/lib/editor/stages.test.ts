@@ -6,7 +6,8 @@ import { roomSandbox } from '../testing/room-sandbox';
 import { TEST_DT } from '../testing/testing.config';
 import { isCovered } from './pick';
 import { moveStage, spawnFor, stageOf, stagesOf } from './stages';
-import { nameOf, spawnKey, thingsOf } from './things';
+import { moveThing } from './move-thing';
+import { nameOf, pickThings, spawnKey, thingsOf, withThings } from './things';
 import { addZone, boxOverFloor, boxStanding } from './zone-box';
 
 const FLOOR = { min: [0, -16, 0], max: [128, 0, 128] } as const;
@@ -28,6 +29,15 @@ describe('stages', () => {
     const things = thingsOf(map);
     const names = ['b', spawnKey('b'), spawnKey()].map((key) => things.get(key)).flatMap((thing) => (thing === undefined ? [] : [nameOf(thing)]));
     expect(names).toEqual(['Stage 3', 'Spawn of stage 3', 'Spawn']);
+  });
+
+  it('take their spawn along when they move, once, also when both are selected', () => {
+    const map = staged();
+    const moved = (keys: readonly string[]): MapFile => withThings(map, pickThings(map, keys).map((thing) => moveThing(thing, [8, 0, 16])));
+    const whole = { min: [-56, 0, -360], max: [72, 96, -232], spawn: { at: [8, 0, -284] } };
+    expect(moved(['b']).zones.find(({ id }) => id === 'b')).toMatchObject(whole);
+    expect(moved(['b', spawnKey('b')]).zones.find(({ id }) => id === 'b')).toMatchObject(whole);
+    expect(moved([spawnKey('b')]).zones.find(({ id }) => id === 'b')).toMatchObject({ min: [-64, 0, -376], spawn: { at: [8, 0, -284] } });
   });
 
   it('change places with each other and leave the other zones where they are', () => {

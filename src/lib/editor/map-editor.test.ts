@@ -213,7 +213,7 @@ describe('new things', () => {
     const top = { min: [0, -16, 0], max: [100, 0, 300] } as const;
     const map = emptyMap('bhop');
     const { zones } = newItem({ ...map, parts: [{ id: 'floor', type: 'block', ...top }] }, 'stage', { ...landing, top }, 16);
-    expect(zones[0]).toMatchObject({ id: 'stage-1', min: [0, 0, 0], max: [100, 96, 300], spawn: { at: [50, 0, 150], yaw: -135 } });
+    expect(zones[0]).toMatchObject({ id: 'stage-2', min: [0, 0, 0], max: [100, 96, 300], spawn: { at: [50, 0, 150], yaw: -135 } });
   });
 });
 

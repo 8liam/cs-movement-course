@@ -2,10 +2,11 @@ import type { Box, Point } from '../geometry/geometry.types';
 import { turnerOf } from '../geometry/turn';
 import type { MapFile, MapPart, MapSign, MapZone, Rise } from '../map-file/map-file.types';
 import type { Items } from './commands';
+import { FIRST_STAGE } from './editor.config';
 import type { Axis } from './editor.types';
 import { minus, plus, snap, tidyPoint } from './exact';
 import { IdSource } from './new-id';
-import { spawnFor } from './stages';
+import { spawnFor, stagesOf } from './stages';
 import { BEND_TURN, COLUMN_SIDES, HOLE_RIM, HULL_TAPER, NEW_SIZES, NEW_TEXT, STAIR_STEPS, ZONE_FIT, ZONE_SIZE } from './new-items.config';
 import type { NewKind } from './new-items.config';
 import { plainYaw, quartersOf } from './turn-thing';
@@ -129,7 +130,8 @@ function newZone(type: 'start' | 'stage' | 'finish' | 'reset', landing: Landing,
   if (type === 'reset') return { id: ids.next(type), type, ...boxAt(landing, NEW_SIZES[map.mode].reset, grid) };
   const box = zoneBox(landing, grid);
   if (type !== 'stage') return { id: ids.keep(type), type, ...box };
-  return { id: ids.next(type), type, ...box, spawn: spawnFor(map, box) };
+  // The number it has in the lists, as long as nobody changes the order.
+  return { id: ids.keep(`${type}-${stagesOf(map).length + FIRST_STAGE}`), type, ...box, spawn: spawnFor(map, box) };
 }
 
 function newSign(on: 'floor' | 'wall', landing: Landing, grid: number, ids: IdSource): MapSign {

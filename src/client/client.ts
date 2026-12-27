@@ -4,9 +4,9 @@ import './client.css';
 import { buildNotice } from '../components/notice/notice.component';
 import type { NoticeKind } from '../components/notice/notice.config';
 import { Game } from '../lib/game/game';
-import { roomHashes } from '../lib/game/room-hash';
 import { courseRooms } from '../lib/hub/course-rooms';
 import { buildMap } from '../lib/map/map';
+import { mapHash } from '../lib/map-file/map-hash';
 import { el } from '../utils/dom';
 import { ROOT_CLASS, SIGN_FONT } from './client.config';
 import type { Course, CourseOptions } from './client.types';
@@ -37,7 +37,7 @@ export async function startCourse({ rooms, title, parent = document.body }: Cour
   // The signs in the rooms are painted with this font, so it has to be there first.
   // Without it the fallback font will do.
   await document.fonts.load(SIGN_FONT).catch(() => []);
-  const hashes = await roomHashes(map.rooms);
+  const hashes = new Map(map.rooms.map((room) => [room.definition.id, mapHash(room)] as const));
   const canvas = el('canvas', 'view');
   root.append(canvas);
   const game = new Game({ canvas, overlay: root, map, hashes, title });

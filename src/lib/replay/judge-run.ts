@@ -1,6 +1,7 @@
 import { UNIT_RANGE } from '../input/view-angles.config';
 import type { BuiltRoom } from '../map/map.types';
-import { CHECKPOINT_BIT, JUDGE_MESSAGES, PHYSICS_VERSION, TELEPORT_BIT } from './replay.config';
+import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
+import { CHECKPOINT_BIT, JUDGE_MESSAGES, TELEPORT_BIT } from './replay.config';
 import type { JudgeProblem } from './replay.config';
 import { playReplay } from './play-replay';
 import { checkReplay } from './replay-codec';

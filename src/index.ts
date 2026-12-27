@@ -2,7 +2,31 @@ export type { Box, Convex, Face, Point } from './lib/geometry/geometry.types';
 export { courseRooms } from './lib/hub/course-rooms';
 export { UNIT_RANGE } from './lib/input/view-angles.config';
 export { buildMap, buildRoom } from './lib/map/map';
-export type { BuiltPortal, BuiltRoom, BuiltSolid, BuiltStage, SandboxMap } from './lib/map/map.types';
+export type { BuiltPortal, BuiltRoom, BuiltStage, SandboxMap } from './lib/map/map.types';
+export { emptyMap } from './lib/map-file/empty-map';
+export { layMap, roomOf } from './lib/map-file/lay-map';
+export { layPart, rampRidge } from './lib/map-file/lay-part';
+export { LIMITS, MAP_VERSION, PRESETS, RISES, SURFACES } from './lib/map-file/map-file.config';
+export { mapFileSchema } from './lib/map-file/map-file.schema';
+export type {
+  MapFile,
+  MapPart,
+  MapReading,
+  MapSign,
+  MapSpawn,
+  MapZone,
+  PartOf,
+  PartType,
+  Preset,
+  Problem,
+  RampPart,
+  Rise,
+  StageZone,
+} from './lib/map-file/map-file.types';
+export { hashInput, mapHash } from './lib/map-file/map-hash';
+export { isMapId, readMap } from './lib/map-file/read-map';
+export { warningsOf } from './lib/map-file/warnings';
+export { writeMap } from './lib/map-file/write-map';
 export { layRamp, rampPieces } from './lib/room/ramp';
 export type { Cursor, Ramp, RampPiece, RampShape, Side } from './lib/room/ramp.types';
 export {
@@ -19,10 +43,13 @@ export {
 export { buildShell } from './lib/room/room-shell';
 export type { ShellOptions } from './lib/room/room-shell';
 export type {
+  BuiltSolid,
+  BuiltVolume,
   Label,
   LabelAlign,
   LabelOptions,
   LabelTone,
+  LaidParts,
   Mode,
   MovementSettings,
   Portal,
@@ -33,7 +60,6 @@ export type {
   RoomId,
   Ruling,
   ScoreKind,
-  SolidShape,
   Spawn,
   Stage,
   Surface,
@@ -41,13 +67,13 @@ export type {
   ZoneKind,
 } from './lib/room/room.types';
 export { Sandbox } from './lib/sandbox/sandbox';
-export { RULES_VERSION } from './lib/sandbox/sandbox.config';
+export { PHYSICS_VERSION, RULES_VERSION } from './lib/sandbox/sandbox.config';
 export type { JumpState, ResetReason, RunPhase, RunState, SandboxEvents, ScoreEvent } from './lib/sandbox/sandbox.types';
 export { LiveRun } from './lib/replay/live-run';
 export type { Hands, LiveEvents, LiveOptions } from './lib/replay/live-run';
 export { checkBelongs, playReplay } from './lib/replay/play-replay';
 export { judgeRun } from './lib/replay/judge-run';
-export { FILE_ENDING, PHYSICS_VERSION, REPLAY_LIMITS, REPLAY_VERSION } from './lib/replay/replay.config';
+export { FILE_ENDING, REPLAY_LIMITS, REPLAY_VERSION } from './lib/replay/replay.config';
 export type { JudgeProblem, ReplayProblem } from './lib/replay/replay.config';
 export type { JudgeOptions, Judgement, PlayOptions, PlayResult, RecorderState, Replay, RunAbout } from './lib/replay/replay.types';
 export { decodeReplay, encodeReplay, fromReplayFile, toReplayFile } from './lib/replay/replay-codec';

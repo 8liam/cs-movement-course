@@ -1,5 +1,6 @@
 import type { BuiltRoom } from '../map/map.types';
-import { PHYSICS_VERSION, REPLAY_LIMITS } from './replay.config';
+import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
+import { REPLAY_LIMITS } from './replay.config';
 import { ReplayError } from './replay-error';
 import { ReplayPlayer } from './replay-player';
 import type { PlayOptions, PlayResult, Replay } from './replay.types';

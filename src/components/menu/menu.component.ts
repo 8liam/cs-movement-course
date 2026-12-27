@@ -2,11 +2,11 @@ import type { BuiltRoom } from '../../lib/map/map.types';
 import type { RoomId } from '../../lib/room/room.types';
 import { button, el } from '../../utils/dom';
 import { score } from '../../utils/format';
-import { CONTROLS, DRAWER_ID, MENU_TEXT } from './menu.config';
+import { CONTROLS, DRAWER_ID, HUB_CONTROL, MENU_TEXT } from './menu.config';
 import type { MenuCell, MenuOptions } from './menu.types';
 
 function roomCell(room: BuiltRoom, { pictureOf, handlers }: MenuOptions): MenuCell {
-  const { id, title, goal } = room.definition;
+  const { id, title, goal = '' } = room.definition;
   const best = el('span', 'best');
   const enter = button('enter', '', () => handlers.onRoom(id));
   enter.append(pictureOf(id), el('span', 'tag', el('b', '', title), el('span', 'goal', goal)), best);
@@ -32,6 +32,8 @@ export class Menu {
     this.close = button('quiet', MENU_TEXT.close, () => this.showDrawer(false));
     this.message.role = 'status';
     this.cells = others.map((room) => roomCell(room, options));
+    const hasHub = others.length > 0;
+    const controls = hasHub ? [...CONTROLS, HUB_CONTROL] : CONTROLS;
     this.drawer = el(
       'aside',
       'drawer',
@@ -41,13 +43,13 @@ export class Menu {
         'section',
         'controls',
         el('h2', '', MENU_TEXT.controls),
-        el('dl', '', ...CONTROLS.flatMap(([keys, does]) => [el('dt', '', keys), el('dd', '', does)])),
+        el('dl', '', ...controls.flatMap(([keys, does]) => [el('dt', '', keys), el('dd', '', does)])),
       ),
     );
     this.drawer.id = DRAWER_ID;
     this.drawer.ariaLabel = MENU_TEXT.settings;
-    const { id, goal } = first.definition;
-    const toHub = others.length === 0 ? [] : [button('quiet', MENU_TEXT.hub, () => handlers.onRoom(id))];
+    const { id, goal = '' } = first.definition;
+    const toHub = !hasHub ? [] : [button('quiet', MENU_TEXT.hub, () => handlers.onRoom(id))];
     const header = el(
       'header',
       'cell title',

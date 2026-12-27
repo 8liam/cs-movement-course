@@ -14,6 +14,9 @@ export const WALL_SIGN = { y: 228, size: 56 } as const;
 
 /** The sign on a wall, by the mode of the maps behind it. */
 export const HUB_SIGNS = { bhop: 'BHOP', surf: 'SURF', kz: 'KZ', none: 'MORE' } as const satisfies Record<Mode | 'none', string>;
+/** The key that leads from a map back to the hub. */
+export const HUB_KEY = 'KeyH';
+export const HUB_HINT = 'H in a map leads back here.';
 export const HUB_KEYS = 'WASD move   SPACE jump   C duck   R restart';
 /** Where the keys are painted, in front of the boxes. */
 export const HUB_KEYS_SIGN = { z: 112, size: 26 } as const;

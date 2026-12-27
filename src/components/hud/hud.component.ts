@@ -103,8 +103,8 @@ export class Hud {
 
   showRoom({ definition }: BuiltRoom, best: RoomBest): void {
     this.title.set(definition.title);
-    this.goal.set(definition.goal);
-    this.hint.set(definition.hint);
+    this.goal.set(definition.goal ?? '');
+    this.hint.set(definition.hint ?? '');
     this.checkpoints.root.hidden = definition.checkpoints !== true;
     this.clockBox.hidden = definition.score === 'none';
     this.showBest(definition, best);

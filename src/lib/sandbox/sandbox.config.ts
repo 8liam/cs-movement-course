@@ -5,6 +5,8 @@
  * old replays and boards stay with the old rules.
  */
 export const RULES_VERSION = 1;
+/** The exact version of @unsurf/cs-movement. A test compares it with the one that is installed. */
+export const PHYSICS_VERSION = '0.7.0';
 /** Feet start this far above the floor so a spawn never touches it. */
 export const SPAWN_LIFT = 1;
 /** A jump lands level when takeoff and landing height differ by less than this. */

@@ -1,5 +1,6 @@
 import type { Turn } from '../input/view-angles';
-import { PHYSICS_VERSION, REPLAY_LIMITS, REPLAY_VERSION } from './replay.config';
+import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
+import { REPLAY_LIMITS, REPLAY_VERSION } from './replay.config';
 import type { RecorderState, Replay, RunAbout } from './replay.types';
 
 /** Keeps the keys and turns of every tick since the player was last on the spawn. */

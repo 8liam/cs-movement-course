@@ -9,6 +9,7 @@ import {
   HUB_BOXES,
   HUB_BOX_SIGN_SIZE,
   HUB_BOX_SIZE,
+  HUB_HINT,
   HUB_KEYS,
   HUB_KEYS_SIGN,
   HUB_KILL_Y,
@@ -95,7 +96,7 @@ export function hubOf(rooms: readonly RoomDefinition[]): RoomDefinition {
     id: HUB_ID,
     title: 'Hub',
     goal: 'Walk into a portal.',
-    hint: 'Every map has a portal back here.',
+    hint: HUB_HINT,
     settings: FREE_MOVEMENT,
     score: 'none',
     bounds: {

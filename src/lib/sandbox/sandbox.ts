@@ -110,21 +110,31 @@ export class Sandbox {
     this.reset('teleport');
   }
 
+  /** Back to the hub, out of the portal to the room the player was in. False without a hub, or when already there. */
+  returnToHub(): boolean {
+    const { id } = this.currentRoom.definition;
+    const hub = this.findRoom(HUB_ID);
+    if (hub === undefined || hub === this.currentRoom) return false;
+    this.changeRoom(hub);
+    this.moveToSpawn();
+    const portal = hub.portals.find(({ to }) => to === id);
+    if (portal !== undefined) this.placeAt(portal.exit);
+    this.events.onReset?.(hub, 'teleport');
+    return true;
+  }
+
   private findRoom(id: RoomId): BuiltRoom | undefined {
     return this.map.rooms.find(({ definition }) => definition.id === id);
   }
 
   /** Walks a player through a portal they touch. In a map without the room behind it, it is a wall. */
   private takePortal(): boolean {
-    const { player, currentRoom: origin } = this;
-    const portal = origin.portals.find((candidate) => isFacing(candidate, player.yaw) && this.isInside(candidate.zone));
+    const { player, currentRoom } = this;
+    const portal = currentRoom.portals.find((candidate) => isFacing(candidate, player.yaw) && this.isInside(candidate.zone));
     const room = portal && this.findRoom(portal.to);
     if (room === undefined) return false;
     this.changeRoom(room);
     this.moveToSpawn();
-    const back = room.portals.find(({ to }) => to === origin.definition.id);
-    // The hub has a portal for every room, so that is where a player comes out. A room begins at its start.
-    if (back !== undefined && room.definition.id === HUB_ID) this.placeAt(back.exit);
     this.events.onReset?.(room, 'portal');
     return true;
   }

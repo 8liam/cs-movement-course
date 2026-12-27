@@ -2,9 +2,6 @@ export const REPLAY_VERSION = 1;
 export const FILE_FORMAT = 'cs-movement-course/replay';
 export const FILE_ENDING = '.replay.json';
 
-/** The physics this package plays with. A test keeps it equal to the one that is installed. */
-export const PHYSICS_VERSION = '0.7.0';
-
 /** Bits of the keys in one tick. The last two act once, before the tick. */
 export const KEY_BITS = {
   forward: 1,

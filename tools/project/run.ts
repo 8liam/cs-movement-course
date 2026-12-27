@@ -138,6 +138,12 @@ async function checkEditing(browser: Browser, project: string, port: number, id:
   try {
     const { page, errors } = await open(browser, server.url);
     await page.waitForFunction('window.workshop !== undefined');
+    await page.getByRole('option', { name: 'Spawn' }).click();
+    await page.getByLabel('Place, X').fill('8');
+    await page.keyboard.press('Enter');
+    await page.locator('.ed-save[data-state="saved"]').waitFor();
+    assert.match(await readFile(file, 'utf8'), /"spawn": \{ "at": \[8, /);
+
     assert.equal(await page.evaluate(SAVE_SCRIPT), 'true changed refused refused');
     assert.match(await readFile(file, 'utf8'), /"title": "Saved in the browser"/);
     assert.deepEqual((await readdir(join(project, 'maps'))).filter((name) => name.endsWith('.tmp')), []);

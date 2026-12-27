@@ -14,7 +14,7 @@ import { addItems, thingsIn } from '../lib/editor/commands';
 import type { Drafts } from '../lib/editor/drafts';
 import type { EditorChange } from '../lib/editor/editor.types';
 import { MapEditor } from '../lib/editor/map-editor';
-import { newItem } from '../lib/editor/new-items';
+import { newItem, newItemAhead } from '../lib/editor/new-items';
 import type { NewKind } from '../lib/editor/new-items.config';
 import { SaveKeeper } from '../lib/editor/save-keeper';
 import type { SaveState } from '../lib/editor/save-keeper';
@@ -251,8 +251,10 @@ export class Workspace {
     // Let go beside the picture: changed their mind.
     if (dropped !== null && spot === null) return;
     const landing = spot === null ? viewport.landingInFront() : viewport.context.landingAt(spot);
-    const result = editor.change(STEPS.add(KIND_NAMES[kind].toLowerCase()), (map) => addItems(map, newItem(map, kind, landing, editor.grid)));
+    const result = editor.change(STEPS.add(KIND_NAMES[kind].toLowerCase()), (map) => addItems(map, (dropped === null ? newItemAhead : newItem)(map, kind, landing, editor.grid)));
     if (!result.ok) this.toast.say(result.message);
+    // From above nobody sees how high it is.
+    else if (landing.isInAir === true && viewport.isFromAbove) this.toast.say(SHELL_TEXT.inAir(landing.at[1]));
   }
 
   /** Shows where something from the palette would land. The same sum as in `add`, so it lands right there. */

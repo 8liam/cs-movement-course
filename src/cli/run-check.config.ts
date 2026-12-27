@@ -9,7 +9,7 @@ const stageOf = (stage: number, stages: number): string => (stages === 1 ? 'The 
 
 export const CHECK_WORDS = {
   begin: (id: string) => `${id}: looking for a run...`,
-  proven: (time: string, seconds: string) => `  Found a run of ${time}. It took ${seconds} s to find.`,
+  proven: (time: string, seconds: string) => `  Found a run of ${time} s. It took ${seconds} s to find.`,
   open: (seconds: string) => `  No run was found in ${seconds} s.`,
   stuck: ({ stage, from, to }: Stuck, stages: number) =>
     from === null || to === null ? `  ${stageOf(stage, stages)}: it found no way on.` : `  ${stageOf(stage, stages)}: it got no further than from ${spot(from)} toward ${spot(to)}.`,

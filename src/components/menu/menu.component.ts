@@ -22,6 +22,10 @@ export class Menu {
   private readonly drawer: HTMLElement;
   private readonly message = el('p', 'message');
   private readonly cells: readonly MenuCell[];
+  private readonly heading: HTMLElement;
+  private readonly lead: HTMLElement;
+  /** What the menu says in the hub, or when there is only one map. */
+  private readonly home: { readonly title: string; readonly goal: string };
 
   constructor(options: MenuOptions) {
     const { title, rooms: [first, ...others], pictureOf, settingsPanel, runPanel, boardPanel, handlers } = options;
@@ -49,6 +53,9 @@ export class Menu {
     this.drawer.id = DRAWER_ID;
     this.drawer.ariaLabel = MENU_TEXT.settings;
     const { id, goal = '' } = first.definition;
+    this.home = { title, goal };
+    this.heading = el('h1', '', title);
+    this.lead = el('p', 'lead', goal);
     const toHub = !hasHub ? [] : [button('quiet', MENU_TEXT.hub, () => handlers.onRoom(id))];
     const header = el(
       'header',
@@ -57,8 +64,8 @@ export class Menu {
       el(
         'div',
         'sheet',
-        el('h1', '', title),
-        el('p', 'lead', goal),
+        this.heading,
+        this.lead,
         el('div', 'actions', this.play, ...toHub, this.settings),
         this.message,
         runPanel,
@@ -81,6 +88,9 @@ export class Menu {
       const value = bestOf(room);
       label.textContent = value === undefined ? '' : score(value, room.definition.score);
     }
+    const { title, goal = '' } = this.cells.find(({ id }) => id === currentRoom)?.room.definition ?? this.home;
+    this.heading.textContent = title;
+    this.lead.textContent = goal;
     this.root.hidden = false;
     this.play.focus({ preventScroll: true });
   }

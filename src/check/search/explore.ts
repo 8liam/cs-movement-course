@@ -88,6 +88,22 @@ export class Explorer {
         for (const { from, missedBy } of misses) if (missedBy < (best?.missedBy ?? Infinity)) best = { from: feetOf(from.moment), to: to.middle, missedBy };
       }
     }
+    return best ?? this.closestStop();
+  }
+
+  /** When no move even tried to get somewhere new: the place closest to the end of the stage. */
+  private closestStop(): Miss | null {
+    const goal = this.surfaces.all.find((surface) => surface.kind === 'goal' && surface.stage === this.stage);
+    if (goal === undefined) return null;
+    const to = goal.middle;
+    let best: Miss | null = null;
+    for (const { stops } of this.nodes.values()) {
+      for (const { moment } of stops) {
+        const from = feetOf(moment);
+        const missedBy = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        if (missedBy < (best?.missedBy ?? Infinity)) best = { from, to, missedBy };
+      }
+    }
     return best;
   }
 

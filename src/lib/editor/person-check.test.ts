@@ -194,11 +194,12 @@ it('measures along the run of a player and never takes that for one of the bot',
   expect(check.view).toMatchObject({ player: { text: 'player' }, bot: null, measures: [{ hardness: 'easy', worked: 43, tries: 50 }] });
 });
 
-it('measures along the run of the bot when no player finished', async () => {
+it('lets the bot find its own way again when no player finished', async () => {
   const { check, checker } = setUp({ answers: [PROVEN, MEASURED] });
   await check.search();
   await check.measure();
-  expect(checker.mock.calls[1]?.[0].run).toBe('bot');
+  expect(checker.mock.calls[1]?.[0]).toMatchObject({ measures: true, seed: checker.mock.calls[0]?.[0].seed });
+  expect(checker.mock.calls[1]?.[0].run).toBeUndefined();
   expect(check.view.measures).toHaveLength(1);
 });
 

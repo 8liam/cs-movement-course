@@ -1,3 +1,8 @@
+/* The game needs this place, and the key still works. */
+body:has(.cs-movement-editor > .hud, .menu[hidden]) .cs-movement-workshop > a {
+  display: none;
+}
+
 /* Lies over the editor and the game, so it says how everything in it looks. */
 .cs-movement-workshop {
   position: fixed;

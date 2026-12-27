@@ -45,6 +45,8 @@ export type WorkKind = 'search' | 'measure';
 
 export interface CheckWork {
   readonly kind: WorkKind;
+  /** When, as Date.now() gives it. */
+  readonly begun: number;
   /** Null until it says something. */
   readonly progress: CheckProgress | null;
   /** The map changed since it began. */

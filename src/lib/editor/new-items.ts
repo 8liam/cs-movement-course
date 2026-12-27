@@ -1,13 +1,15 @@
+import { HULL_HALF_WIDTH, HULL_STAND_HEIGHT } from '@unsurf/cs-movement';
 import type { Box, Point } from '../geometry/geometry.types';
 import { turnerOf } from '../geometry/turn';
 import type { MapFile, MapPart, MapSign, MapZone, Rise } from '../map-file/map-file.types';
+import { laidPart } from './bounds';
 import type { Items } from './commands';
 import { FIRST_STAGE } from './editor.config';
 import type { Axis } from './editor.types';
 import { minus, plus, snap, tidyPoint } from './exact';
 import { IdSource } from './new-id';
 import { spawnFor, stagesOf } from './stages';
-import { BEND_TURN, COLUMN_SIDES, HOLE_RIM, HULL_TAPER, NEW_SIZES, NEW_TEXT, STAIR_STEPS, ZONE_FIT, ZONE_SIZE } from './new-items.config';
+import { AHEAD, BEND_TURN, COLUMN_SIDES, HOLE_RIM, HULL_TAPER, NEW_SIZES, NEW_TEXT, STAIR_STEPS, ZONE_FIT, ZONE_SIZE } from './new-items.config';
 import type { NewKind } from './new-items.config';
 import { plainYaw, quartersOf } from './turn-thing';
 
@@ -20,6 +22,8 @@ export interface Landing {
   readonly yaw: number;
   /** The block it lands on, when it is on top of one that lies along the axes. */
   readonly top?: Box;
+  /** There is nothing there, so the height is a guess. */
+  readonly isInAir?: true;
 }
 
 const RISE_AHEAD = ['north', 'west', 'south', 'east'] as const satisfies readonly Rise[];
@@ -164,6 +168,24 @@ export function newItem(map: MapFile, kind: NewKind, landing: Landing, grid: num
     default:
       return { ...NO_ITEMS, parts: [newPart(kind, landing, map.mode, grid, ids)] };
   }
+}
+
+/** The same for a click in the palette, where nobody pointed at a place: a part goes far enough ahead to leave the spawn and the start free. */
+export function newItemAhead(map: MapFile, kind: NewKind, landing: Landing, grid: number): Items {
+  const [x, y, z] = map.spawn.at;
+  const spawn: Box = { min: [x - HULL_HALF_WIDTH, y, z - HULL_HALF_WIDTH], max: [x + HULL_HALF_WIDTH, y + HULL_STAND_HEIGHT, z + HULL_HALF_WIDTH] };
+  const [right, , back] = aheadOf(landing.yaw);
+  const free: readonly Box[] = [spawn, ...map.zones.filter(({ type }) => type === 'start')];
+  const isInTheWay = ({ parts }: Items): boolean =>
+    parts.map((part) => laidPart(part).bounds).some(({ min, max }) => free.some((box) => ([0, 1, 2] as const).every((axis) => min[axis] < box.max[axis] && max[axis] > box.min[axis])));
+  const first = newItem(map, kind, landing, grid);
+  let item = first;
+  const { top: _, ...rest } = landing;
+  for (let step = 1; isInTheWay(item) && step <= AHEAD.most; step++) {
+    const by = step * AHEAD.step;
+    item = newItem(map, kind, { ...rest, at: [landing.at[0] + right * by, landing.at[1], landing.at[2] + back * by] }, grid);
+  }
+  return isInTheWay(item) ? first : item;
 }
 
 /** The way someone looks, as a direction on the ground. */

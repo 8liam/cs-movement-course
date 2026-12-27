@@ -57,7 +57,7 @@ class SelectTool implements Tool {
   press(pointer: Pointer): Dragging {
     const handle = pointer.isAdding ? null : closestHandle(this.handles(), pointer);
     this.hot = handle;
-    if (handle !== null) return this.pull(handle.grab(pointer));
+    if (handle !== null) return this.pullOrClick(handle, pointer);
     return this.clickOrDrag(pointer);
   }
 
@@ -110,6 +110,28 @@ class SelectTool implements Tool {
       finish();
     };
     return { ...dragging, end: done(dragging.end), cancel: done(dragging.cancel) };
+  }
+
+  /** A handle that is not pulled lets the click through to something that is not selected yet, or nobody could select what is behind it. */
+  private pullOrClick(handle: Handle, start: Pointer): Dragging {
+    const pulling = this.pull(handle.grab(start));
+    let isPulled = false;
+    return {
+      ...pulling,
+      move: (pointer) => {
+        isPulled ||= gapBetween(start, pointer) >= DRAG_START;
+        if (isPulled) pulling.move(pointer);
+      },
+      end: () => {
+        if (isPulled) {
+          pulling.end();
+          return;
+        }
+        pulling.cancel();
+        const [key] = clickOrder(this.context.hitsAt(start), this.context.nameAt(start));
+        if (key !== undefined && !this.context.editor.selection.has(key)) this.click(start);
+      },
+    };
   }
 
   /** Nobody knows yet which of the two it will be. */

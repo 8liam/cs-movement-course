@@ -22,7 +22,7 @@ import { PANELS } from './panels';
 
 /**
  * Everything the editor can do beyond holding a map. To add a tool, a handle, something that is drawn, a
- * command or a panel, write it in a file of its own and put it in here. See docs/editor.md.
+ * command or a panel, write it in a file of its own and put it in here. See docs/editor-code.md.
  */
 export const EXTENSIONS: EditorExtensions = {
   tools: [selectTool, cornerTool, measureTool, ...zoneTools, textTool],

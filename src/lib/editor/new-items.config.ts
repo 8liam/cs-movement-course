@@ -91,3 +91,5 @@ export const HOLE_RIM = { side: 0.25, low: 0.25, high: 0.25 } as const;
 /** Of the size: how far the top of a new free shape is drawn in, so that it does not look like a block. */
 export const HULL_TAPER = 0.25;
 export const NEW_TEXT = 'Text';
+/** Units and tries for a new part that would stand on the spawn. */
+export const AHEAD = { step: 32, most: 64 } as const;

@@ -4,7 +4,16 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { Box } from '../geometry/geometry.types';
 import type { BuiltRoom } from '../map/map.types';
 import type { Spawn } from '../room/room.types';
-import { HASH_VERSION, PHYSICS_VERSION } from './map-file.config';
+import { PHYSICS_VERSION, RULES_VERSION } from '../sandbox/sandbox.config';
+import { HASH_VERSION } from './map-file.config';
+
+/** What plays the map. */
+interface Versions {
+  readonly physics: string;
+  readonly rules: number;
+}
+
+const INSTALLED: Versions = { physics: PHYSICS_VERSION, rules: RULES_VERSION };
 
 type Word = string | number | boolean;
 
@@ -28,12 +37,13 @@ function brushLine(name: string, { min, max, planes }: Brush): string {
 }
 
 /** The text that is hashed: everything that decides how a run goes, one thing on a line, and nothing else. */
-export function hashInput({ definition, spawn, solids, ladders, water, zones, stages, bounds }: BuiltRoom, physics: string = PHYSICS_VERSION): string {
+export function hashInput({ definition, spawn, solids, ladders, water, zones, stages, bounds }: BuiltRoom, { physics, rules }: Versions = INSTALLED): string {
   const { settings, score, prespeed, checkpoints = false, killY, lowest = killY } = definition;
   const { airAccelerate, autobhop, bhopSpeedClamp, prestrafe, stamina } = settings;
   return [
     line('hash', HASH_VERSION),
     line('physics', physics),
+    line('rules', rules),
     line('movement', airAccelerate, autobhop, bhopSpeedClamp, prestrafe, stamina),
     line('score', score),
     line('prespeed', prespeed ?? 'none'),

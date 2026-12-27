@@ -186,8 +186,36 @@
     font-weight: 600;
   }
 
+  .clock-respawn {
+    display: block;
+  }
+
   .clock-best {
     white-space: pre-line;
+    color: var(--glass-soft);
+  }
+
+  .clock-watch {
+    display: block;
+    color: var(--glass-soft);
+  }
+
+  .watching {
+    left: 50%;
+    top: 20px;
+    transform: translateX(-50%);
+    max-width: 420px;
+    padding: 8px 16px 10px;
+    text-align: center;
+  }
+
+  .watching b {
+    font-size: 26px;
+    line-height: 1.1;
+    font-weight: 600;
+  }
+
+  .watching p {
     color: var(--glass-soft);
   }
 
@@ -551,8 +579,32 @@
     text-decoration: none;
   }
 
+  .run {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .run > span {
+    min-width: 132px;
+  }
+
+  .small {
+    padding: 3px 10px 5px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.45);
+  }
+
+  .menu .small:hover {
+    background: #fff;
+  }
+
   .message:not(:empty) {
     order: 1;
+    max-width: 60ch;
     font-weight: 600;
   }
 
@@ -561,7 +613,7 @@
     display: none;
   }
 
-  .sheet:has(.message:not(:empty)) .actions {
+  .sheet:has(.message:not(:empty)) :is(.actions, .runs) {
     order: 2;
   }
 

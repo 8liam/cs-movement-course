@@ -5,6 +5,7 @@ import { roomSandbox } from '../testing/room-sandbox';
 import { TEST_DT } from '../testing/testing.config';
 import { KeyState } from './key-state';
 import { MouseLook } from './mouse-look';
+import { ViewAngles } from './view-angles';
 
 describe('KeyState', () => {
   it('ducks until the last of two duck keys is let go', () => {
@@ -93,33 +94,64 @@ describe('KeyState', () => {
   });
 });
 
+const UNIT = 1.5 * 0.022;
+
 describe('MouseLook', () => {
   it('turns by counts x sensitivity x m_yaw, right and up like Source', () => {
-    const { player } = roomSandbox(PLAIN_ROOM);
+    const view = new ViewAngles(UNIT);
     const mouse = new MouseLook();
-    mouse.move(player, 40, 40);
-    expect(player.yaw).toBe(0);
-    mouse.move(player, 100, -50);
-    expect(player.yaw).toBeCloseTo(-100 * 1.5 * 0.022);
-    expect(player.pitch).toBeCloseTo(50 * 1.5 * 0.022);
+    mouse.move(view, 40, 40);
+    expect(view.yaw).toBe(0);
+    mouse.move(view, 100, -50);
+    expect(view.yaw).toBe(-100 * UNIT);
+    expect(view.pitch).toBe(50 * UNIT);
   });
 
   it('drops one bogus leap but keeps a fast flick', () => {
-    const { player } = roomSandbox(PLAIN_ROOM);
+    const view = new ViewAngles(UNIT);
     const mouse = new MouseLook();
-    mouse.move(player, 0, 0);
-    mouse.move(player, 4, 0);
-    const before = player.yaw;
-    mouse.move(player, 900, 0);
-    expect(player.yaw).toBe(before);
-    mouse.move(player, 800, 0);
-    expect(player.yaw).toBeLessThan(before - 20);
+    mouse.move(view, 0, 0);
+    mouse.move(view, 4, 0);
+    const before = view.yaw;
+    mouse.move(view, 900, 0);
+    expect(view.yaw).toBe(before);
+    mouse.move(view, 800, 0);
+    expect(view.yaw).toBeLessThan(before - 20);
   });
 
   it('never looks past straight up or down', () => {
-    const { player } = roomSandbox(PLAIN_ROOM);
+    const view = new ViewAngles(UNIT);
     const mouse = new MouseLook();
-    for (let i = 0; i < 40; i++) mouse.move(player, 0, -300);
-    expect(player.pitch).toBe(89);
+    for (let i = 0; i < 40; i++) mouse.move(view, 0, -300);
+    expect(view.pitch).toBeLessThanOrEqual(89);
+    expect(view.pitch).toBeGreaterThan(89 - UNIT);
+    for (let i = 0; i < 80; i++) mouse.move(view, 0, 300);
+    expect(view.pitch).toBeGreaterThanOrEqual(-89);
+    expect(view.pitch).toBeLessThan(-89 + UNIT);
+  });
+});
+
+describe('ViewAngles', () => {
+  it('is always the base and a whole number of counts', () => {
+    const view = new ViewAngles(UNIT);
+    view.rebase(33.3, -5);
+    let counts = 0;
+    for (let i = 0; i < 1000; i++) {
+      view.turn(0.7, 0);
+      counts += view.takeTurn().yaw;
+      expect(Number.isInteger(counts)).toBe(true);
+      expect(view.yaw).toBe(33.3 + counts * UNIT);
+    }
+  });
+
+  it('carries parts of a count over and loses none', () => {
+    const view = new ViewAngles(UNIT);
+    for (let i = 0; i < 1000; i++) view.turn(0.25, -0.125);
+    expect(view.takeTurn()).toEqual({ yaw: 250, pitch: -125 });
+    for (let i = 0; i < 3; i++) view.turn(-0.25, 0);
+    expect(view.takeTurn()).toEqual({ yaw: 0, pitch: 0 });
+    view.rebase(0, 0);
+    view.turn(-0.25, 0);
+    expect(view.takeTurn()).toEqual({ yaw: -1, pitch: 0 });
   });
 });

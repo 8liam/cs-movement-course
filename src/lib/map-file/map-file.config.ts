@@ -3,8 +3,6 @@ export const MAP_VERSION = 1;
 
 /** Of the text that is hashed. Goes up when that text is put together in another way. */
 export const HASH_VERSION = 1;
-/** The exact version of @unsurf/cs-movement. A test compares it with the one that is installed. */
-export const PHYSICS_VERSION = '0.7.0';
 
 /** Lower case letters, digits and hyphens. */
 export const ID_PATTERN = /^[a-z0-9-]+$/;

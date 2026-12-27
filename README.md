@@ -2,7 +2,7 @@
 
 Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
 
-**This is an early base and it is not on npm yet.** What works now: the command that makes a project, maps as JSON files or written in TypeScript, played in the browser, and simulated in Node. There is no editor, no check and no replay yet. They are in the [plan](docs/plan.md).
+**This is an early base and it is not on npm yet.** What works now: the command that makes a project, and maps as JSON files or written in TypeScript, played in the browser and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is no editor and no check yet. They are in the [plan](docs/plan.md).
 
 ## Try it
 
@@ -104,6 +104,30 @@ const course = await startCourse({ rooms: [first], title: 'My map' });
 With one map the player starts in that map. With two or more there is a hub first, in the order you gave. `startCourse` gives back `openRoom(id)` and `dispose()`, or `null` on a device that can not play.
 
 Every map has a physics world of its own at the origin. A map is the same alone and next to others, and so is a run with the same inputs. Portals only stand in the hub. `H` or the menu leads back there.
+
+## Runs
+
+Every run is recorded as keys and view, with no positions in it. The [replay format](docs/replay-format.md) says how.
+
+| In the game | What it does |
+| --- | --- |
+| V | Watches your best run of this map, and stops watching |
+| Copy link, Save file, Open a run | In the menu. A file can also be dropped on the page |
+| Settings, Ghost | Shows your best run beside you while you play |
+
+In Node, `playReplay` plays a run again and gives its time:
+
+```ts
+import { buildRoom, decodeReplay, mapHash, playReplay } from 'cs-movement-course';
+
+const replay = await decodeReplay(text);
+const room = buildRoom(first);
+const { finished, seconds } = playReplay(room, replay, { hash: mapHash(room) });
+```
+
+A replay of another map or another version of the physics is an error. A run that finishes proves that its keys lead to the finish. It does not prove that a person pressed them.
+
+`playReplay` is for watching. For a leaderboard use `judgeRun(room, replay, { hash })`, which also refuses what the game would never record, and says why.
 
 ## Work on it
 

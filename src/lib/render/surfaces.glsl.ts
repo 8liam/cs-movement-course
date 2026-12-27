@@ -106,6 +106,18 @@ void main() {
 }
 `;
 
+/** Another player: faint sides with a clear edge. */
+export const GHOST_FRAGMENT = /* glsl */ `
+varying vec3 vWorld;
+varying vec2 vUv;
+${MIST_GLSL}
+void main() {
+  vec2 middle = abs(vUv * 2.0 - 1.0);
+  float edge = smoothstep(0.86, 0.94, max(middle.x, middle.y));
+  gl_FragColor = vec4(${vec3(ACCENT)}, mix(0.2, 0.7, edge) * (1.0 - mistAmount(vWorld)));
+}
+`;
+
 export const PORTAL_VERTEX = /* glsl */ `
 attribute vec4 cell;
 varying vec2 vUv;

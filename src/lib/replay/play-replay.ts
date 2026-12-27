@@ -1,0 +1,39 @@
+import type { BuiltRoom } from '../map/map.types';
+import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
+import { REPLAY_LIMITS } from './replay.config';
+import { ReplayError } from './replay-error';
+import { ReplayPlayer } from './replay-player';
+import type { PlayOptions, PlayResult, Replay } from './replay.types';
+import { RunChecksum } from './run-checksum';
+
+/** Throws unless the replay belongs to exactly this map and this physics. */
+export function checkBelongs({ header }: Replay, hash: string): void {
+  if (header.hash !== hash) throw new ReplayError('other-map');
+  if (header.physics !== PHYSICS_VERSION) throw new ReplayError('other-physics');
+}
+
+/**
+ * Plays a replay to its finish or its end and says what came of it. This is how
+ * a run is checked: the inputs lead to the finish by the rules, in so many
+ * ticks. It does not prove that a person played them.
+ */
+export function playReplay(room: BuiltRoom, replay: Replay, { hash, maxTicks = REPLAY_LIMITS.ticks }: PlayOptions): PlayResult {
+  checkBelongs(replay, hash);
+  const player = new ReplayPlayer(room, replay);
+  const checksum = new RunChecksum();
+  const { sandbox } = player;
+  while (player.ticks < maxTicks && player.step()) checksum.add(sandbox.player);
+  const { phase, ticks, teleports, falls, splits } = sandbox.run;
+  return {
+    finished: phase === 'finished',
+    played: player.ticks,
+    ticks,
+    seconds: sandbox.seconds,
+    teleports,
+    falls,
+    stages: splits,
+    // Every tick since then is on the clock.
+    firstTickRunning: ticks > 0 ? player.ticks - ticks : null,
+    checksum: checksum.text(),
+  };
+}

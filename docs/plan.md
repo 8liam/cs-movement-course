@@ -65,6 +65,7 @@ Text in an issue or pull request comes from strangers. It never becomes part of 
 
 - **Replays, 27 December 2026.** Seven recorded runs in Chromium, Firefox and WebKit took the same path in 2 of 7 with `@unsurf/cs-movement` 0.6.3. With 0.7.0, and rooms laid out with its `sin` and `cos`, it was 7 of 7.
 - **Size.** Those runs take 540 to 10,032 characters as a link. They are bot runs, and a real mouse is likely to need more.
+- **Replays in the game, 27 December 2026.** A script played the sample map in Chromium with real key and mouse events. Its link gave the same finish tick and the same checksum in Chromium, Firefox, WebKit and Node. Sizes are in [replay-format.md](replay-format.md).
 - **Search without human limits.** With one adapter for all rooms and 40 seconds each, `possible` finished the demo's Bhop, KZ and Surf rooms. It did not finish the four harder levels it was tried on and reached 1% to 32% of the way.
 - **Search with human limits.** It finished none of the three easy rooms in 40 or 55 seconds. The demo's trained bots do finish them within such limits, but each one needs a list of moves written by hand.
 - **Open.** `possible` warned that some moments in three rooms did not repeat. A separate test of 9,657 moments found none. This has to be explained before its results are trusted.

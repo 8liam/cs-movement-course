@@ -11,7 +11,12 @@ export const MENU_TEXT = {
 
 export const DRAWER_ID = 'menu-settings';
 
-export const CONTROLS: readonly (readonly [keys: string, does: string])[] = [
+type Control = readonly [keys: string, does: string];
+
+/** Only where there is one. */
+export const HUB_CONTROL: Control = ['H', 'back to the hub'];
+
+export const CONTROLS: readonly Control[] = [
   ['WASD', 'move'],
   ['Space, wheel', 'jump'],
   ['Ctrl, Cmd, C', 'duck'],

@@ -5,9 +5,17 @@ import { button, el } from '../../../utils/dom';
 import { DRAG_FROM, KIND_NAMES, KIND_NOTES, PALETTE_TEXT } from './palette.config';
 import { pictureOf } from './picture';
 
+/** A place on the page. */
+export interface PagePlace {
+  readonly clientX: number;
+  readonly clientY: number;
+}
+
 export interface PaletteHandlers {
   /** In front of the camera, or at a place on the page. */
-  readonly onAdd: (kind: NewKind, dropped: { readonly clientX: number; readonly clientY: number } | null) => void;
+  readonly onAdd: (kind: NewKind, dropped: PagePlace | null) => void;
+  /** It is over this place now. Null: it was let go, or somebody changed their mind. */
+  readonly onDrag: (kind: NewKind, over: PagePlace | null) => void;
   readonly onNote: (note: string | null) => void;
 }
 
@@ -34,7 +42,7 @@ export class Palette {
   }
 
   private tile(kind: NewKind, mode: MapFile['mode']): HTMLButtonElement {
-    const { onAdd, onNote } = this.handlers;
+    const { onAdd, onDrag, onNote } = this.handlers;
     let wasDragged = false;
     const node = button('ed-tile', '', () => {
       // The browser also calls the end of a drag a click when it ends where it began.
@@ -52,14 +60,22 @@ export class Palette {
       const { signal } = end;
       node.setPointerCapture(pointerId);
       node.addEventListener('pointermove', (event) => {
-        if (Math.hypot(event.clientX - clientX, event.clientY - clientY) < DRAG_FROM) return;
+        if (!wasDragged && Math.hypot(event.clientX - clientX, event.clientY - clientY) < DRAG_FROM) return;
         wasDragged = true;
         node.classList.add('is-dragged');
+        onDrag(kind, event);
       }, { signal });
       const finish = (): void => {
         end.abort();
         node.classList.remove('is-dragged');
+        onDrag(kind, null);
       };
+      window.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !wasDragged) return;
+        // Escape means this drag, and not the selection as well.
+        event.preventDefault();
+        finish();
+      }, { signal, capture: true });
       node.addEventListener('pointerup', (event) => {
         finish();
         if (wasDragged) onAdd(kind, event);

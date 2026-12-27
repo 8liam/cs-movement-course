@@ -32,10 +32,12 @@ export interface Panel {
   readonly update?: (change: EditorChange) => void;
 }
 
+/** left: under the list. above: over the numbers. right: under them. top: beside the name of the map. */
+export type PanelPlace = 'left' | 'above' | 'right' | 'top';
+
 export interface PanelSource {
   readonly id: string;
-  /** left: under the list. right: under the numbers. top: beside the name of the map. */
-  readonly place: 'left' | 'right' | 'top';
+  readonly place: PanelPlace;
   readonly make: (bench: Workbench) => Panel;
 }
 

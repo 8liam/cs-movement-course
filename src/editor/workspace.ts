@@ -5,11 +5,12 @@ import { Inspector } from '../components/editor/inspector/inspector.component';
 import { MapSettings } from '../components/editor/map-settings/map-settings.component';
 import { KIND_NAMES } from '../components/editor/palette/palette.config';
 import { Palette } from '../components/editor/palette/palette.component';
+import type { PagePlace } from '../components/editor/palette/palette.component';
 import { StatusBar } from '../components/editor/status-bar/status-bar.component';
 import { ThingList } from '../components/editor/thing-list/thing-list.component';
 import { Toast } from '../components/editor/toast/toast.component';
 import { TopBar } from '../components/editor/top-bar/top-bar.component';
-import { addItems } from '../lib/editor/commands';
+import { addItems, thingsIn } from '../lib/editor/commands';
 import type { Drafts } from '../lib/editor/drafts';
 import type { EditorChange } from '../lib/editor/editor.types';
 import { MapEditor } from '../lib/editor/map-editor';
@@ -28,7 +29,7 @@ import { button, el } from '../utils/dom';
 import { listenToClipboard } from './clipboard-keys';
 import { STEPS } from './commands/commands.config';
 import { SHELL_TEXT } from './editor.config';
-import type { EditorExtensions, Panel, Workbench } from './extensions.types';
+import type { EditorExtensions, Panel, PanelPlace, Workbench } from './extensions.types';
 import { commandFor, typingIn } from './keyboard';
 
 export interface WorkspaceOptions {
@@ -100,7 +101,7 @@ export class Workspace {
       onTool: (id) => this.viewport.tools.use(id),
       onSaveState: () => void this.settleSaving(),
     });
-    this.palette = new Palette({ onAdd: (kind, dropped) => this.add(kind, dropped), onNote: note });
+    this.palette = new Palette({ onAdd: (kind, dropped) => this.add(kind, dropped), onDrag: (kind, over) => this.preview(kind, over), onNote: note });
     this.list = new ThingList(editor, note);
     this.inspector = new Inspector(editor, {
       onNote: note,
@@ -116,13 +117,13 @@ export class Workspace {
     this.help = buildHelp(this.commands, isMac);
     const added = extensions.panels.map(({ place, make }) => ({ place, panel: make(this.bench) }));
     this.panels = added.map(({ panel }) => panel);
-    const at = (wanted: 'left' | 'right' | 'top'): HTMLElement[] => added.flatMap(({ place, panel }) => (place === wanted ? [panel.root] : []));
+    const at = (wanted: PanelPlace): HTMLElement[] => added.flatMap(({ place, panel }) => (place === wanted ? [panel.root] : []));
     this.top.more.append(...at('top'));
     this.page.append(
       this.top.root,
       el('aside', 'ed-left', this.palette.root, this.list.root, ...at('left')),
       el('main', 'ed-middle', this.viewport.root, this.toast.root),
-      el('aside', 'ed-right', this.inspector.root, this.settings.root, ...at('right')),
+      el('aside', 'ed-right', ...at('above'), this.inspector.root, this.settings.root, ...at('right')),
       this.status.root,
       this.help,
     );
@@ -209,7 +210,7 @@ export class Workspace {
     if (change.map) this.keeper.touch();
   }
 
-  private add(kind: NewKind, dropped: { readonly clientX: number; readonly clientY: number } | null): void {
+  private add(kind: NewKind, dropped: PagePlace | null): void {
     const { editor, viewport } = this;
     const spot = dropped === null ? null : viewport.spotAt(dropped.clientX, dropped.clientY);
     // Let go beside the picture: changed their mind.
@@ -217,6 +218,13 @@ export class Workspace {
     const landing = spot === null ? viewport.landingInFront() : viewport.context.landingAt(spot);
     const result = editor.change(STEPS.add(KIND_NAMES[kind].toLowerCase()), (map) => addItems(map, newItem(map, kind, landing, editor.grid)));
     if (!result.ok) this.toast.say(result.message);
+  }
+
+  /** Shows where something from the palette would land. The same sum as in `add`, so it lands right there. */
+  private preview(kind: NewKind, over: PagePlace | null): void {
+    const { editor, viewport } = this;
+    const spot = over === null ? null : viewport.spotAt(over.clientX, over.clientY);
+    viewport.showGhosts(spot === null ? [] : thingsIn(newItem(editor.map, kind, viewport.context.landingAt(spot), editor.grid)));
   }
 
   // -- Playing ----------------------------------------------------------------

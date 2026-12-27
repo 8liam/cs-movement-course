@@ -1,0 +1,51 @@
+import { copyDesk } from '../../lib/editor/copy-plan';
+import { cornerChoice } from '../../lib/editor/corner-choice';
+import { mainWay } from '../../lib/editor/hull-shape';
+import { chainRamp } from '../../lib/editor/ramp-numbers';
+import { CORNER_TOOL } from '../../lib/editor-view/corner-tool.config';
+import { MEASURE_TOOL } from '../../lib/editor-view/measure-tool.config';
+import type { Command } from '../../lib/editor-view/tool.types';
+import type { Workbench } from '../extensions.types';
+import { COMMAND_TEXT, STEPS } from './commands.config';
+import { viewWays } from './view-ways';
+
+/** What makes precise maps quicker to build. */
+export function buildCommands({ editor, viewport, context, say }: Workbench): readonly Command[] {
+  const chain = (keepsBend: boolean) => (): void => {
+    const [thing, another] = editor.selected();
+    if (another !== undefined || thing?.kind !== 'part' || thing.item.type !== 'ramp') {
+      say(COMMAND_TEXT.chainNeedsRamp);
+      return;
+    }
+    const { item } = thing;
+    const result = editor.change(STEPS.chain, (map) => chainRamp(map, item, keepsBend));
+    if (!result.ok) say(result.message);
+  };
+  const tool = (id: string) => (): void => context.useTool(viewport.tools.current.id === id ? undefined : id);
+  const newCorner = (): void => {
+    const result = cornerChoice(editor).add();
+    if (!result.ok) say(result.message);
+    else context.useTool(CORNER_TOOL);
+  };
+  const copies = (): void => {
+    const desk = copyDesk(editor);
+    if (desk.plan !== null) {
+      desk.set(null);
+      return;
+    }
+    // Along the view, the way things are duplicated.
+    const { up } = viewWays(viewport.camera);
+    const { axis, way } = mainWay(up);
+    const result = desk.open(axis, way[axis] < 0 ? -1 : 1);
+    if (result.ok) context.useTool();
+    else say(result.message);
+  };
+  return [
+    { id: 'chain', group: 'Change', does: 'Next ramp, right where this one ends', keys: [{ code: 'KeyN', shift: false }], run: chain(false) },
+    { id: 'chain-bend', group: 'Change', does: 'The same with the same bend', keys: [{ code: 'KeyN', shift: true }], run: chain(true) },
+    { id: 'copies', group: 'Change', does: 'Repeat it in a row, a circle or a spiral', keys: [{ code: 'KeyK' }], run: copies },
+    { id: 'corners', group: 'Change', does: 'Move the corners of a free shape, or stop', keys: [{ code: 'KeyC' }], run: tool(CORNER_TOOL) },
+    { id: 'corner-new', group: 'Change', does: 'New corner on a free shape', keys: [{ code: 'KeyV' }], run: newCorner },
+    { id: 'measure', group: 'Look around', does: 'Measure from one point to another, or stop', keys: [{ code: 'KeyT' }], run: tool(MEASURE_TOOL) },
+  ];
+}

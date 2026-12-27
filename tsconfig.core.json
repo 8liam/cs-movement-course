@@ -2,6 +2,6 @@
   // The headless half has to run in Node, so here there is no DOM to lean on.
   "extends": "./tsconfig.json",
   "compilerOptions": { "lib": ["ES2023"], "types": ["node"] },
-  "include": ["src/index.ts", "src/lib/editor/*.ts", "src/lib/map-store/*.ts", "src/board/*.ts"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": ["src/index.ts", "src/lib/editor/*.ts", "src/lib/map-store/*.ts", "src/board/*.ts", "src/check/**/*.ts"],
+  "exclude": ["src/**/*.test.ts", "src/check/browser-*.ts"]
 }

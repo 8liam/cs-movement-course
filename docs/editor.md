@@ -98,7 +98,7 @@ Everything that a hand can pull can be typed as well, on the right. Alt turns th
 | --- | --- | --- |
 | A ramp | Arrows for its length, fall, width, steepness and back. The dot at the end of the ridge bends it, the one on dashes tilts the end, and the arrow at the start turns it | |
 | The next ramp | | N, or Shift+N with the same bend |
-| A free shape | Corners, edges and sides, after the button Corners | C, V for a new corner, Del |
+| A block, a wedge or a free shape | Corners, edges and sides, after the button Corners | C, V for a new corner, Del |
 | A window | Dots on the hole. The one inside moves all of it | |
 | Rows and circles | The dot on the first copy pulls the step | K |
 | A distance | Click or drag from one point to another | G |
@@ -107,7 +107,11 @@ An arrow hides when it would point at the eye. The tilt of the end shows from th
 
 A pull stops where the format does, and the note says why: a sharp bend needs length, and a hole stays in its wall. The rules are those of `src/lib/room/ramp.ts`, asked by `ramp-numbers.ts`. A ramp that bends to the side players ride on is allowed, and the note warns.
 
-The next ramp begins where `layRamp` ends the one before it, runs the same way and goes on with its last fall. That is seldom a whole number after a bend, and the file keeps all digits of it.
+The next ramp begins where `layRamp` ends the one before it, runs the same way and goes on with its last fall. That is seldom a whole number after a bend, and the file keeps all digits of it. When the new ramp is not in view, the camera moves there without turning.
+
+A field shows as many decimals as fit. While it is used, and as its title, it shows the number as it is in the file. Looking at it changes nothing.
+
+The corner tool shows the corners of a block or a wedge too. The first change of one makes it a free shape, in the same step of undo. The button "Make it a free shape" does that without a change, for several at once. A block stays the same solid to the last bit. So does a wedge that is not turned or turned by quarters, but the order of its planes is another one, and so is the hash of the map. A wedge turned by anything else can differ in the last digits, below 0.00000000001 units, because the format sorts the corners of a free shape.
 
 Corners are numbered as they are in the file. A turned shape turns around the middle of its box, so `hull-shape.ts` shifts the numbers of all corners when one moves, and the others stay where they stand in the map.
 

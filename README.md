@@ -2,7 +2,7 @@
 
 Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
 
-**This is an early base and it is not on npm yet.** What works now: the command that makes a project, and maps as JSON files or written in TypeScript, played in the browser and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is a [map editor](docs/editor.md) for the browser, with the parts every map needs. Tools for ramps, rows and warnings are next, and there is no check yet. Both are in the [plan](docs/plan.md).
+**This is an early base and it is not on npm yet.** What works now: the command that makes a project, and maps as JSON files or written in TypeScript, played in the browser and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is a [map editor](docs/editor.md) for the browser: ramps that chain, rows and copies, corners, measuring, zones, stages and warnings. There is no check yet whether a person can finish a map. That is in the [plan](docs/plan.md).
 
 ## Try it
 

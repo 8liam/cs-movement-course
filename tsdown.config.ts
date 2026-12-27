@@ -3,13 +3,25 @@ import { defineConfig } from 'tsdown';
 const CSS_IMPORT = /^import ["'][^"']+\.css["'];\n/gm;
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', client: 'src/client/client.ts' },
+  entry: {
+    index: 'src/index.ts',
+    client: 'src/client/client.ts',
+    // The command and the plugin run in Node. What the plugin puts on a page are the three after it.
+    cli: 'src/cli/cli.ts',
+    vite: 'src/vite/vite.ts',
+    page: 'src/page/page.ts',
+    workshop: 'src/workshop/workshop.ts',
+    'editor-stub': 'src/workshop/editor-stub.ts',
+  },
   platform: 'neutral',
   target: 'es2023',
   dts: true,
   // Left as imports for the bundler of whoever uses the client.
-  deps: { neverBundle: [/\.css$/] },
-  copy: [{ from: 'src/client/client.css', to: 'dist/client' }],
+  deps: { neverBundle: [/\.css$/, /^node:/] },
+  copy: [
+    { from: 'src/client/client.css', to: 'dist/client' },
+    { from: 'src/workshop/workshop.css', to: 'dist/workshop' },
+  ],
   plugins: [
     {
       // TypeScript refuses a css import in a project without types for it, so the types go without.

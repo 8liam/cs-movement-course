@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, HULL_HALF_WIDTH, LADDER_SCALE_SPEED, PlayerController, cos, set, sin, vec3 } from '@unsurf/cs-movement';
+import { DEFAULT_SETTINGS, HULL_HALF_WIDTH, KZT_SETTINGS, PlayerController, cos, resetKztPrestrafe, set, sin, vec3 } from '@unsurf/cs-movement';
 import type { Settings, Vec3 } from '@unsurf/cs-movement';
 import { HALF_TURN } from '../geometry/geometry.config';
 import type { Box, Point } from '../geometry/geometry.types';
@@ -7,9 +7,7 @@ import { isFacing } from '../room/portal';
 import { HUB_ID } from '../room/room.config';
 import type { MovementSettings, RoomId, Spawn, ZoneKind } from '../room/room.types';
 import { JumpTracker } from './jump-tracker';
-import { KztPrestrafe } from './kzt-prestrafe';
-import { KZT_LADDER_SCALE } from './kzt-prestrafe.config';
-import { MIN_JUMP_DISTANCE, SPAWN_LIFT } from './sandbox.config';
+import { MIN_JUMP_DISTANCE, SPAWN_LIFT, STOCK_FEEL } from './sandbox.config';
 import { StartRules } from './start-rules';
 import type { Checkpoint, ResetReason, RunState, SandboxEvents } from './sandbox.types';
 
@@ -26,10 +24,8 @@ export function applyMovement(settings: Settings, movement: MovementSettings): v
   settings.autobhop = movement.autobhop;
   settings.bhopSpeedClamp = movement.bhopSpeedClamp;
   settings.noPrestrafe = movement.prestrafe !== 'free';
-  // KZTimer's prestrafe moves these two.
-  settings.runSpeed = DEFAULT_SETTINGS.runSpeed;
-  settings.crouchSpeed = DEFAULT_SETTINGS.crouchSpeed;
-  settings.ladderScaleSpeed = movement.prestrafe === 'kzt' ? KZT_LADDER_SCALE : LADDER_SCALE_SPEED;
+  const { kztPrestrafe, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } = movement.prestrafe === 'kzt' ? { ...STOCK_FEEL, ...KZT_SETTINGS } : STOCK_FEEL;
+  Object.assign(settings, { kztPrestrafe, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } satisfies Partial<Settings>);
   settings.stamina.enabled = movement.stamina;
 }
 
@@ -42,7 +38,6 @@ export class Sandbox {
   readonly settings: Settings;
   readonly run: RunState = { phase: 'idle', ...NEW_RUN };
   readonly jumps = new JumpTracker();
-  readonly prestrafe = new KztPrestrafe();
   private currentPlayer: PlayerController;
   private readonly startRules = new StartRules();
   private currentRoom: BuiltRoom;
@@ -209,7 +204,6 @@ export class Sandbox {
     }
     this.jumps.beforeTick(player);
     this.startRules.beforeTick(player, this.isAtStart());
-    if (this.movement.prestrafe === 'kzt') this.prestrafe.beforeTick(player, dt);
     player.tick(dt);
     this.startRules.afterTick(player, dt, this.isAtStart(), this.currentRoom.definition.prespeed);
     const landed = this.jumps.afterTick(player);
@@ -403,7 +397,7 @@ export class Sandbox {
     player.landPunch = 0;
     player.yaw = yaw;
     player.pitch = pitch;
-    this.prestrafe.reset(player);
+    resetKztPrestrafe(player.kztPrestrafe, yaw);
     this.events.onPlace?.({ yaw, pitch, isSpawn });
   }
 

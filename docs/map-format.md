@@ -38,7 +38,7 @@ The least size of anything is 0.01. That holds as well for what a part is cut in
 | `title` | 1 to 80 characters |
 | `mode` | `bhop`, `surf` or `kz`. Where it hangs in the hub, and what the editor offers first. It changes no physics |
 | `author` | Optional, at most 80 characters. Only shown |
-| `movement` | A preset: `bhop`, `surf`, `kz`, `kzt` or `stock`. Or an object with all of `airAccelerate`, `autobhop`, `bhopSpeedClamp`, `prestrafe`, `stamina`. `airAccelerate` goes from 0 to 10,000, `prestrafe` is `off`, `free` or `kzt`, the others are `true` or `false` |
+| `movement` | A preset: `bhop`, `surf`, `kz`, `kzt` or `stock`. Or an object with all of `airAccelerate`, `autobhop`, `bhopSpeedClamp`, `prestrafe`, `stamina`. `airAccelerate` goes from 0 to 10,000, `prestrafe` is `off`, `free` or `kzt`, the others are `true` or `false`. `kzt` is more than its name says: hops keep up to 380 u/s, ladders climb at 200, and the ground has the friction and acceleration of KZTimer servers |
 | `prespeed` | Optional. Most horizontal speed in the start zone, 1 to 3,500. The `surf` preset has 260 when this is left out, `null` turns it off |
 | `checkpoints` | Optional. Teleport checkpoints. On for `kz` and `kzt` when left out. In a map without them the keys for them do nothing |
 | `spawn` | Feet position, `yaw`, and an optional `pitch` |

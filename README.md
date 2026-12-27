@@ -119,7 +119,7 @@ A replay of another map or another version of the physics is an error. A run tha
 | `npm run typecheck` | TypeScript, and a second pass without DOM types for the code that has to run in Node |
 | `npm run lint` | oxlint with type information |
 | `npm test` | Unit tests, and scripted runs through the sample maps |
-| `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes. It uses the browsers that Playwright has installed, and says which ones it did not find |
+| `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes and random play. It uses the browsers that Playwright has installed. One that is missing is an error. `npm run browsers -- --browsers chromium,firefox` runs only those |
 | `npm run build` | The package, in `dist/` |
 
 `/leaks.html` in the playground rebuilds a map 200 times and says whether GPU memory grew.

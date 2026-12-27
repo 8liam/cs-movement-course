@@ -1,5 +1,7 @@
 export const BROWSERS = ['chromium', 'firefox', 'webkit'] as const;
 export const REFERENCE = 'node';
+/** Names the browsers to run, with commas between them. All of them when it is left out. */
+export const BROWSERS_FLAG = 'browsers';
 
 /** The page gets everything it checks as one script. */
 export const ENTRY = 'tools/browsers/page.ts';

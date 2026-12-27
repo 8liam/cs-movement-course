@@ -50,7 +50,7 @@ function check(): Record<string, unknown> {
     if (step % wholeMapEvery === 0) whole(step);
     else {
       const started = performance.now();
-      stage.setRoom(buildRoom(dragged(step), true), 'later');
+      stage.setRoom(buildRoom(dragged(step)), 'later');
       quickMs += performance.now() - started;
       draw();
       if (step % wholeMapEvery === 1) stage.bakeShadows();

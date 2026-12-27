@@ -62,7 +62,7 @@ const course = await startCourse({ rooms: [first], title: 'My map' });
 
 With one map the player starts in that map. With two or more there is a hub first, in the order you gave. `startCourse` gives back `openRoom(id)` and `dispose()`, or `null` on a device that can not play.
 
-Every map has a physics world of its own at the origin. The same inputs give the same run whether the map is alone or next to others. One thing differs: a map next to others has a doorway in its front wall, so a run that touches that wall can differ.
+Every map has a physics world of its own at the origin. A map is the same alone and next to others, and so is a run with the same inputs. Portals only stand in the hub. `H` or the menu leads back there.
 
 ## Work on it
 

@@ -26,7 +26,7 @@ function toBox(a: Point, b: Point): Box {
 }
 
 /** Runs the `build` of a definition and collects what it describes. */
-export function layOutRoom(definition: RoomDefinition, hasHub: boolean): RoomGeometry {
+export function layOutRoom(definition: RoomDefinition): RoomGeometry {
   const solids: SolidShape[] = [];
   const ladders: Box[] = [];
   const water: Box[] = [];
@@ -48,7 +48,6 @@ export function layOutRoom(definition: RoomDefinition, hasHub: boolean): RoomGeo
   };
 
   const builder: RoomBuilder = {
-    hasHub,
     box: (min, max, surface: Surface = 'block') => {
       solids.push({ points: boxCorners(toBox(min, max)), surface });
     },

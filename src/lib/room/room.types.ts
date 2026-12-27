@@ -119,9 +119,9 @@ export interface RoomDefinition {
   readonly id: RoomId;
   readonly title: string;
   /** What to do here, in one line. */
-  readonly goal: string;
+  readonly goal?: string;
   /** How to do it, one or two lines split on \n. Also shown inside the room. */
-  readonly hint: string;
+  readonly hint?: string;
   readonly settings: MovementSettings;
   readonly score: ScoreKind;
   /** Decides the wall of the hub its portal is on. */
@@ -157,8 +157,6 @@ export interface LabelOptions {
 }
 
 export interface RoomBuilder {
-  /** There is a hub to go back to. False for a map on its own. */
-  readonly hasHub: boolean;
   /** Axis-aligned solid from two opposite corners. */
   box(min: Point, max: Point, surface?: Surface): void;
   /** Convex solid spanned by its corners: ramps, wedges, roofs, columns. */

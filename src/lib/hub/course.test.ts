@@ -33,6 +33,11 @@ describe('courseRooms', () => {
     expect(room?.portals).toEqual([]);
   });
 
+  it('builds a map the same alone and beside others', () => {
+    const [alone] = buildMap(courseRooms([HOP_ROOM])).rooms;
+    expect(map.rooms.find(({ definition }) => definition === HOP_ROOM)).toEqual(alone);
+  });
+
   it('puts a hub in front of two, and leaves their order alone', () => {
     expect(courseRooms([SURF_ROOM, HOP_ROOM]).map(({ id }) => id)).toEqual([HUB_ID, SURF_ROOM.id, HOP_ROOM.id]);
   });

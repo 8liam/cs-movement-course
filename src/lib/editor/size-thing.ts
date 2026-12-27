@@ -117,9 +117,21 @@ export function sizeThing(thing: Thing, face: BoxFace, by: number): Thing | null
   return null;
 }
 
-/** The box whose sides can be pulled, before it is turned, and its turn. Null for what is not given as a box. */
+/** The box whose sides can be pulled, before it is turned, and its turn. Null for what has no sides like that. */
 export function boxOf(thing: Thing): { readonly box: Box; readonly yaw: number } | null {
   if (thing.kind === 'zone') return { box: thing.item, yaw: 0 };
-  if (thing.kind !== 'part' || !('min' in thing.item)) return null;
-  return { box: thing.item, yaw: thing.item.yaw ?? 0 };
+  if (thing.kind !== 'part') return null;
+  const { item } = thing;
+  switch (item.type) {
+    case 'ramp':
+      return null;
+    case 'column': {
+      const { at: [x, y, z], radius, height, yaw = 0 } = item;
+      return { box: { min: [x - radius, y, z - radius], max: [x + radius, y + height, z + radius] }, yaw };
+    }
+    case 'hull':
+      return { box: boundsOf(item.points), yaw: item.yaw ?? 0 };
+    default:
+      return { box: item, yaw: item.yaw ?? 0 };
+  }
 }

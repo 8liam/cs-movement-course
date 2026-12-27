@@ -8,7 +8,7 @@ import { RunPanel } from '../../components/run-panel/run-panel.component';
 import { RUN_TEXT, copied, meaning, unkept, unknownMap, watching } from '../../components/run-panel/run-panel.config';
 import { SettingsPanel } from '../../components/settings-panel/settings-panel.component';
 import { el } from '../../utils/dom';
-import { count, score } from '../../utils/format';
+import { score } from '../../utils/format';
 import { HUB_KEY } from '../hub/hub.config';
 import { KeyState } from '../input/key-state';
 import { MouseLook } from '../input/mouse-look';
@@ -39,6 +39,7 @@ import type { PersonalSettings, RoomBest } from '../storage/storage';
 import { aimView, startView } from './aim-view';
 import { REVOKE_MS, RUN_IN_ADDRESS, fileNameOf } from './game.config';
 import { RoomPreviews } from './room-previews';
+import { describeMovement, describeScore } from './run-text';
 import { RunShelf, readRun } from './run-shelf';
 import type { KeptRun } from './run-shelf';
 import { Watch } from './watch';
@@ -58,16 +59,6 @@ function errorName(error: unknown): string {
 
 function lockFailure(error: unknown): 'busy' | 'refused' {
   return errorName(error) === 'WrongDocumentError' ? 'refused' : 'busy';
-}
-
-function describeMovement(movement: MovementSettings): string {
-  return [
-    `air accelerate ${movement.airAccelerate}`,
-    `auto bhop ${movement.autobhop ? 'on' : 'off'}`,
-    `takeoff clamp ${movement.bhopSpeedClamp ? '286' : movement.prestrafe === 'kzt' ? '380' : 'off'}`,
-    `prestrafe ${movement.prestrafe}`,
-    `stamina ${movement.stamina ? 'on' : 'off'}`,
-  ].join('\n');
 }
 
 function problemOf(error: unknown): string {
@@ -443,18 +434,14 @@ export class Game {
   }
 
   private keepScore(event: ScoreEvent): void {
-    const { value, teleports, falls } = event;
     const { room } = this.sandbox;
-    const { score: kind, checkpoints } = room.definition;
+    const { score: kind } = room.definition;
     const isBest = this.override === null && keepBest(this.saved, this.hashOf(room), kind, event);
     if (isBest) {
       storeSaved(this.saved);
       this.hud.showBest(room.definition, this.bestOf(room));
     }
-    const parts = [score(value, kind)];
-    if (falls > 0) parts.push(count(falls, 'FALL'));
-    if (teleports > 0) parts.push(count(teleports, 'TELEPORT'));
-    else if (checkpoints === true) parts.push('PRO RUN');
+    const parts = describeScore(event, room.definition);
     if (isBest) parts.push('NEW BEST');
     this.hud.announce(parts.join('  '));
   }

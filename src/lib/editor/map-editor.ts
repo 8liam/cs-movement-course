@@ -24,11 +24,11 @@ export interface Drag {
    * Shows the map as it would be now, made out of the map from before the drag. False when that is no map
    * that can be saved: then the last one that was stays.
    */
-  update(edit: (start: MapFile) => MapFile): boolean;
+  readonly update: (edit: (start: MapFile) => MapFile) => boolean;
   /** The map from before the drag. */
   readonly start: MapFile;
-  end(): void;
-  cancel(): void;
+  readonly end: () => void;
+  readonly cancel: () => void;
 }
 
 const NOTHING: ReadonlySet<ThingKey> = new Set();

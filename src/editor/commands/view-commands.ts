@@ -28,7 +28,7 @@ export function viewCommands({ editor, viewport, save, play, say, showHelp }: Wo
     { id: 'view-side', group: 'Look around', does: 'From the side', keys: [{ code: 'Digit4' }], run: () => viewport.setMode('side') },
     { id: 'focus', group: 'Look around', does: 'Look at the selection, or at everything', keys: [{ code: 'KeyF' }], run: () => viewport.focus() },
 
-    { id: 'zones', group: 'Look around', does: 'Hide zones and names, or show them again', keys: [{ code: 'KeyN' }], run: () => viewport.switchZones() },
+    { id: 'zones', group: 'Look around', does: 'Hide zones and names, or show them again', keys: [{ code: 'KeyZ', shift: true }], run: () => viewport.switchZones() },
 
     { id: 'grid-smaller', group: 'Grid', does: 'Smaller steps', keys: [{ code: 'BracketLeft' }], repeats: true, run: () => editor.stepGrid(-1) },
     { id: 'grid-larger', group: 'Grid', does: 'Larger steps', keys: [{ code: 'BracketRight' }], repeats: true, run: () => editor.stepGrid(1) },

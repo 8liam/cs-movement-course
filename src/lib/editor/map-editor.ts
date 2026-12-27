@@ -25,6 +25,8 @@ export interface Drag {
    * that can be saved: then the last one that was stays.
    */
   readonly update: (edit: (start: MapFile) => MapFile) => boolean;
+  /** Why the last `update` was no map that can be saved, for people. Null when it was one. */
+  readonly problem: string | null;
   /** The map from before the drag. */
   readonly start: MapFile;
   readonly end: () => void;
@@ -133,12 +135,17 @@ export class MapEditor {
     const start = this.now;
     this.dragStart = start;
     const isOn = (): boolean => this.dragStart === start;
+    let problem: string | null = null;
     return {
       start: start.map,
+      get problem() {
+        return problem;
+      },
       update: (edit) => {
         if (!isOn()) return false;
         const map = edit(start.map);
-        if (map !== start.map && findProblem(start.map, map) !== null) return false;
+        problem = map === start.map ? null : findProblem(start.map, map);
+        if (problem !== null) return false;
         const before = this.now;
         this.now = { ...start, map, label };
         this.tell({ map: before.map !== map, selection: false, setting: false });

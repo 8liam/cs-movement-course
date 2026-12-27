@@ -34,8 +34,10 @@ export class ToolBox {
     const next = id === undefined ? this.tools[0] : this.tools.find((tool) => tool.id === id);
     if (next === undefined) return false;
     if (next !== this.inUse) {
-      this.inUse.stop?.();
+      const last = this.inUse;
       this.inUse = next;
+      last.stop?.();
+      next.start?.();
       this.context.redraw();
     }
     return true;

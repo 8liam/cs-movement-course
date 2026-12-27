@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import type { Browser, Locator, Page } from 'playwright-core';
 import { z } from 'zod';
-import { PAGE_TIMEOUT, SIZES } from './editor-tour.config.ts';
+import { GRIP, PAGE_TIMEOUT, SIZES } from './editor-tour.config.ts';
 
 /** One browser, and what it goes through. */
 export interface Tour {
@@ -109,6 +109,41 @@ export class Hands {
       const { left, top } = viewport.root.getBoundingClientRect();
       return { x: x + left, y: y + top };
     })()`));
+  }
+
+  /** A pixel where a handle of what is selected is the one that a click gets, found the way an eye finds it. */
+  async grip(id: string): Promise<{ readonly x: number; readonly y: number }> {
+    const found: unknown = await this.page.evaluate(`(() => {
+      const { viewport } = window.editor.workspace;
+      const handles = viewport.tools.handles();
+      const handle = handles.find((entry) => entry.id === ${JSON.stringify(id)});
+      if (handle === undefined) return null;
+      const { left, top } = viewport.root.getBoundingClientRect();
+      const { width, height } = viewport.camera.size;
+      const reach = ${GRIP.reach};
+      let best = null;
+      for (let y = 0; y < height; y += ${GRIP.step}) {
+        for (let x = 0; x < width; x += ${GRIP.step}) {
+          const gap = handle.distance({ x, y });
+          if (gap > reach || (best !== null && gap >= best.gap)) continue;
+          if (handles.some((other) => other !== handle && other.rank >= handle.rank && other.distance({ x, y }) <= reach)) continue;
+          best = { x: x + left, y: y + top, gap };
+        }
+      }
+      return best;
+    })()`);
+    assert.ok(found, `The handle ${id} can not be reached.`);
+    return spotSchema.parse(found);
+  }
+
+  /** Pulls a handle by so many pixels, with a picture on the way. */
+  async pullHandle(id: string, dx: number, dy: number, picture: string): Promise<void> {
+    const { x, y } = await this.grip(id);
+    await this.page.mouse.move(x, y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(x + dx, y + dy, { steps: 12 });
+    await this.shot(picture);
+    await this.page.mouse.up();
   }
 
   async player(): Promise<z.infer<typeof placeSchema>> {

@@ -8,13 +8,20 @@ import { seededRandom } from '../testing/fuzz';
 import { mapWith } from '../testing/map-files';
 import { boundsOfAll } from './bounds';
 import { addItems, copyItems, duplicateItems, removeItems, reorderItem } from './commands';
+import { copyDesk } from './copy-plan';
+import { cornerChoice } from './corner-choice';
 import type { Axis, Edit, Refusal, Thing } from './editor.types';
 import { fieldsOf, readField, writeField } from './fields';
+import { WHOLE_HOLE, pullHole } from './hole-shape';
+import { moveCorners } from './hull-shape';
+import { lineUp, spreadOut } from './line-up';
 import { MapEditor } from './map-editor';
 import { mirrorThing } from './mirror-thing';
 import { moveThing } from './move-thing';
 import { newItem } from './new-items';
 import { NEW_KINDS } from './new-items.config';
+import { chainRamp, fitRamp, withRampNumber } from './ramp-numbers';
+import { RAMP_KEYS } from './ramp-numbers.config';
 import { sizeThing } from './size-thing';
 import { thingsOf, withThings } from './things';
 import { pivotOf, turnThing } from './turn-thing';
@@ -22,6 +29,8 @@ import { readClipboard, writeClipboard } from './clipboard';
 
 const STEPS = 150;
 const SEEDS = [1, 2, 3, 4] as const;
+/** Milliseconds. Copies of copies make large maps, and the machines of GitHub take three times as long as a laptop. */
+const TIMEOUT = 30_000;
 /** Fine ones, odd ones, and what nobody should type. */
 const NUMBERS = [0, 1, -1, 0.125, 16, 45, 90, 128, -127.3, 359.999, 1e-9, 4000, 65_535, 65_536, -70_000, 1e9, -1e300, NaN, Infinity] as const;
 
@@ -51,6 +60,12 @@ class WildHand {
       () => editor.change('paste', (map) => pasted(map, editor.selection)),
       () => editor.change('order', (map) => ({ map: reorderItem(map, this.oneOf(keys), this.oneOf([-1, 1])) })),
       () => this.below(3) === 0 && editor.change('delete', (map) => removeItems(map, editor.selection)),
+      () => this.pullNumber(),
+      () => this.pullShape(),
+      () => editor.change('next', (map) => nextRamp(map, editor.selected(), this.random() < 0.5)),
+      () => this.repeat(),
+      () => editor.change('line up', (map) => ({ map: lineUp(map, editor.movable(), this.oneOf<Axis>([0, 1, 2]), this.oneOf(['min', 'middle', 'max'])) })),
+      () => editor.change('spread', (map) => ({ map: spreadOut(map, editor.movable(), this.oneOf<Axis>([0, 1, 2])) })),
       () => editor.undo(),
       () => editor.redo(),
     ];
@@ -85,6 +100,39 @@ class WildHand {
     else drag.end();
   }
 
+  /** Any number of a ramp, as its handles do it. */
+  private pullNumber(): void {
+    this.pull((thing, far) => {
+      if (thing.kind !== 'part' || thing.item.type !== 'ramp') return thing;
+      const key = this.oneOf(RAMP_KEYS);
+      return { kind: 'part', item: withRampNumber(thing.item, key, fitRamp(thing.item, key, far, this.oneOf([null, 16])).value) };
+    });
+  }
+
+  /** Corners of a free shape, and the hole of a window. */
+  private pullShape(): void {
+    const { editor } = this;
+    const choice = cornerChoice(editor);
+    const { part } = choice;
+    if (part !== null) {
+      choice.choose([this.below(part.points.length)]);
+      this.oneOf([() => choice.add(), () => choice.remove(), () => undefined])();
+    }
+    this.pull((thing, far) => {
+      if (thing.kind !== 'part') return thing;
+      const { item } = thing;
+      if (item.type === 'hull') return { kind: 'part', item: moveCorners(item, new Set([this.below(item.points.length)]), [far, this.far(), 0]) };
+      if (item.type === 'window') return { kind: 'part', item: pullHole(item, this.oneOf([[-1, 0], [1, 1], WHOLE_HOLE]), [far, this.far()], this.oneOf([null, 16]), 1) };
+      return thing;
+    });
+  }
+
+  private repeat(): void {
+    const desk = copyDesk(this.editor);
+    desk.set({ count: this.below(4), by: [this.far(), 0, this.far()], turn: this.oneOf([0, 15, 90]), isRound: this.random() < 0.5 });
+    desk.apply();
+  }
+
   /** Types something into any field of one thing. */
   private type(): void {
     const [thing] = this.editor.selected();
@@ -98,6 +146,10 @@ class WildHand {
 
 function placed(map: MapFile, kind: (typeof NEW_KINDS)[number], at: Point, grid: number): Edit | Refusal {
   return addItems(map, newItem(map, kind, { at, normal: [0, 1, 0], yaw: 30 }, grid));
+}
+
+function nextRamp(map: MapFile, [thing]: readonly Thing[], keepsBend: boolean): Edit | Refusal {
+  return thing?.kind === 'part' && thing.item.type === 'ramp' ? chainRamp(map, thing.item, keepsBend) : { message: 'Not a ramp.' };
 }
 
 function pasted(map: MapFile, keys: ReadonlySet<string>): Edit | Refusal {
@@ -121,4 +173,4 @@ it.each(SEEDS)('never holds a map that can not be saved and read again, whatever
   }
   // Or else nothing was tried.
   expect(changes).toBeGreaterThan(STEPS / 4);
-});
+}, TIMEOUT);

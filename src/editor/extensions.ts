@@ -1,11 +1,18 @@
 import { BASE_LAYERS } from '../lib/editor-view/base-layers';
+import { copyHandles, copyLayer } from '../lib/editor-view/copy-preview';
+import { cornerTool } from '../lib/editor-view/corner-tool';
+import { holeHandles } from '../lib/editor-view/hole-handles';
+import { measureTool } from '../lib/editor-view/measure-tool';
 import { moveHandles } from '../lib/editor-view/move-handles';
+import { rampHandles } from '../lib/editor-view/ramp-handles';
 import { selectTool } from '../lib/editor-view/select-tool';
 import { sizeHandles } from '../lib/editor-view/size-handles';
 import { textTool } from '../lib/editor-view/text-tool';
 import { turnHandles } from '../lib/editor-view/turn-handles';
 import { warningLayer } from '../lib/editor-view/warning-layer';
 import { zoneTools } from '../lib/editor-view/zone-tool';
+import { copyPanel, cornerPanel, lineUpPanel } from './build-panels';
+import { buildCommands } from './commands/build-commands';
 import { changeCommands } from './commands/change-commands';
 import { drawCommands } from './commands/draw-commands';
 import { viewCommands } from './commands/view-commands';
@@ -17,9 +24,9 @@ import { PANELS } from './panels';
  * command or a panel, write it in a file of its own and put it in here. See docs/editor.md.
  */
 export const EXTENSIONS: EditorExtensions = {
-  tools: [selectTool, ...zoneTools, textTool],
-  handles: [moveHandles, sizeHandles, turnHandles],
-  layers: [...BASE_LAYERS, warningLayer],
-  commands: [viewCommands, changeCommands, drawCommands],
-  panels: PANELS,
+  tools: [selectTool, cornerTool, measureTool, ...zoneTools, textTool],
+  handles: [moveHandles, sizeHandles, turnHandles, rampHandles, holeHandles, copyHandles],
+  layers: [...BASE_LAYERS, warningLayer, copyLayer],
+  commands: [viewCommands, changeCommands, buildCommands, drawCommands],
+  panels: [...PANELS, copyPanel, lineUpPanel, cornerPanel],
 };

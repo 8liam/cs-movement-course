@@ -2,23 +2,14 @@ import type { Point } from '../lib/geometry/geometry.types';
 import { boundsOf } from '../lib/geometry/convex';
 import { boundsOfAll } from '../lib/editor/bounds';
 import { readClipboard, writeClipboard } from '../lib/editor/clipboard';
-import { addItems, copyItems, countItems, removeItems } from '../lib/editor/commands';
+import { addItems, copyItems, countItems, removeItems, thingsIn } from '../lib/editor/commands';
 import type { Items } from '../lib/editor/commands';
 import { EDITOR_TEXT } from '../lib/editor/editor.config';
-import type { Thing } from '../lib/editor/editor.types';
 import { minus, snap } from '../lib/editor/exact';
 import type { Landing } from '../lib/editor/new-items';
 import { COMMAND_TEXT, STEPS } from './commands/commands.config';
 import type { Workbench } from './extensions.types';
 import { typingIn } from './keyboard';
-
-function thingsIn({ parts, zones, signs }: Items): Thing[] {
-  return [
-    ...parts.map((item): Thing => ({ kind: 'part', item })),
-    ...zones.map((item): Thing => ({ kind: 'zone', item })),
-    ...signs.map((item): Thing => ({ kind: 'sign', item })),
-  ];
-}
 
 /** From where things were copied to where they land, in whole steps of the grid across, and flush on top. */
 export function wayTo(items: Items, { at }: Landing, grid: number): Point {

@@ -44,6 +44,36 @@ describe.each(CAMERA_MODES)('the %s camera', (mode) => {
     }
   });
 
+  it('moves only for what is not in view, and never turns', () => {
+    const camera = cameraIn(mode);
+    const box = { min: [900, 0, 4000], max: [1500, 40, 5000] } as const;
+    const { yaw, pitch } = camera;
+    expect(camera.shows(box)).toBe(false);
+    camera.reveal(box, asWanted);
+    expect(camera.shows(box)).toBe(true);
+    expect([camera.yaw, camera.pitch]).toEqual([yaw, pitch]);
+    const { state } = camera;
+    camera.reveal(box, asWanted);
+    expect(camera.state).toEqual(state);
+  });
+
+  it('moves when something hides what is in the picture', () => {
+    const camera = cameraIn(mode);
+    const box = { min: [900, 0, -5000], max: [1500, 40, -4000] } as const;
+    camera.reveal(box, asWanted);
+    const { state } = camera;
+    camera.reveal(box, (middle, wanted) => add(scale(middle, 0.05), scale(wanted, 0.95)));
+    if (mode === 'free') expect(camera.state).not.toEqual(state);
+    else expect(camera.state).toEqual(state);
+  });
+
+  it('goes behind a wall that is too close to see all of something', () => {
+    const camera = cameraIn(mode);
+    const box = { min: [900, 0, -5000], max: [1500, 40, -4000] } as const;
+    camera.reveal(box, (middle) => middle);
+    expect(camera.shows(box)).toBe(true);
+  });
+
   it('comes back to where it was', () => {
     const camera = cameraIn(mode);
     const { state } = camera;

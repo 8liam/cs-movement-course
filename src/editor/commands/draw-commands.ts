@@ -6,7 +6,7 @@ import type { Workbench } from '../extensions.types';
 export function drawCommands({ editor, context }: Workbench): readonly Command[] {
   return [
     {
-      id: 'draw-zone', group: 'Change', does: 'Draw a stage, or the start or the finish when there is none', keys: [{ code: 'KeyZ' }],
+      id: 'draw-zone', group: 'Change', does: 'Draw a stage, or the start or the finish when there is none', keys: [{ code: 'KeyZ', shift: false }],
       run: () => {
         const there = new Set(editor.map.zones.map(({ type }) => type));
         context.useTool(ZONE_TOOL + (there.has('start') ? (there.has('finish') ? 'stage' : 'finish') : 'start'));

@@ -10,7 +10,7 @@ import { stageOf } from '../../../lib/editor/stages';
 import { keyOf, nameOf, withThings } from '../../../lib/editor/things';
 import { el } from '../../../utils/dom';
 import { Form } from '../field/form.component';
-import { INSPECTOR_ACTIONS, INSPECTOR_TEXT, MOVE_BY, PLAY_STAGE, STAGE_ACTIONS } from './inspector.config';
+import { FREE_SHAPE, INSPECTOR_ACTIONS, INSPECTOR_TEXT, MOVE_BY, PLAY_STAGE, STAGE_ACTIONS } from './inspector.config';
 
 export interface InspectorHandlers {
   readonly onNote: (note: string | null) => void;
@@ -33,13 +33,15 @@ export class Inspector {
   private readonly form: Form;
   private readonly play: HTMLElement;
   private readonly order: HTMLElement;
+  private readonly freeShape: HTMLElement;
 
   constructor(editor: MapEditor, { onNote, buttonFor }: InspectorHandlers) {
     this.editor = editor;
     this.form = new Form({ onChange: (path, value) => this.change(path, value), stepOf: () => editor.grid, onNote });
     this.play = el('div', 'ed-actions', buttonFor(PLAY_STAGE.command, PLAY_STAGE.name));
     this.order = el('div', 'ed-actions', ...STAGE_ACTIONS.map(({ command, name }) => buttonFor(command, name)));
-    this.root = el('section', 'ed-panel ed-inspector', this.title, this.hint, this.form.root, this.play, this.order, el('div', 'ed-actions', ...INSPECTOR_ACTIONS.map(({ command, name }) => buttonFor(command, name))));
+    this.freeShape = el('div', 'ed-actions', buttonFor(FREE_SHAPE.command, FREE_SHAPE.name));
+    this.root = el('section', 'ed-panel ed-inspector', this.title, this.hint, this.form.root, this.play, this.order, this.freeShape, el('div', 'ed-actions', ...INSPECTOR_ACTIONS.map(({ command, name }) => buttonFor(command, name))));
     this.root.setAttribute('aria-label', INSPECTOR_TEXT.title);
   }
 
@@ -55,6 +57,7 @@ export class Inspector {
     this.hint.hidden = isOne;
     this.play.hidden = stageOf(things) === null;
     this.order.hidden = !(isOne && first.kind === 'zone' && first.item.type === 'stage');
+    this.freeShape.hidden = !things.every((thing) => thing.kind === 'part' && (thing.item.type === 'block' || thing.item.type === 'wedge'));
     this.form.show([...fields, MOVE_BY], (path) => (path.startsWith(`${MOVE_BY.path}.`) ? undefined : sharedValue(things, path)), [...this.editor.selection].join(' '));
   }
 

@@ -461,6 +461,31 @@
     border-left-width: 3px;
   }
 
+  /*
+   * A long number gets the room it needs while it is used. The label gives way and not the line, so that every
+   * field stays under the pointer that clicked it.
+   */
+  .ed-field-numbers:has(.is-long:focus) .ed-label {
+    display: none;
+  }
+
+  .ed-field-numbers:has(.is-long:focus) .ed-controls {
+    grid-column: 1 / -1;
+  }
+
+  .ed-field-numbers:has(.is-long:focus) .ed-input {
+    flex: 0 0 46px;
+    padding-inline: 3px;
+  }
+
+  .ed-field-numbers .ed-input.is-long:focus {
+    flex: 1;
+  }
+
+  .ed-field-number .ed-input.is-long:not(:last-child):focus {
+    flex: 0 0 100%;
+  }
+
   .ed-input[data-axis='X'],
   .ed-input[data-axis='Across'] {
     border-left-color: rgb(205 50 52 / 0.75);
@@ -491,6 +516,21 @@
     flex-wrap: wrap;
     gap: 6px;
     margin-top: 12px;
+  }
+
+  .ed-line-up {
+    display: grid;
+    grid-template-columns: 14px repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    align-items: center;
+  }
+
+  .ed-line-up + .ed-line-up {
+    margin-top: 4px;
+  }
+
+  .ed-line-up .ed-button {
+    padding-inline: 2px;
   }
 
   /* -- Boxes under the buttons at the top -- */

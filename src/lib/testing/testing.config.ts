@@ -25,3 +25,6 @@ export const ATTEMPT_SECONDS = 2.5;
 export const LATE_TUCK = 0.5;
 /** The feet count as standing on a ledge from this far over or under its top. */
 export const LANDED_WITHIN = 3;
+
+/** The picture of the editor in a window of 1440 by 860. */
+export const EDITOR_CANVAS = { width: 915, height: 784 } as const;

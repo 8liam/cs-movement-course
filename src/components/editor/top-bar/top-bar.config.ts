@@ -14,7 +14,7 @@ export const TOP_TEXT = {
   playHere: 'From here',
   playHereNote: 'Play from where the camera is (Shift P)',
   zones: 'Zones',
-  zonesNote: 'Show zones and names (N)',
+  zonesNote: 'Show zones and names (Shift Z)',
   help: 'Keys',
   save: 'Save now',
 } as const;

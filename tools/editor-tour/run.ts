@@ -1,7 +1,7 @@
 /**
  * Uses the editor as a person would, with the mouse and the keyboard of a real browser: builds a small
  * course, saves it, loads the page again, plays it, goes through everything that can go wrong with files, and
- * makes three more maps from nothing. In Chromium, Firefox and WebKit, or those named after `--browsers`.
+ * makes three more maps from nothing, and builds what has to be exact. In Chromium, Firefox and WebKit, or those named after `--browsers`.
  * Takes pictures on the way. The page is only read, never told what to do.
  */
 import assert from 'node:assert/strict';
@@ -19,6 +19,7 @@ import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, HOPS, JUMP_AT, HOP_X, LOCK_SPOT
 import { fromNothing } from './from-nothing.ts';
 import { Hands, part } from './hands.ts';
 import type { Tour } from './hands.ts';
+import { precise } from './precise.ts';
 
 const args = process.argv.slice(2);
 const hasFolder = args[0] !== undefined && !args[0].startsWith('--');
@@ -329,6 +330,7 @@ async function everything(tour: Tour): Promise<void> {
   await course(tour);
   await files(tour);
   await fromNothing(tour);
+  await precise(tour);
 }
 
 async function inBrowser(name: BrowserName, url: string, work: (tour: Tour) => Promise<void>): Promise<void> {

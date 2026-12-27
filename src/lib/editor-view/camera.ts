@@ -5,7 +5,7 @@ import type { Ray } from '../editor/pick';
 import { clamp } from '../../utils/clamp';
 import { FOV_ASPECT } from '../render/render.config';
 import type { View } from '../render/stage.types';
-import { DOLLY, EDITOR_FOV, FIRST_LOOK, FLAT_HEIGHT, FOCUS_ROOM, FLY_SPEED, LOOK_SPEED, MOST_PITCH } from './camera.config';
+import { DOLLY, EDITOR_FOV, FIRST_LOOK, FLAT_HEIGHT, FOCUS_ROOM, FLY_SPEED, IN_VIEW, LOOK_SPEED, MOST_PITCH } from './camera.config';
 
 /** free flies. The others look along one axis, without perspective. */
 export const CAMERA_MODES = ['free', 'top', 'front', 'side'] as const;
@@ -209,6 +209,31 @@ export class EditorCamera {
     }
     const size = Math.max(high, across / aspect, FOCUS_ROOM.least / 2);
     this.at = inSight(middle, subtract(middle, scale(ahead, (size / this.slope()) * FOCUS_ROOM.free + reach(ahead))));
+  }
+
+  /** Is all of something in the picture, and large enough to work on? What is in front of it does not count. */
+  shows(box: Box): boolean {
+    const spots = boxCorners(box).map((corner) => this.project(corner));
+    const seen = spots.filter((spot) => spot !== null);
+    if (seen.length < spots.length) return false;
+    const [xs, ys] = [seen.map(({ x }) => x), seen.map(({ y }) => y)];
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const { edge, least } = IN_VIEW;
+    const isInside = left >= edge && top >= edge && right <= this.width - edge && bottom <= this.height - edge;
+    return isInside && Math.max((right - left) / this.width, (bottom - top) / this.height) >= least;
+  }
+
+  /**
+   * Moves, without turning, so that all of something is in the picture. It stays when that is so already and
+   * nothing hides the middle of it.
+   * Where `inSight` keeps it too close to see all of it, it goes behind what is in the way.
+   */
+  reveal(box: Box, inSight: (middle: Point, wanted: Point) => Point): void {
+    const middle = scale(add(box.min, box.max), 0.5);
+    const isHidden = !this.isFlat && length(subtract(inSight(middle, this.at), this.at)) > NEAR;
+    if (!isHidden && this.shows(box)) return;
+    this.focus(box, inSight);
+    if (!this.shows(box)) this.focus(box, (_, wanted) => wanted);
   }
 
   /** The line of sight through a pixel. */

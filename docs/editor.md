@@ -32,51 +32,53 @@ Everything is a list in [`src/editor/extensions.ts`](../src/editor/extensions.ts
 
 | To add | Write a | For example |
 | --- | --- | --- |
-| Something to grab on what is selected | `HandleSource` | The length and the bend of a ramp, the corners of a free shape |
-| Another use of the mouse | `ToolFactory` | Drawing the box of a zone (`zone-tool.ts`), measuring |
-| Something always drawn over the map | `Layer` | Marks on what has a warning (`warning-layer.ts`) |
-| Something with a key or a button | `Command` | Rows and copies |
-| Something on the page | `PanelSource` | The list of maps, the stages (`panels.ts`) |
+| Something to grab on what is selected | `HandleSource` | `ramp-handles.ts`, `hole-handles.ts` |
+| Another use of the mouse | `ToolFactory` | `measure-tool.ts`, `corner-tool.ts`, `zone-tool.ts` |
+| Something always drawn over the map | `Layer` | `copy-preview.ts`, `warning-layer.ts` |
+| Something with a key or a button | `Command` | The next ramp |
+| Something on the page | `PanelSource` | The list of maps, the stages (`panels.ts`), rows and copies (`build-panels.ts`) |
 
-A command is in the help by itself. A tool is taken in hand with `viewport.tools.use(id)`, and `use()` goes back to selecting. One with `isInBar: false` has no button at the top, because something else starts it.
+A command is in the help by itself. A tool is taken in hand with `useTool(id)` of the `ToolContext`, and `useTool()` goes back to selecting. A tool may have `start` and `stop` for when it is taken and put away. A panel with the place `above` stands over the fields of what is selected. One with `isInBar: false` has no button at the top, because something else starts it.
 
-This handle pulls the length of a ramp:
+A handle can have a `label`, one or two words beside the pointer that rests on it. While it is pulled, `note` says what the number is now, on as many lines as it needs. When `update` of a drag gives false, `drag.problem` says why.
+
+This handle pulls the height of a column:
 
 ```ts
-import { add, scale } from '../geometry/vector';
+import type { Point } from '../geometry/geometry.types';
+import { plusPoint, slide } from '../editor/exact';
 import { withThings } from '../editor/things';
-import { snap } from '../editor/exact';
-import { aheadOf } from '../editor/new-items';
 import { gapBetween } from './handle-shapes';
 import { alongAxis } from './moving';
 import type { HandleSource } from './tool.types';
 import { COLOURS } from './view.config';
 
-export const rampLength: HandleSource = (context) => {
+const UP: Point = [0, 1, 0];
+
+export const columnHeight: HandleSource = (context) => {
   const { editor, camera, gridFor } = context;
   const [thing, another] = editor.movable();
-  if (another !== undefined || thing?.kind !== 'part' || thing.item.type !== 'ramp') return [];
+  if (another !== undefined || thing?.kind !== 'part' || thing.item.type !== 'column') return [];
   const { item } = thing;
-  const ahead = aheadOf(item.yaw ?? 0);
-  const end = add(item.at, scale(ahead, item.length));
-  const spot = camera.project(end);
+  const top = plusPoint(item.at, [0, item.height, 0]);
+  const spot = camera.project(top);
   if (spot === null) return [];
   return [{
-    id: 'ramp-length',
-    name: 'Pull the length',
+    id: 'column-height',
+    name: 'Pull the height',
+    label: 'Height',
     rank: 5,
     distance: (pointer) => gapBetween(pointer, spot),
-    draw: (pen, isHot) => pen.dot(spot, 5, COLOURS.selected, isHot),
+    draw: (pen, isHot) => pen.dot(spot, 5, COLOURS.shape, isHot),
     grab: (from) => {
-      const drag = editor.startDrag('Length');
-      const pulled = alongAxis(from, end, ahead);
+      const drag = editor.startDrag('Height');
+      const pulled = alongAxis(from, top, UP);
       return {
         move: (pointer) => {
           const by = pulled(pointer);
           if (by === null) return;
-          const wanted = item.length + by[0] * ahead[0] + by[2] * ahead[2];
-          const length = snap(wanted, gridFor(pointer) ?? 0.001);
-          drag.update((map) => withThings(map, [{ kind: 'part', item: { ...item, length } }]));
+          const height = item.height + slide(top[1], by[1], gridFor(pointer));
+          drag.update((map) => withThings(map, [{ kind: 'part', item: { ...item, height } }]));
         },
         end: drag.end,
         cancel: drag.cancel,
@@ -88,13 +90,42 @@ export const rampLength: HandleSource = (context) => {
 
 New fields of the format need a line in `fields.config.ts`. A test fails when one is missing.
 
+## Exact parts
+
+Everything that a hand can pull can be typed as well, on the right. Alt turns the grid off while pulling.
+
+| For | With the mouse | Key |
+| --- | --- | --- |
+| A ramp | Arrows for its length, fall, width, steepness and back. The dot at the end of the ridge bends it, the one on dashes tilts the end, and the arrow at the start turns it | |
+| The next ramp | | N, or Shift+N with the same bend |
+| A block, a wedge or a free shape | Corners, edges and sides, after the button Corners | C, V for a new corner, Del |
+| A window | Dots on the hole. The one inside moves all of it | |
+| Rows and circles | The dot on the first copy pulls the step | K |
+| A distance | Click or drag from one point to another | G |
+
+An arrow hides when it would point at the eye. The tilt of the end shows from the side, the bend and the direction from above.
+
+A pull stops where the format does, and the note says why: a sharp bend needs length, and a hole stays in its wall. The rules are those of `src/lib/room/ramp.ts`, asked by `ramp-numbers.ts`. A ramp that bends to the side players ride on is allowed, and the note warns.
+
+The next ramp begins where `layRamp` ends the one before it, runs the same way and goes on with its last fall. That is seldom a whole number after a bend, and the file keeps all digits of it. When the new ramp is not in view, the camera moves there without turning.
+
+A field shows as many decimals as fit. While it is used, and as its title, it shows the number as it is in the file. Looking at it changes nothing.
+
+The corner tool shows the corners of a block or a wedge too. The first change of one makes it a free shape, in the same step of undo. The button "Make it a free shape" does that without a change, for several at once. A block stays the same solid to the last bit. So does a wedge that is not turned or turned by quarters, but the order of its planes is another one, and so is the hash of the map. A wedge turned by anything else can differ in the last digits, below 0.00000000001 units, because the format sorts the corners of a free shape.
+
+Corners are numbered as they are in the file. A turned shape turns around the middle of its box, so `hull-shape.ts` shifts the numbers of all corners when one moves, and the others stay where they stand in the map.
+
+Copies are one step of undo, however many there are. Their step is added as it is written, so ten times 0.1 is 1. Measuring gives distances, and says nothing about jumps.
+
+`rebuild.test.ts` builds `surf-orbit` again from a map with nothing in it. Lengths, falls, bends, directions and holes are pulled with the real handles, and places, sizes and words are typed. The outcome has the same hash as the original.
+
 ## Zones, stages, maps and first steps
 
 **Drawing zones.** Start, stage, finish and reset in the palette are tools: one drag draws the floor, and the height comes by itself. A click covers a whole block. A box drawn on a block snaps to its edges. In the views from the front and the side, the drag goes from the bottom to the top. Dragging a tile into the map still drops a zone of the usual size. `zone-box.ts` has the sums, `zone-tool.ts` the hand.
 
-**Stages.** The map begins with stage 1, which has no zone. The stage zones are 2, 3 and so on, in the order of the file. A new stage is the last one. Its spawn goes on the floor closest to its middle and looks toward the finish, or away from the stage before when the finish lies behind. Moving a stage does not move its spawn. To move both, select both.
+**Stages.** The map begins with stage 1, which has no zone. The stage zones are 2, 3 and so on, in the order of the file. A new stage is the last one. Its spawn goes on the floor closest to its middle and looks toward the finish, or away from the stage before when the finish lies behind. Moving a stage takes its spawn along. The spawn can also be moved alone.
 
-**Zones in the picture.** Zones colour what is behind them once, however many lie on top of each other, and not at all from the inside. Names behind walls are left out in 3D unless they are selected. N hides zones and names. What is selected still shows.
+**Zones in the picture.** Zones colour what is behind them once, however many lie on top of each other, and not at all from the inside. Names behind walls are left out in 3D unless they are selected. Shift+Z hides zones and names. What is selected still shows.
 
 **Warnings.** `MapWarnings` runs `warningsOf` a moment after the last change and never during a drag. Where that takes long, it waits longer before the next look. Warnings never stop saving or playing.
 
@@ -108,4 +139,4 @@ New fields of the format need a line in `fields.config.ts`. A test fails when on
 
 ## Trying it
 
-`npm run e2e:editor` starts Chromium, Firefox and WebKit. In each it builds a course with mouse and keyboard, breaks files, and makes a small bhop, surf and KZ map from "New map" on. It plays all four to the finish, and in Chromium it measures a drag in a map of 1,000 parts. The WebKit of Playwright does not give the mouse to a page, so nothing is played there. A folder after `--` keeps the pictures, and `--browsers` picks browsers: `npm run e2e:editor -- shots --browsers firefox`.
+`npm run e2e:editor` starts Chromium, Firefox and WebKit. In each it builds a course with mouse and keyboard, breaks files, and builds a chain of bent ramps, a row of blocks, a free shape and a hole, and makes a small bhop, surf and KZ map from "New map" on. It plays the maps to the finish and surfs the chain, and in Chromium it measures a drag in a map of 1,000 parts. The WebKit of Playwright does not give the mouse to a page, so nothing is played there. A folder after `--` keeps the pictures, and `--browsers` picks browsers: `npm run e2e:editor -- shots --browsers firefox`.

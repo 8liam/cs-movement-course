@@ -2,7 +2,7 @@
 
 Build your own Counter-Strike movement map, play it in the browser, check that a person can finish it, and put it online.
 
-**This is an early base and it is not on npm yet.** What works now: the command that makes a project, and maps as JSON files or written in TypeScript, played in the browser and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is a [map editor](docs/editor.md) for the browser: ramps that chain, rows and copies, corners, measuring, zones, stages and warnings. There is no check yet whether a person can finish a map. That is in the [plan](docs/plan.md).
+**This is an early base and it is not on npm yet.** What works now: the command that makes a project, and maps as JSON files or written in TypeScript, played in the browser and simulated in Node. Runs are recorded, and you can watch them, race the best one as a ghost, and share them as a link or a file. There is a [map editor](docs/editor.md) for the browser: ramps that chain, rows and copies, corners, measuring, zones, stages and warnings. A [check](docs/check.md) looks for a run through a map that a hand can do: `npx cs-movement-course check`.
 
 ## Try it
 
@@ -145,9 +145,10 @@ A site shows the best runs of each map that is in [`8liam/cs-movement-maps`](htt
 | `npm run typecheck` | TypeScript, and a second pass without DOM types for the code that has to run in Node |
 | `npm run lint` | oxlint with type information |
 | `npm test` | Unit tests, and scripted runs through the sample maps |
-| `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes and random play. It uses the browsers that Playwright has installed. One that is missing is an error. `npm run browsers -- --browsers chromium,firefox` runs only those |
+| `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes, random play and the runs in `fixtures/runs`. It uses the browsers that Playwright has installed. One that is missing is an error. `npm run browsers -- --browsers chromium,firefox` runs only those |
 | `npm run build` | The package, in `dist/` |
-| `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, and saves a map. Takes about 10 seconds |
+| `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, saves a map, and checks three maps with the command and in the page. Takes about 20 seconds |
+| `npm run e2e:check` | Searches runs through six fixture maps with real threads. Takes less than a minute, and more with `-- --maps all --hard` |
 | `npm run e2e:board` | Builds a site with a leaderboard, and watches, races, plays and submits a run in Chromium. GitHub is never asked. Takes about 20 seconds |
 
 `/leaks.html` in the playground rebuilds a map 200 times and says whether GPU memory grew.

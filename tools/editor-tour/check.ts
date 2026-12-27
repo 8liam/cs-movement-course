@@ -1,18 +1,19 @@
 /**
- * "Can it be done?" with an engine that only pretends to search. Its runs are real: a script plays the map. So
- * all around it is tried here, and nothing about how well the real one searches.
+ * "Can it be done?", first with the real search on a map for beginners, then with an engine that only pretends to
+ * search. The runs of that one are real too: a script plays the map. With it, all that the panel can say comes up
+ * quickly. How well the real one searches is measured by `npm run e2e:check`.
  */
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { CHECK_WAIT, FIRST_JUMP, HOP_AWAY, STAGE } from './check.config.ts';
+import { CHECK_WAIT, FIRST_JUMP, HOP_AWAY, SEARCH_WAIT, STAGE } from './check.config.ts';
 import { PLAY_TIMEOUT, SIZES } from './editor-tour.config.ts';
 import { Hands } from './hands.ts';
 import type { Tour } from './hands.ts';
 
 const PLAYING = 'window.editor.workspace.playing';
 
-async function stands(hands: Hands, short: string): Promise<void> {
-  await hands.page.getByRole('button', { name: `Can it be done? ${short}`, exact: true }).waitFor({ timeout: CHECK_WAIT });
+async function stands(hands: Hands, short: string, timeout: number = CHECK_WAIT): Promise<void> {
+  await hands.page.getByRole('button', { name: `Can it be done? ${short}`, exact: true }).waitFor({ timeout });
 }
 
 /** Nothing at the top lies on anything else or is cut off. */
@@ -47,6 +48,25 @@ async function finish(hands: Hands, jump: number = FIRST_JUMP): Promise<void> {
   await page.keyboard.up('w');
   await hands.key('p');
   await page.locator('.hud').waitFor({ state: 'detached' });
+}
+
+async function forReal(tour: Tour): Promise<void> {
+  const hands = await (await Hands.open(tour, `${tour.url}?edit=new-bhop`, SIZES.usual)).ready();
+  const { page } = hands;
+  await hands.key('b');
+  await hands.button('Check it').click();
+  await stands(hands, 'Done by the bot', SEARCH_WAIT);
+  await hands.button('Watch the bot').click();
+  await page.getByText('WATCHING THE BOT').waitFor();
+  await page.waitForFunction(`${PLAYING}.sandbox.run.phase === "finished"`, undefined, { timeout: PLAY_TIMEOUT, polling: 'raf' });
+  await hands.shot('59-the-real-bot');
+  await page.locator('.hud').waitFor({ state: 'detached' });
+  await hands.button('How hard is it?').click();
+  await stands(hands, 'Measuring');
+  await hands.button('Stop').click();
+  await stands(hands, 'Done by the bot');
+  await hands.close();
+  tour.done('the real search found a way, and its run got to the finish');
 }
 
 async function byTheBot(tour: Tour): Promise<void> {
@@ -189,6 +209,7 @@ async function byAPlayer(tour: Tour): Promise<void> {
 }
 
 export async function check(tour: Tour): Promise<void> {
+  await forReal(tour);
   await byTheBot(tour);
   if (tour.canPlay) await byAPlayer(tour);
 }

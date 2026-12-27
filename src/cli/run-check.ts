@@ -4,6 +4,7 @@ import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import type { CheckAnswer, CheckProgress, Checker } from '../check/check.types';
 import { createNodeChecker } from '../check/node-checker';
+import { isNotJoined } from '../check/not-joined';
 import { checkMaps } from '../lib/map-folder/check-maps';
 import type { GoodMap } from '../lib/map-folder/check-maps';
 import { openMapFolder } from '../lib/map-folder/map-folder';
@@ -67,8 +68,7 @@ export async function runCheck(wish: CheckWish, { root, say, check = createNodeC
     if (answer.kind === 'refused') say(CHECK_WORDS.refused(answer.message));
     if (answer.kind === 'open') {
       say(CHECK_WORDS.open(answer.seconds.toFixed(1)));
-      const isApart = answer.stuck.length === stages && answer.stuck.every(({ from }) => from === null);
-      for (const line of isApart && stages > 1 ? [CHECK_WORDS.notJoined] : answer.stuck.map((stuck) => CHECK_WORDS.stuck(stuck, stages))) say(line);
+      for (const line of isNotJoined(answer.stuck, stages) ? [CHECK_WORDS.notJoined] : answer.stuck.map((stuck) => CHECK_WORDS.stuck(stuck, stages))) say(line);
     }
     if (answer.kind !== 'proven') continue;
     for (const measure of answer.measures) say(CHECK_WORDS.measured(measure, stages));

@@ -1,4 +1,5 @@
 import type { CheckProgress, StageMeasure } from '../../../check/check.types';
+import { isNotJoined } from '../../../check/not-joined';
 import { THING_NAMES } from '../../../lib/editor/editor.config';
 import type { CheckView, CheckWork } from '../../../lib/editor/person-check.types';
 import { stagesOf } from '../../../lib/editor/stages';
@@ -52,7 +53,8 @@ function openBlock({ map, open, player }: CheckView, isFree: boolean): readonly 
   const spent = Math.max(1, Math.round(open.seconds));
   const longer = isFree ? [press('search', CHECK_TEXT.longer, player === null)] : [];
   if (player !== null) return [block(null, [CHECK_TEXT.gaveUpToo(spent)], longer)];
-  const places = stuck.flatMap(({ stage, from, to }, at) => {
+  const isApart = isNotJoined(stuck, stagesOf(map).length + 1);
+  const places = isApart ? [block(null, [CHECK_TEXT.notJoined])] : stuck.flatMap(({ stage, from, to }, at) => {
     const name = stageName(map, stage);
     const look: CheckButton = { action: { kind: 'look', at }, name: stuck.length === 1 ? CHECK_TEXT.look : CHECK_TEXT.lookOf(name) };
     const isSomewhere = from !== null || to !== null;

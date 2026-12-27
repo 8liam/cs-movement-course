@@ -62,6 +62,12 @@ it('says who has done it', () => {
   expect(actionsOf(cardOf({ player: PLAYER }))).toEqual(['watch-player', 'search', 'measure']);
 });
 
+it('says when only the run through all stages is missing', () => {
+  const text = textOf(cardOf({ open: { stuck: [0, 1].map((stage) => ({ stage, from: null, to: null })), seconds: 60 } }));
+  expect(text).toContain(CHECK_TEXT.notJoined);
+  expect(text).not.toContain('It got stuck here');
+});
+
 it('says where it got stuck and that this is no proof', () => {
   const card = cardOf({ open: OPEN });
   expect(card).toMatchObject({ short: 'Not shown yet', tone: 'open' });

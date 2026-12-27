@@ -87,6 +87,16 @@ export class Sandbox {
     return this.movementOverride ?? this.currentRoom.definition.settings;
   }
 
+  /** A run needs a place to begin and a place to end. */
+  private get hasClock(): boolean {
+    const { start, finish } = this.currentRoom.zones;
+    return start.length > 0 && finish.length > 0;
+  }
+
+  private get allowsCheckpoints(): boolean {
+    return this.currentRoom.definition.checkpoints === true;
+  }
+
   get hasCheckpoint(): boolean {
     return this.checkpoint !== null;
   }
@@ -145,10 +155,10 @@ export class Sandbox {
     this.events.onReset?.(this.currentRoom, reason);
   }
 
-  /** Remembers where the player stands. False in the air, on a ladder and in water. */
+  /** Remembers where the player stands. False in the air, on a ladder, in water and in a map without checkpoints. */
   setCheckpoint(): boolean {
     const { origin, yaw, pitch, ducked, onGround } = this.player;
-    if (!onGround) return false;
+    if (!onGround || !this.allowsCheckpoints) return false;
     const at = [origin.x, origin.y, origin.z] as const;
     this.checkpoint = { at, yaw, pitch, ducked, inStart: this.isTouching('start') };
     return true;
@@ -157,11 +167,11 @@ export class Sandbox {
   /**
    * Back to the checkpoint, standing still. The run it was set in goes on, even
    * after a walk into the start zone. A finished one stays finished. False
-   * without a checkpoint.
+   * without a checkpoint, and in a map that has none.
    */
   teleport(): boolean {
     const { checkpoint, player, run } = this;
-    if (checkpoint === null) return false;
+    if (checkpoint === null || !this.allowsCheckpoints) return false;
     this.placePlayer(checkpoint.at, checkpoint.yaw, checkpoint.pitch);
     if (checkpoint.ducked) {
       // There may be no room to stand. The player gets up by itself where there is.
@@ -306,7 +316,7 @@ export class Sandbox {
   /** The start and the finish. */
   private updateRun(): void {
     const { run } = this;
-    if (run.phase === 'finished') return;
+    if (run.phase === 'finished' || !this.hasClock) return;
     if (this.isTouching('start')) {
       this.parkRun();
       this.arm();

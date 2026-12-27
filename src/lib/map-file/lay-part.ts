@@ -1,5 +1,5 @@
 import { cos, sin } from '@unsurf/cs-movement';
-import { boundsOf, boxCorners, convexFromPoints, convexFromSides } from '../geometry/convex';
+import { boundsOf, boxCorners, convexFromPoints, convexFromSides, sortCorners } from '../geometry/convex';
 import { FULL_TURN } from '../geometry/geometry.config';
 import type { Box, Convex, Point, QuarterTurns } from '../geometry/geometry.types';
 import { turnPoint, turnerOf } from '../geometry/turn';
@@ -7,7 +7,7 @@ import { countPieces, layRamp, rampPieces } from '../room/ramp';
 import type { BuiltSolid, LaidParts } from '../room/room.types';
 import { DEFAULTS } from './map-file.config';
 import type { MapPart, PartOf, RampPart, Rise } from './map-file.types';
-import { wallSize } from './part-checks';
+import { holeEdges, wallSize } from './part-checks';
 
 /** Quarter turns that carry something that rises to the north to the side it rises to, and those that carry it back. */
 const RISE_TURNS = { north: 0, west: 1, south: 2, east: 3 } as const satisfies Record<Rise, QuarterTurns>;
@@ -53,20 +53,23 @@ function stepBoxes({ min, max }: Box, steps: number): Box[] {
 
 /** The wall beside, under and over its hole. A hole that reaches an edge leaves nothing there. */
 function windowBoxes(window: PartOf<'window'>): Box[] {
-  const { min, max, hole } = window;
+  const { min, max } = window;
   const { isAlongX } = wallSize(window);
+  const hole = holeEdges(window);
   const [start, bottom] = [isAlongX ? min[0] : min[2], min[1]];
-  const end = isAlongX ? max[0] : max[2];
   const piece = (from: number, to: number, low: number, high: number): Box =>
     isAlongX ? { min: [from, low, min[2]], max: [to, high, max[2]] } : { min: [min[0], low, from], max: [max[0], high, to] };
-  const [left, low] = [start + hole.min[0], bottom + hole.min[1]];
-  const [right, high] = [start + hole.max[0], bottom + hole.max[1]];
+  const [end, top] = [isAlongX ? max[0] : max[2], max[1]];
+  const left = hole.reaches.min[0] ? start : start + hole.min[0];
+  const right = hole.reaches.max[0] ? end : start + hole.max[0];
+  const low = bottom + hole.min[1];
+  const high = bottom + hole.max[1];
   return [
-    piece(start, left, bottom, max[1]),
-    piece(right, end, bottom, max[1]),
-    piece(left, right, bottom, low),
-    piece(left, right, high, max[1]),
-  ].filter((box) => ([0, 1, 2] as const).every((axis) => box.max[axis] > box.min[axis]));
+    ...(hole.reaches.min[0] ? [] : [piece(start, left, bottom, top)]),
+    ...(hole.reaches.max[0] ? [] : [piece(right, end, bottom, top)]),
+    ...(hole.reaches.min[1] ? [] : [piece(left, right, bottom, low)]),
+    ...(hole.reaches.max[1] ? [] : [piece(left, right, high, top)]),
+  ];
 }
 
 /** One flat side looks along the yaw. */
@@ -116,7 +119,7 @@ function piecesOf(part: Exclude<MapPart, RampPart | PartOf<'column'>>): readonly
     pieces.map((points) => convexFromPoints(turned(points, middleOf(box), part.yaw)));
   switch (part.type) {
     case 'hull':
-      return build(boundsOf(part.points), [part.points]);
+      return build(boundsOf(part.points), [sortCorners(part.points)]);
     case 'wedge':
       return build(part, rising(part, part.rise, (box) => [wedgeCorners(box, part.low ?? 0)]));
     case 'stairs':

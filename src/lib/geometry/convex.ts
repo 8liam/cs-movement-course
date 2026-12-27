@@ -29,10 +29,35 @@ export function boundsOf(points: readonly Point[]): Box {
   };
 }
 
+/** The same corners always in the same order, by x, then y, then z. Their order decides the order of the planes. */
+export function sortCorners(points: readonly Point[]): Point[] {
+  return points.toSorted((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+}
+
 function farthestAlong(points: readonly Point[], normal: Point): number {
   let farthest = -Infinity;
   for (const point of points) farthest = Math.max(farthest, dot(point, normal));
   return farthest;
+}
+
+/** A corner of a face, measured from the middle of it. */
+interface Spoke {
+  readonly point: Point;
+  readonly right: number;
+  readonly up: number;
+}
+
+/**
+ * Compares two directions by their angle from half a turn below zero to half a turn above, with products
+ * only. The order of the corners decides the order of the bevels, and with it the hash, so no function that
+ * differs between engines may have a say in it.
+ */
+function byAngle(a: Spoke, b: Spoke): number {
+  const [isAUnder, isBUnder] = [a.up < 0, b.up < 0];
+  if (isAUnder !== isBUnder) return isAUnder ? -1 : 1;
+  const turn = b.right * a.up - a.right * b.up;
+  // On one line through the middle, the angle of zero comes before half a turn.
+  return turn === 0 ? Math.sign(b.right) - Math.sign(a.right) : turn;
 }
 
 /** Counter-clockwise order seen from the tip of the normal. */
@@ -42,11 +67,13 @@ function orderFace(points: readonly Point[], normal: Point): Point[] {
   if (first === undefined) return [];
   const right = subtract(first, centre);
   const up = cross(normal, right);
-  const angle = (point: Point): number => {
-    const offset = subtract(point, centre);
-    return Math.atan2(dot(offset, up), dot(offset, right));
-  };
-  return points.toSorted((a, b) => angle(a) - angle(b));
+  return points
+    .map((point): Spoke => {
+      const offset = subtract(point, centre);
+      return { point, right: dot(offset, right), up: dot(offset, up) };
+    })
+    .toSorted(byAngle)
+    .map(({ point }) => point);
 }
 
 /** The sides of a plane that have no corners beyond it. Most planes cut through the solid, which a few corners tell. */
@@ -144,11 +171,13 @@ function hullBrush(points: readonly Point[], faces: readonly Face[]): Brush {
   };
 }
 
+/** Exactly along an axis. A side that is a little off it reaches past the box around it by more, the larger it is. */
+function isAlongAxis(normal: Point): boolean {
+  return normal.filter((part) => part === 0).length === AXES.length - 1;
+}
+
 function isAxisAlignedBox(faces: readonly Face[]): boolean {
-  return (
-    faces.length === AXES.length * 2 &&
-    faces.every(({ normal }) => normal.some((part) => Math.abs(part) > 1 - MERGE_EPSILON))
-  );
+  return faces.length === AXES.length * 2 && faces.every(({ normal }) => isAlongAxis(normal));
 }
 
 function toConvex(points: readonly Point[], faces: readonly Face[]): Convex {

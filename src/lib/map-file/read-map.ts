@@ -1,14 +1,18 @@
+import type { Plane } from '@unsurf/cs-movement';
 import type { Box } from '../geometry/geometry.types';
-import type { RoomId } from '../room/room.types';
+import { buildRoom } from '../map/map';
+import type { LaidParts, RoomId } from '../room/room.types';
 import { HUB_ID } from '../room/room.config';
-import { brokenAt, placeOf } from './json-place';
+import { placeOf, scanJson } from './json-place';
+import type { JsonScan } from './json-place';
 import { countSolids, layPart } from './lay-part';
-import { layMap, partBounds } from './lay-map';
-import { ID_PATTERN, LIMITS, LIST_KEYS, MAP_VERSION } from './map-file.config';
+import { joinParts, partBounds, roomWith } from './lay-map';
+import { DEFAULTS, ID_PATTERN, LIMITS, LIST_KEYS, MAP_VERSION } from './map-file.config';
 import { mapFileSchema } from './map-file.schema';
-import type { MapFile, MapReading, Problem } from './map-file.types';
+import type { MapFile, MapPart, MapReading, Problem } from './map-file.types';
 import { problemAt, problemsOf } from './problems';
-import { PROBLEM_TEXT } from './problems.config';
+import { PROBLEM_TEXT, SHOWN_LENGTH } from './problems.config';
+import { quoted } from './safe-text';
 import { isRecord, subjectOf } from './subject';
 import { warningsOf } from './warnings';
 
@@ -24,14 +28,14 @@ function wholeFile(message: string): Problem {
 }
 
 /** Turns the text into a value, or says where it stops being JSON. */
-function parse(text: string): { readonly raw: unknown } | { readonly problem: Problem } {
+function parse(text: string, scan: JsonScan): { readonly raw: unknown } | { readonly problem: Problem } {
   try {
     const raw: unknown = JSON.parse(text);
     return { raw };
   } catch {
-    const offset = brokenAt(text);
-    if (offset === null) return { problem: wholeFile(PROBLEM_TEXT.cutOff) };
-    const { line, column } = placeOf(text, offset);
+    const { brokenAt, isWhole } = scan;
+    if (brokenAt === null) return { problem: wholeFile(isWhole ? PROBLEM_TEXT.tooDeep : PROBLEM_TEXT.cutOff) };
+    const { line, column } = placeOf(text, brokenAt);
     return { problem: wholeFile(PROBLEM_TEXT.syntax(line, column)) };
   }
 }
@@ -58,25 +62,46 @@ function findSameIds(raw: Readonly<Record<string, unknown>>): Problem[] {
         owners.set(id, subjectOf(key, index, item));
         return [];
       }
-      return [problemAt(raw, [key, index, 'id'], () => PROBLEM_TEXT.sameId(id, owner))];
+      return [problemAt(raw, [key, index, 'id'], () => PROBLEM_TEXT.sameId(quoted(id, LIMITS.id), owner))];
     });
   });
 }
 
-function isTooFar({ min, max }: Box): boolean {
-  return [...min, ...max].some((value) => Math.abs(value) > LIMITS.coordinate);
+function numbersOf({ min, max }: Box): number[] {
+  return [...min, ...max];
 }
 
-/** What only shows when the parts are laid out. */
-function findTooLarge(map: MapFile): Problem[] {
+function isFinitePlane({ normal: { x, y, z }, dist }: Plane): boolean {
+  return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) && Number.isFinite(dist);
+}
+
+/** Lays out one part, or says why it can not be played. */
+function tryPart(part: MapPart): LaidParts | string {
+  let laid: LaidParts;
+  try {
+    laid = layPart(part);
+  } catch {
+    return PROBLEM_TEXT.notSolid;
+  }
+  const bounds = partBounds(laid);
+  const pieces = [...laid.solids, ...laid.ladders, ...laid.water];
+  const isFinite = bounds !== null && numbersOf(bounds).every(Number.isFinite) && pieces.every(({ brush }) => brush.planes.every(isFinitePlane));
+  if (!isFinite) return PROBLEM_TEXT.notFinite;
+  return numbersOf(bounds).some((value) => Math.abs(value) > LIMITS.coordinate) ? PROBLEM_TEXT.tooFar : laid;
+}
+
+/** Lays out the parts and finds what only shows then. */
+function layParts(map: MapFile): { readonly laid: readonly LaidParts[]; readonly problems: readonly Problem[] } {
   const count = map.parts.reduce((sum, part) => sum + countSolids(part), 0);
-  if (count > LIMITS.solids) return [{ path: 'parts', message: PROBLEM_TEXT.solids(count) }];
-  return map.parts.flatMap((part, index): Problem[] => {
-    // The corners of all others are written in the file.
-    const mayReach = part.type === 'ramp' || part.type === 'column' || part.yaw !== undefined;
-    const bounds = mayReach ? partBounds(layPart(part)) : null;
-    return bounds !== null && isTooFar(bounds) ? [problemAt(map, ['parts', index], () => PROBLEM_TEXT.tooFar)] : [];
-  });
+  if (count > LIMITS.solids) return { laid: [], problems: [{ path: 'parts', message: PROBLEM_TEXT.solids(count) }] };
+  const laid: LaidParts[] = [];
+  const problems: Problem[] = [];
+  for (const [index, part] of map.parts.entries()) {
+    const result = tryPart(part);
+    if (typeof result === 'string') problems.push(problemAt(map, ['parts', index], () => result));
+    else laid.push(result);
+  }
+  return { laid, problems };
 }
 
 function fail(...problems: readonly Problem[]): MapReading {
@@ -87,12 +112,17 @@ function fail(...problems: readonly Problem[]): MapReading {
 export function readMap(text: string): MapReading {
   const bytes = text.length > LIMITS.file ? text.length : new TextEncoder().encode(text).length;
   if (bytes > LIMITS.file) return fail(wholeFile(PROBLEM_TEXT.fileSize(bytes)));
-  const parsed = parse(text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text);
+  const json = text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
+  const scan = scanJson(json);
+  const parsed = parse(json, scan);
   if ('problem' in parsed) return fail(parsed.problem);
   const { raw } = parsed;
   if (!isRecord(raw)) return fail(wholeFile(PROBLEM_TEXT.notMap));
   const { version } = raw;
   if (typeof version === 'number' && version > MAP_VERSION) return fail({ path: 'version', message: PROBLEM_TEXT.newer(version) });
+  // Which of the two was meant nobody knows, so nothing else is said about such a file.
+  const { repeated } = scan;
+  if (repeated.length > 0) return { ok: false, problems: repeated.map(({ key, line }) => wholeFile(PROBLEM_TEXT.sameKey(quoted(key, SHOWN_LENGTH), line))) };
   const longLists = findLongLists(raw);
   if (longLists.length > 0) return fail(...longLists);
 
@@ -100,7 +130,7 @@ export function readMap(text: string): MapReading {
   const problems = [...(result.success ? [] : problemsOf(result.error.issues, raw)), ...findSameIds(raw)];
   if (!result.success || problems.length > 0) return { ok: false, problems };
   const map: MapFile = result.data;
-  const tooLarge = findTooLarge(map);
-  if (tooLarge.length > 0) return { ok: false, problems: tooLarge };
-  return { ok: true, map, warnings: warningsOf(map, layMap(map)) };
+  const { laid, problems: layProblems } = layParts(map);
+  if (layProblems.length > 0) return { ok: false, problems: layProblems };
+  return { ok: true, map, warnings: warningsOf(map, buildRoom(roomWith(DEFAULTS.id, map, joinParts(laid)))) };
 }

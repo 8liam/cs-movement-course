@@ -1,7 +1,7 @@
 /**
  * The rules of a run that the sandbox adds to the physics: the clock, stages,
  * gates, falls, checkpoints and the start rules. Add one whenever any of them
- * gives the same keys another result. It is part of the hash of every map, so
+ * gives the same keys another result in a map with a clock. It is part of the hash of every map, so
  * old replays and boards stay with the old rules.
  */
 export const RULES_VERSION = 1;

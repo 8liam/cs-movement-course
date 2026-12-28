@@ -86,8 +86,10 @@ export const CHANGE_TEXT = {
   sameMap: (id: string) => `This is the same map as ${id}, down to the last number, so both would share a board.`,
   more: (count: number) => `And ${count} more.`,
   newMap: 'A new map.',
-  newBoard: 'This map is here already and now plays in another way. It gets a new, empty board, and the old one is closed.',
-  sameBoard: 'This map is here already and plays as before. It keeps its board.',
+  newVersion: (version: number) => `This is version ${version} of the map, because it plays in another way now. It starts with an empty board.`,
+  oldVersion: (runs: number) => `This is an older version of the map. Its board opens again, with ${runs === 1 ? '1 run' : `${runs} runs`}.`,
+  leftBehind: (runs: number) => `${runs === 1 ? '1 run' : `${runs} runs`} on the version from before no longer ${runs === 1 ? 'counts' : 'count'}. The files stay.`,
+  sameBoard: 'This map plays as before, so its version and its board stay.',
   good: 'These maps can be merged. Play them first: this check does not know whether a map is any good, or who made it.',
   bad: 'This can not be merged as it is.',
 } as const;

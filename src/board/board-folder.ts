@@ -125,6 +125,12 @@ export class BoardFolder {
     return this.write(this.boardPath(board.hash), fileText(board));
   }
 
+  async deleteBoard(hash: string): Promise<string> {
+    const path = this.boardPath(hash);
+    await rm(join(this.root, path));
+    return path;
+  }
+
   writeRun(run: RunFile): Promise<string> {
     return this.write(this.runPath(run), fileText(run));
   }

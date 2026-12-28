@@ -55,6 +55,8 @@ const listSchema = z.object({
 export const boardSchema = z.object({
   version: z.literal(BOARD_VERSION),
   map: oldNameSchema,
+  /** Which version of the map this is, counted from 1. Boards from before 0.4.0 do not say. */
+  mapVersion: z.optional(z.int().check(z.gte(1))),
   hash: hashSchema,
   physics: z.string().check(z.minLength(1), z.maxLength(BOARD_LIMITS.version)),
   rules: z.int().check(z.gte(1)),

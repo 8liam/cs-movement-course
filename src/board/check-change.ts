@@ -13,6 +13,7 @@ import type { BoardMap } from './board-map';
 import { readMapHashes } from './board-maps';
 import { crowdOf } from './crowd';
 import type { ChangeAuthor } from './issue-event';
+import { nextVersion, numberBoards, runsOn } from './map-version';
 import { isSameOwner } from './sync-boards';
 
 /** One file of a pull request, as git tells it. The name and the content come from a stranger. */
@@ -80,9 +81,19 @@ async function checkFile({ path, kind, mode, size, read }: FileChange, names: Ma
   const before = boards.find((board) => board.hash === hash)?.map;
   if (before !== undefined && !isSameOwner(before, id, owners)) return report(path, [CHANGE_TEXT.takenBoard(before)]);
   names.set(hash, id);
-  const isSame = boards.some((board) => board.isOpen && board.map === id && board.hash === hash);
-  const news = kind === 'added' ? CHANGE_TEXT.newMap : isSame ? CHANGE_TEXT.sameBoard : CHANGE_TEXT.newBoard;
-  return report(path, [], [news, ...reading.warnings.map(({ message }) => message)]);
+  return report(path, [], [...(kind === 'added' ? [CHANGE_TEXT.newMap] : versionNotes(boards, id, hash)), ...reading.warnings.map(({ message }) => message)]);
+}
+
+/** What a change does to the board of a map that is here already. */
+function versionNotes(boards: readonly Board[], map: string, hash: string): readonly string[] {
+  const own = boards.filter((board) => board.map === map);
+  const [now, then] = [own.find(({ isOpen }) => isOpen), own.find((board) => board.hash === hash)];
+  if (now !== undefined && now === then) return [CHANGE_TEXT.sameBoard];
+  const left = now === undefined ? 0 : runsOn(now);
+  return [
+    then === undefined ? CHANGE_TEXT.newVersion(nextVersion(numberBoards(boards), map)) : CHANGE_TEXT.oldVersion(runsOn(then)),
+    ...(left === 0 ? [] : [CHANGE_TEXT.leftBehind(left)]),
+  ];
 }
 
 /** Why the folder with the name of this account is not theirs, or null when it is, or is still free. */

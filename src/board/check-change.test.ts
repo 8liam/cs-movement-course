@@ -11,7 +11,7 @@ import { makeBoard } from './make-board';
 
 const HOPS = emptyMap('bhop');
 const STEPS = emptyMap('kz');
-const BOARDS = [makeBoard('mapper/hops', mapHash(layMap(HOPS)), [])];
+const BOARDS = [makeBoard('mapper/hops', 1, mapHash(layMap(HOPS)), [])];
 const AUTHOR = { id: 42, login: 'Mapper' };
 const STATE: BoardState = { boards: BOARDS, owners: new Map([['mapper', 42]]), maps: new Map([[mapHash(layMap(HOPS)), ['mapper/hops']]]) };
 
@@ -41,8 +41,29 @@ describe('a pull request', () => {
   it('may bring maps, new ones and new versions', async () => {
     const report = await checkChange([change('maps/mapper/steps.json'), change('maps/mapper/hops.json', writeMap({ ...HOPS, killY: -500 }), { kind: 'changed' })], AUTHOR, STATE);
     expect(report.ok).toBe(true);
-    expect(changeText(report)).toMatch(/ok {2}maps\/mapper\/steps\.json\n.*A new map[^]*ok {2}maps\/mapper\/hops\.json\n.*new, empty board/);
-    expect(await textOf(change('maps/mapper/hops.json', writeMap({ ...HOPS, title: 'Other' }), { kind: 'changed' }))).toContain('keeps its board');
+    expect(changeText(report)).toMatch(/ok {2}maps\/mapper\/steps\.json\n.*A new map[^]*ok {2}maps\/mapper\/hops\.json\n.*version 2 of the map.*empty board/);
+    expect(await textOf(change('maps/mapper/hops.json', writeMap({ ...HOPS, title: 'Other' }), { kind: 'changed' }))).toContain('its version and its board stay');
+  });
+
+  it('says what a change does to the runs that are there', async () => {
+    const entry = { user: { id: 1, login: 'a' }, ticks: 100, falls: 0, teleports: 0, issue: 1, day: '2026-12-28' };
+    const [first] = BOARDS;
+    if (first === undefined) throw new Error('There is no board.');
+    const withRuns = { ...first, lists: { ...first.lists, '128': { count: 3, runs: [entry] } } };
+    const moved = { ...HOPS, killY: -500 };
+    const next = await checkChange([change('maps/mapper/hops.json', writeMap(moved), { kind: 'changed' })], AUTHOR, { ...STATE, boards: [withRuns] });
+    expect(changeText(next)).toMatch(/version 2 of the map[^]*3 runs on the version from before no longer count/);
+
+    const { mapVersion: _, ...old } = withRuns;
+    const fromBefore = await checkChange([change('maps/mapper/hops.json', writeMap(moved), { kind: 'changed' })], AUTHOR, { ...STATE, boards: [old] });
+    expect(changeText(fromBefore)).toContain('version 2 of the map');
+
+    const second = makeBoard('mapper/hops', 2, mapHash(layMap(moved)), []);
+    const both = { ...STATE, boards: [{ ...withRuns, isOpen: false }, second], maps: new Map([[second.hash, ['mapper/hops']]]) };
+    const back = await checkChange([change('maps/mapper/hops.json', writeMap(HOPS), { kind: 'changed' })], AUTHOR, both);
+    expect(changeText(back)).toMatch(/older version of the map\. Its board opens again, with 3 runs/);
+    const third = await checkChange([change('maps/mapper/hops.json', writeMap({ ...HOPS, killY: -600 }), { kind: 'changed' })], AUTHOR, both);
+    expect(changeText(third)).toContain('version 3 of the map');
   });
 
   it.each([
@@ -61,7 +82,7 @@ describe('a pull request', () => {
   });
 
   it('may bring a map with a name that somebody else has too', async () => {
-    const taken = [makeBoard('other/steps', 'a'.repeat(64), [])];
+    const taken = [makeBoard('other/steps', 1, 'a'.repeat(64), [])];
     expect(await checkChange([change('maps/mapper/steps.json')], { id: 42, login: 'mapper' }, { ...STATE, boards: taken })).toMatchObject({ ok: true });
   });
 

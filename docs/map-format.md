@@ -39,7 +39,7 @@ The least size of anything is 0.01. That holds as well for what a part is cut in
 | `mode` | `bhop`, `surf` or `kz`. Where it hangs in the hub, and what the editor offers first. It changes no physics |
 | `author` | Optional, at most 80 characters. Only shown |
 | `movement` | A [preset](#movement). Or an object with all of `airAccelerate`, `autobhop`, `bhopSpeedClamp`, `prestrafe`, `stamina`. `airAccelerate` goes from 0 to 10,000, `prestrafe` is `off`, `free`, `kzt` or `skz`, the others are `true` or `false` |
-| `prespeed` | Optional. Most horizontal speed in the start zone, 1 to 3,500. The `surf` preset has 260 when this is left out, `null` turns it off |
+| `prespeed` | Optional. Most horizontal speed in the start zone, 1 to 3,500. The `surf` preset has 260 when this is left out, `null` turns it off. Without one, a run-up and one jump out of the zone keep all their speed. A hop right after a landing, and flying back into the zone, are held to 250 |
 | `checkpoints` | Optional. Teleport checkpoints. On for `kz`, `kzt`, `skz` and `vnl` when left out. In a map without them the keys for them do nothing |
 | `spawn` | Feet position, `yaw`, and an optional `pitch` |
 | `parts` | Everything solid, plus ladders and water, in order |

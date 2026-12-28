@@ -101,6 +101,13 @@ export const personFileSchema = z.object({
 });
 export type PersonFile = z.infer<typeof personFileSchema>;
 
+/** Runs that a maintainer took away, so that they are not sent again. */
+export const removedFileSchema = z.object({
+  version: z.literal(BOARD_VERSION),
+  prints: z.array(hashSchema),
+});
+export type RemovedFile = z.infer<typeof removedFileSchema>;
+
 /** Whose folder in `maps/` this is. The name of an account can change and go to somebody else. Its number can not. */
 export const ownerFileSchema = z.object({
   version: z.literal(BOARD_VERSION),
@@ -118,6 +125,6 @@ export function tickRateOf(list: ListId): (typeof TICK_RATES)[number] {
 }
 
 /** The text of any file here, so that a change to one run is a small change to a file. */
-export function fileText(content: Board | RunFile | PersonFile | OwnerFile): string {
+export function fileText(content: Board | RunFile | PersonFile | OwnerFile | RemovedFile): string {
   return `${JSON.stringify(content, null, 2)}\n`;
 }

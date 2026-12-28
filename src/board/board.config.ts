@@ -14,6 +14,7 @@ const OWN_REFUSALS = {
   'no-board': 'The board of this map takes no runs at the moment. It is made a few minutes after a map arrives.',
   'too-many': `You have ${BOARD_LIMITS.storedPerDay} new runs on the boards today. Come back tomorrow (UTC).`,
   'same-run': 'This run is on the board already.',
+  'taken-away': 'A maintainer took this run off the board.',
   slower: 'You have a run on this board that is as fast or faster.',
   failed: 'The check did not come to an end. That may not be the fault of your run. This issue stays open until a maintainer has looked at it.',
 } as const;
@@ -46,7 +47,12 @@ export const ANSWERS = {
   again: 'To try again, edit this issue or open a new one from the game.',
 } as const;
 
+/** Cells of the ground plan as the physics has them, and how many a solid may cover before it counts everywhere. */
+export const CROWD_CELL = { size: 256, most: 64 } as const;
+
 export const CHANGE_LIMITS = {
+  /** Solids in one place, see `crowdOf`. */
+  crowd: 1000,
   /** Files in one pull request. */
   files: 20,
   /** Said about one file. A broken map can have thousands. */
@@ -63,7 +69,7 @@ export const PLAIN_MODE = '100644';
 export const CHANGE_TEXT = {
   tooMany: (count: number) => `This changes ${count} files. ${CHANGE_LIMITS.files} is the most in one pull request.`,
   nothing: 'This changes nothing.',
-  noFolder: 'Your name on GitHub can not be the name of a folder here. A maintainer has to do this by hand.',
+  noFolder: 'Your name on GitHub can not be the name of a folder on every computer, so there can be no maps from this account. Send them from another one.',
   notMap: (folder: string) =>
     `Only your own maps may be changed, in files like maps/${folder}/my-map.json. The name of the file is made of lower case letters, digits and hyphens. A maintainer can still merge this by hand.`,
   otherOwner: (folder: string) => `This is in the folder of somebody else. Your maps go into maps/${folder}/. A maintainer can still merge this by hand.`,
@@ -75,6 +81,8 @@ export const CHANGE_TEXT = {
   size: (bytes: number, most: number) => `The file has ${bytes} bytes, and a map can have ${most}.`,
   encoding: 'The file is not UTF-8 text.',
   noClock: 'The map needs a start and a finish. Without them there is no clock, and so no board.',
+  crowd: (count: number, most: number) => `There are ${count} solids in one place, and ${most} is the most. With more of them it takes too long to check a run.`,
+  takenBoard: (id: string) => `This is the same map as ${id} was, down to the last number, and its board belongs to somebody else. A maintainer has to look at this.`,
   sameMap: (id: string) => `This is the same map as ${id}, down to the last number, so both would share a board.`,
   more: (count: number) => `And ${count} more.`,
   newMap: 'A new map.',
@@ -92,5 +100,9 @@ export const OWNER_TEXT = {
 export const SYNC_TEXT = {
   noAccount: (owner: string) => `GitHub knows no account ${owner}, so maps/${owner}/ belongs to nobody. Its owner can not change the maps by pull request.`,
   noClock: (id: string) => `${id} has no clock, so it gets no board.`,
+  taken: (id: string, other: string) => `${id} is the same map as ${other} was, and that board belongs to somebody else. It gets no board until a maintainer writes the new name into it.`,
+  copies: (ids: readonly string[], owner: string) => `${ids.join(' and ')} are the same map from different people. The board went to ${owner}. Look at who was first, and write that name into it.`,
+  broken: (path: string) => `${path} can not be read. Take it back from the history.`,
+  brokenRuns: (id: string) => `The runs of ${id} can not be read, so its board was left alone.`,
   shared: (id: string, other: string) => `${id} is the same map as ${other}, so they share a board.`,
 } as const;

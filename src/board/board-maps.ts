@@ -1,11 +1,14 @@
 import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { layMap } from '../lib/map-file/lay-map';
+import { mapHash } from '../lib/map-file/map-hash';
+import { checkMaps } from '../lib/map-folder/check-maps';
 import { openMapFolder } from '../lib/map-folder/map-folder';
 import { MAPS_FOLDER, MAP_EXTENSION, MAP_FOLDER_TEXT } from '../lib/map-folder/map-folder.config';
 import type { MapFolder } from '../lib/map-folder/map-folder.types';
 import type { FileNote } from '../lib/map-store/map-store.schema';
-import { OWNER_TEXT } from './board.config';
-import { ownerOf } from './board-map';
+import { OWNER_TEXT, SYNC_TEXT } from './board.config';
+import { nameOf, ownerOf } from './board-map';
 
 export interface OwnerMaps {
   readonly owner: string;
@@ -35,4 +38,36 @@ export async function openBoardMaps(root: string): Promise<BoardMaps> {
     else if (!entry.isFile() || name.toLowerCase().endsWith(MAP_EXTENSION)) problems.push({ file: path, messages: [OWNER_TEXT.place] });
   }
   return { owners, problems };
+}
+
+export interface MapHashes {
+  /** The names of the maps that can have a board, for each hash. Nearly always one. */
+  readonly names: ReadonlyMap<string, readonly string[]>;
+  /** Maps without a clock. */
+  readonly notes: readonly string[];
+  /** Files that can not be read or are in the wrong place, one text for each. */
+  readonly problems: readonly string[];
+}
+
+/** Reads every map of every person. One that is broken does not keep the others from being read. */
+export async function readMapHashes(root: string): Promise<MapHashes> {
+  const { owners, problems } = await openBoardMaps(root);
+  const names = new Map<string, string[]>();
+  const notes: string[] = [];
+  const bad = [...problems];
+  for (const { owner, path, folder } of owners) {
+    const check = await checkMaps(folder, path);
+    bad.push(...check.problems);
+    for (const { id, map } of check.maps) {
+      const name = nameOf({ owner, id });
+      const room = layMap(map, name);
+      if (room.definition.score !== 'time') {
+        notes.push(SYNC_TEXT.noClock(name));
+        continue;
+      }
+      const hash = mapHash(room);
+      names.set(hash, [...(names.get(hash) ?? []), name]);
+    }
+  }
+  return { names, notes, problems: bad.map(({ file, messages }) => [file, ...messages].join('\n  ')) };
 }

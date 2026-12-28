@@ -1,8 +1,8 @@
-import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { BOARDS_FOLDER, BOARD_LIMITS, BOARD_VERSION, FILE_EXTENSION, HASH_PATTERN, LIST_IDS, OWNERS_FOLDER, PEOPLE_FOLDER, RUNS_FOLDER } from './board-file.config';
+import { BOARDS_FOLDER, BOARD_LIMITS, BOARD_VERSION, FILE_EXTENSION, HASH_PATTERN, LIST_IDS, OWNERS_FOLDER, PEOPLE_FOLDER, REMOVED_FILE, RUNS_FOLDER } from './board-file.config';
 import { ownerOf } from './board-map';
-import { boardSchema, fileText, listOf, ownerFileSchema, personFileSchema, runFileSchema } from './board-file';
+import { boardSchema, fileText, listOf, ownerFileSchema, personFileSchema, removedFileSchema, runFileSchema } from './board-file';
 import type { Board, ListId, PersonFile, RunFile } from './board-file';
 
 interface Schema<Content> {
@@ -56,13 +56,23 @@ export class BoardFolder {
     return board;
   }
 
-  async boards(): Promise<readonly Board[]> {
+  /** All that can be read, and the paths of those that can not. One that is broken is no reason to stop everybody. */
+  async boards(): Promise<{ readonly boards: readonly Board[]; readonly broken: readonly string[] }> {
     const hashes = (await namesIn(join(this.root, BOARDS_FOLDER))).flatMap((name) => {
       const hash = name.slice(0, -FILE_EXTENSION.length);
       return name.endsWith(FILE_EXTENSION) && HASH_PATTERN.test(hash) ? [hash] : [];
     });
-    const found = await Promise.all(hashes.map((hash) => this.board(hash)));
-    return found.filter((board) => board !== null);
+    const boards: Board[] = [];
+    const broken: string[] = [];
+    for (const hash of hashes) {
+      try {
+        const board = await this.board(hash);
+        if (board !== null) boards.push(board);
+      } catch {
+        broken.push(this.boardPath(hash));
+      }
+    }
+    return { boards, broken };
   }
 
   person(id: number): Promise<PersonFile | null> {
@@ -80,6 +90,15 @@ export class BoardFolder {
       }),
     );
     return new Map(found.flat());
+  }
+
+  /** The prints of runs that a maintainer took away from this version of a map. */
+  async removed(hash: string): Promise<readonly string[]> {
+    return (await read(join(this.root, this.removedPath(hash)), BOARD_LIMITS.boardFile, removedFileSchema))?.prints ?? [];
+  }
+
+  async run(hash: string, list: ListId, person: number): Promise<RunFile | null> {
+    return (await this.runsIn(hash, list)).find(({ user }) => user.id === person) ?? null;
   }
 
   /** Every run that is kept for this version of a map, in all lists. */
@@ -114,6 +133,16 @@ export class BoardFolder {
     return this.write(this.personPath(id), fileText(person));
   }
 
+  writeRemoved(hash: string, prints: readonly string[]): Promise<string> {
+    return this.write(this.removedPath(hash), fileText({ version: BOARD_VERSION, prints: [...prints] }));
+  }
+
+  async deleteRun(run: RunFile): Promise<string> {
+    const path = this.runPath(run);
+    await rm(join(this.root, path));
+    return path;
+  }
+
   writeOwner(owner: string, id: number): Promise<string> {
     return this.write(this.ownerPath(owner), fileText({ version: BOARD_VERSION, id }));
   }
@@ -127,6 +156,10 @@ export class BoardFolder {
 
   private boardPath(hash: string): string {
     return `${BOARDS_FOLDER}/${this.checked(hash)}${FILE_EXTENSION}`;
+  }
+
+  private removedPath(hash: string): string {
+    return `${RUNS_FOLDER}/${this.checked(hash)}/${REMOVED_FILE}`;
   }
 
   private listPath(hash: string, list: ListId): string {

@@ -388,6 +388,7 @@ export class Sandbox {
    */
   private placePlayer([x, y, z]: Point, yaw: number, pitch: number, isSpawn = false): void {
     const { player } = this;
+    this.startRules.place();
     player.respawn();
     for (const target of [player.origin, player.prevPos, player.currPos]) {
       set(target, x, y, z);

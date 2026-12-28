@@ -8,7 +8,7 @@ import type { Prestrafe } from '../room/room.types';
  * gives the same keys another result in a map with a clock. It is part of the hash of every map, so
  * old replays and boards stay with the old rules.
  */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 /** The exact version of @unsurf/cs-movement. A test compares it with the one that is installed. */
 export const PHYSICS_VERSION = '0.9.0';
 /** Feet start this far above the floor so a spawn never touches it. */

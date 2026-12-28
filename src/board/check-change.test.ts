@@ -6,14 +6,14 @@ import type { MapFile } from '../lib/map-file/map-file.types';
 import { mapHash } from '../lib/map-file/map-hash';
 import { writeMap } from '../lib/map-file/write-map';
 import { changeSummary, changeText, checkChange } from './check-change';
-import type { FileChange } from './check-change';
+import type { BoardState, FileChange } from './check-change';
 import { makeBoard } from './make-board';
 
 const HOPS = emptyMap('bhop');
 const STEPS = emptyMap('kz');
 const BOARDS = [makeBoard('mapper/hops', mapHash(layMap(HOPS)), [])];
 const AUTHOR = { id: 42, login: 'Mapper' };
-const OWNERS = new Map([['mapper', 42]]);
+const STATE: BoardState = { boards: BOARDS, owners: new Map([['mapper', 42]]), maps: new Map([[mapHash(layMap(HOPS)), ['mapper/hops']]]) };
 
 function change(path: string, content: string | Uint8Array = writeMap(STEPS), more: Partial<FileChange> = {}): FileChange {
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
@@ -24,17 +24,22 @@ function steps(folder: string): FileChange[] {
   return [change(`maps/${folder}/steps.json`)];
 }
 
+function stairs(index: number): MapFile['parts'][number] {
+  const y = -3000 - index * 80;
+  return { id: `s${index}`, type: 'stairs', min: [12, y, 10], max: [140, y + 70, 240], rise: 'north', steps: 64 };
+}
+
 function neverRead(): Promise<Uint8Array> {
   return Promise.reject(new Error('It was read.'));
 }
 
 async function textOf(...changes: readonly FileChange[]): Promise<string> {
-  return changeText(await checkChange(changes, BOARDS, AUTHOR, OWNERS));
+  return changeText(await checkChange(changes, AUTHOR, STATE));
 }
 
 describe('a pull request', () => {
   it('may bring maps, new ones and new versions', async () => {
-    const report = await checkChange([change('maps/mapper/steps.json'), change('maps/mapper/hops.json', writeMap({ ...HOPS, killY: -500 }), { kind: 'changed' })], BOARDS, AUTHOR, OWNERS);
+    const report = await checkChange([change('maps/mapper/steps.json'), change('maps/mapper/hops.json', writeMap({ ...HOPS, killY: -500 }), { kind: 'changed' })], AUTHOR, STATE);
     expect(report.ok).toBe(true);
     expect(changeText(report)).toMatch(/ok {2}maps\/mapper\/steps\.json\n.*A new map[^]*ok {2}maps\/mapper\/hops\.json\n.*new, empty board/);
     expect(await textOf(change('maps/mapper/hops.json', writeMap({ ...HOPS, title: 'Other' }), { kind: 'changed' }))).toContain('keeps its board');
@@ -47,7 +52,7 @@ describe('a pull request', () => {
     'maps', 'maps/mapper', 'maps/x.json', 'maps/mapper.json', 'maps/Mapper/x.json', 'maps/MAPPER/x.json', 'maps/mapper /x.json', 'maps/other/x.json', 'maps/mappe/x.json',
   ])('may not touch %j', async (path) => {
     const good = change('maps/mapper/steps.json');
-    expect(await checkChange([good, change(path)], BOARDS, AUTHOR, OWNERS)).toMatchObject({ ok: false });
+    expect(await checkChange([good, change(path)], AUTHOR, STATE)).toMatchObject({ ok: false });
   });
 
   it('says where the maps of its author go', async () => {
@@ -57,35 +62,35 @@ describe('a pull request', () => {
 
   it('may bring a map with a name that somebody else has too', async () => {
     const taken = [makeBoard('other/steps', 'a'.repeat(64), [])];
-    expect(await checkChange([change('maps/mapper/steps.json')], taken, { id: 42, login: 'mapper' }, OWNERS)).toMatchObject({ ok: true });
+    expect(await checkChange([change('maps/mapper/steps.json')], { id: 42, login: 'mapper' }, { ...STATE, boards: taken })).toMatchObject({ ok: true });
   });
 
   it.each(['some-app[bot]', '..', '', 'a/b', 'nul', 'a'.repeat(61)])('can not come from %j', async (login) => {
-    const report = await checkChange([change(`maps/${login}/steps.json`)], BOARDS, { id: 42, login }, OWNERS);
+    const report = await checkChange([change(`maps/${login}/steps.json`)], { id: 42, login }, STATE);
     expect(report.ok).toBe(false);
     expect(changeText(report)).toContain('can not be the name of a folder');
   });
 
   describe('goes by the account and not only by its name', () => {
     it('takes the first map of somebody new', async () => {
-      expect(await checkChange(steps('new-one'), BOARDS, { id: 7, login: 'New-One' }, OWNERS)).toMatchObject({ ok: true });
+      expect(await checkChange(steps('new-one'), { id: 7, login: 'New-One' }, STATE)).toMatchObject({ ok: true });
     });
 
     it('turns away a stranger who took a name that was given up', async () => {
-      const report = await checkChange(steps('mapper'), BOARDS, { id: 7, login: 'Mapper' }, OWNERS);
+      const report = await checkChange(steps('mapper'), { id: 7, login: 'Mapper' }, STATE);
       expect(report.ok).toBe(false);
       expect(changeText(report)).toContain('belongs to another account');
     });
 
     it('turns away the owner under a new name until the folder has it too', async () => {
       const author = { id: 42, login: 'New-Name' };
-      const early = await checkChange(steps('new-name'), BOARDS, author, OWNERS);
+      const early = await checkChange(steps('new-name'), author, STATE);
       expect(changeText(early)).toMatch(/Your maps are in maps\/mapper\/.*rename that folder to new-name/);
-      expect(await checkChange(steps('new-name'), BOARDS, author, new Map([...OWNERS, ['new-name', 42]]))).toMatchObject({ ok: true });
+      expect(await checkChange(steps('new-name'), author, { ...STATE, owners: new Map([...STATE.owners, ['new-name', 42]]) })).toMatchObject({ ok: true });
     });
 
     it('turns everybody away from maps that nobody is written down for', async () => {
-      const report = await checkChange(steps('mapper'), BOARDS, AUTHOR, new Map());
+      const report = await checkChange(steps('mapper'), AUTHOR, { ...STATE, owners: new Map() });
       expect(report.ok).toBe(false);
       expect(changeText(report)).toContain('Nobody has written down');
     });
@@ -108,6 +113,29 @@ describe('a pull request', () => {
     expect(await textOf(change('maps/mapper/a.json'), change('maps/mapper/b.json'))).toContain('the same map as mapper/a');
   });
 
+  it('goes by the maps that are there, also when their boards are not made yet', async () => {
+    const early = { ...STATE, boards: [] };
+    expect(changeText(await checkChange([change('maps/mapper/copy.json', writeMap(HOPS))], AUTHOR, early))).toContain('the same map as mapper/hops');
+  });
+
+  it('does not give the closed board of somebody else to a copy of their old map', async () => {
+    const closed = { ...STATE, boards: BOARDS.map((board) => ({ ...board, isOpen: false })), maps: new Map() };
+    const thief = await checkChange([change('maps/thief/hops.json', writeMap(HOPS))], { id: 7, login: 'thief' }, closed);
+    expect(thief.ok).toBe(false);
+    expect(changeText(thief)).toContain('its board belongs to somebody else');
+    expect(await checkChange([change('maps/mapper/hops.json', writeMap(HOPS), { kind: 'changed' })], AUTHOR, closed)).toMatchObject({ ok: true });
+  });
+
+  it('turns away a map that would take minutes to play a run in', async () => {
+    const parts = [...STEPS.parts, ...Array.from({ length: 20 }, (_, index) => stairs(index))];
+    expect(await textOf(change('maps/mapper/slow.json', writeMap({ ...STEPS, killY: -9000, parts })))).toMatch(/There are 1\d{3} solids in one place, and 1000 is the most/);
+  });
+
+  it('reads a file as it will be read from the disk', async () => {
+    expect(await checkChange([change('maps/mapper/a.json', `\uFEFF${writeMap(STEPS)}`)], AUTHOR, STATE)).toMatchObject({ ok: true });
+    expect(await checkChange([change('maps/mapper/a.json', `\uFEFF\uFEFF${writeMap(STEPS)}`)], AUTHOR, STATE)).toMatchObject({ ok: false });
+  });
+
   it('does not even read a file that is too large', async () => {
     expect(await textOf(change('maps/mapper/a.json', '', { size: LIMITS.file + 1, read: neverRead }))).toContain(`${LIMITS.file}`);
   });
@@ -115,7 +143,7 @@ describe('a pull request', () => {
   it('gives no orders to the workflow, and no HTML to the summary', async () => {
     const path = 'maps/mapper/\n::add-mask::x\r##[group]y:::z\u001b[2J\u202E<img src=x>`@you`</pre>';
     const map: MapFile = { ...STEPS, parts: [...STEPS.parts, { id: 'x', type: 'block', min: [0, 0, 0], max: [0, 0, 0] }] };
-    const report = await checkChange([change(path), change('maps/mapper/a.json', writeMap(map).replace('"x"', '"::error::##[x]</pre><b>"'))], BOARDS, AUTHOR, OWNERS);
+    const report = await checkChange([change(path), change('maps/mapper/a.json', writeMap(map).replace('"x"', '"::error::##[x]</pre><b>"'))], AUTHOR, STATE);
     const text = changeText(report);
     expect(report.ok).toBe(false);
     expect(text).not.toMatch(/::|##\[|\p{Bidi_Control}|[^\P{Cc}\n]/u);

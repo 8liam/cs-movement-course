@@ -3,9 +3,9 @@ import type { MovementSettings, Prestrafe } from '../../lib/room/room.types';
 
 export const AIR_ACCELERATE_RANGE = { min: 1, max: 200, step: 1 } as const;
 
-/** null means: whatever the room picks. */
+/** null means: whatever the map picks. */
 export const PRESETS: readonly { label: string; movement: MovementSettings | null }[] = [
-  { label: 'Per room', movement: null },
+  { label: 'Map', movement: null },
   { label: 'Vanilla', movement: STOCK_MOVEMENT },
   { label: 'KZ', movement: KZ_MOVEMENT },
   { label: 'KZTimer', movement: KZT_MOVEMENT },
@@ -26,7 +26,7 @@ export const PRESTRAFES: readonly { label: string; prestrafe: Prestrafe }[] = [
   { label: 'SimpleKZ', prestrafe: 'skz' },
 ];
 
-export const SCORE_NOTE = 'Best scores only count with per-room settings. A reload goes back to them.';
+export const SCORE_NOTE = 'Best scores only count with the settings of the map. A reload goes back to them.';
 
 export const GHOST = { label: 'Ghost', note: 'Your best run beside you' } as const;
 export const RESTART_NOTE = 'A run has one sensitivity, tick rate and movement. Changing them starts it over.';

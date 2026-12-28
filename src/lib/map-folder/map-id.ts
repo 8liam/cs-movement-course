@@ -1,5 +1,6 @@
+import { DEVICE_NAMES } from '../map-file/map-file.config';
 import { isMapId } from '../map-file/read-map';
-import { DEVICE_NAMES, MAP_EXTENSION, MAP_FOLDER_TEXT } from './map-folder.config';
+import { MAP_EXTENSION, MAP_FOLDER_TEXT } from './map-folder.config';
 
 /** Why a map can not have this id, or null when it can. */
 export function idProblem(id: string): string | null {

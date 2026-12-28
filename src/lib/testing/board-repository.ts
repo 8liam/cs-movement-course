@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { MapFile } from '../map-file/map-file.types';
 import { writeMap } from '../map-file/write-map';
 import { MAPS_FOLDER } from '../map-folder/map-folder.config';
@@ -16,7 +16,8 @@ export function issueBody(map: string, run: string): string {
 
 export interface TestRepository {
   readonly root: string;
-  putMap(id: string, map: MapFile): Promise<void>;
+  /** The name has the owner in it, as in `mapper/hops`. */
+  putMap(name: string, map: MapFile): Promise<void>;
   remove(): Promise<void>;
 }
 
@@ -24,8 +25,12 @@ export interface TestRepository {
 export async function makeRepository(maps: Readonly<Record<string, MapFile>>): Promise<TestRepository> {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'course-board-')));
   await mkdir(join(root, MAPS_FOLDER));
-  const putMap = (id: string, map: MapFile): Promise<void> => writeFile(join(root, MAPS_FOLDER, `${id}.json`), writeMap(map));
-  for (const [id, map] of Object.entries(maps)) await putMap(id, map);
+  const putMap = async (name: string, map: MapFile): Promise<void> => {
+    const file = join(root, MAPS_FOLDER, `${name}.json`);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, writeMap(map));
+  };
+  for (const [name, map] of Object.entries(maps)) await putMap(name, map);
   await syncBoards(root);
   return { root, putMap, remove: () => rm(root, { recursive: true, force: true }) };
 }

@@ -10,7 +10,7 @@ export { changeSummary, changeText, checkChange } from './check-change';
 export type { ChangeReport, FileChange, FileReport } from './check-change';
 export { readIssueBody } from './issue-body';
 export type { IssueReading } from './issue-body';
-export { readIssueEvent } from './issue-event';
+export { readChangeAuthor, readIssueEvent } from './issue-event';
 export type { IssueEvent } from './issue-event';
 export { judgeIssue } from './judge-issue';
 export { readResult, resultText } from './result';

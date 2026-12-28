@@ -1,6 +1,7 @@
 import type { BoardEntry, ListId } from '../../board/board-file';
 import { tickRateOf } from '../../board/board-file';
 import { LIST_IDS } from '../../board/board-file.config';
+import { readName } from '../../board/board-map';
 import type { KeptRun } from '../../lib/game/run-shelf';
 import { button, el } from '../../utils/dom';
 import { count, seconds } from '../../utils/format';
@@ -42,8 +43,10 @@ export class BoardPanel {
     const { runs, count: all } = board.lists[list];
     const rows = runs.slice(0, ROWS_SHOWN).map((entry, index) => this.row(shown, entry, index + 1));
     const left = all - rows.length;
+    const map = readName(board.map);
     this.root.replaceChildren(
       el('div', 'board-head', el('h2', '', BOARD_TEXT.title), ...this.lists(shown)),
+      ...(map === null ? [] : [el('p', 'note', BOARD_TEXT.by(map.owner))]),
       rows.length === 0 ? el('p', 'note', BOARD_TEXT.empty) : el('ol', 'board-runs', ...rows),
       ...(rows.length > 0 && left > 0 ? [el('p', 'note', moreRuns(left))] : []),
       this.submit(shown),

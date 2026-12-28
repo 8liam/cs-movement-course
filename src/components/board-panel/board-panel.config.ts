@@ -8,6 +8,7 @@ export const ROWS_SHOWN = 10;
 
 export const BOARD_TEXT = {
   title: 'Leaderboard',
+  by: (owner: string) => `Map by ${owner}`,
   loading: 'Looking for the board of this map.',
   empty: 'Nobody is on this list yet.',
   watch: 'Watch',

@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { ID_PATTERN, LIMITS } from '../lib/map-file/map-file.config';
+import { isMapId } from '../lib/map-file/read-map';
 import {
   BOARD_LIMITS,
   BOARD_VERSION,
@@ -10,11 +10,15 @@ import {
   RUN_PATTERN,
   TICK_RATES,
 } from './board-file.config';
+import { LONGEST_NAME, readName } from './board-map';
 
 /** Whole numbers from GitHub: the id of a person, the number of an issue. */
 export const numberSchema = z.int().check(z.gte(1));
 export const hashSchema = z.string().check(z.regex(HASH_PATTERN));
-export const mapIdSchema = z.string().check(z.maxLength(LIMITS.id), z.regex(ID_PATTERN));
+/** `some-one/long-bend` */
+const mapNameSchema = z.string().check(z.maxLength(LONGEST_NAME), z.refine((name) => readName(name) !== null));
+/** Boards and runs from before maps had an owner still say only `long-bend`. */
+const oldNameSchema = z.union([mapNameSchema, z.string().check(z.refine(isMapId))]);
 export const listIdSchema = z.enum(LIST_IDS);
 export type ListId = z.infer<typeof listIdSchema>;
 
@@ -50,7 +54,7 @@ const listSchema = z.object({
 
 export const boardSchema = z.object({
   version: z.literal(BOARD_VERSION),
-  map: mapIdSchema,
+  map: oldNameSchema,
   hash: hashSchema,
   physics: z.string().check(z.minLength(1), z.maxLength(BOARD_LIMITS.version)),
   rules: z.int().check(z.gte(1)),
@@ -63,7 +67,7 @@ export type Board = z.infer<typeof boardSchema>;
 
 /** What a judged run is, apart from who made it. */
 export const judgedSchema = z.object({
-  map: mapIdSchema,
+  map: mapNameSchema,
   hash: hashSchema,
   tickRate: z.union(TICK_RATES.map((rate) => z.literal(rate))),
   ticks: entrySchema.shape.ticks,
@@ -85,6 +89,7 @@ export const runFileSchema = z.object({
   order: numberSchema,
   day: daySchema,
   ...judgedSchema.shape,
+  map: oldNameSchema,
 });
 export type RunFile = z.infer<typeof runFileSchema>;
 

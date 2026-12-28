@@ -1,6 +1,6 @@
 /** Everything that is made from the source of the package. `run.ts` lets Vite load it, because Node can not. */
 import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from 'vite';
 import { BoardFolder } from '../../src/board/board-folder';
 import { judgeIssue } from '../../src/board/judge-issue';
@@ -27,8 +27,8 @@ export async function submit(root: string, user: { readonly id: number; readonly
 /** A copy of a board repository with some people on the board, or a new one with a small map. */
 export async function makeBoards(base: string, original: string | null): Promise<string> {
   const root = await mkdtemp(join(base, 'boards-'));
-  await mkdir(join(root, 'maps'));
   const file = join(root, 'maps', `${BOARD_MAP}.json`);
+  await mkdir(dirname(file), { recursive: true });
   if (original === null) await writeFile(file, writeMap(emptyMap('bhop')));
   else for (const name of ['maps', 'boards']) await cp(join(original, name), join(root, name), { recursive: true });
   await syncBoards(root);

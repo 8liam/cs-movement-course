@@ -63,7 +63,10 @@ export const PLAIN_MODE = '100644';
 export const CHANGE_TEXT = {
   tooMany: (count: number) => `This changes ${count} files. ${CHANGE_LIMITS.files} is the most in one pull request.`,
   nothing: 'This changes nothing.',
-  notMap: 'Only files in maps/ with a name like my-map.json may be changed: lower case letters, digits and hyphens. A maintainer can still merge this by hand.',
+  noFolder: 'Your name on GitHub can not be the name of a folder here. A maintainer has to do this by hand.',
+  notMap: (folder: string) =>
+    `Only your own maps may be changed, in files like maps/${folder}/my-map.json. The name of the file is made of lower case letters, digits and hyphens. A maintainer can still merge this by hand.`,
+  otherOwner: (folder: string) => `This is in the folder of somebody else. Your maps go into maps/${folder}/. A maintainer can still merge this by hand.`,
   removed: 'This takes a map away or gives it another name. A maintainer has to do that by hand.',
   mode: 'This is not a plain file.',
   size: (bytes: number, most: number) => `The file has ${bytes} bytes, and a map can have ${most}.`,
@@ -74,8 +77,13 @@ export const CHANGE_TEXT = {
   newMap: 'A new map.',
   newBoard: 'This map is here already and now plays in another way. It gets a new, empty board, and the old one is closed.',
   sameBoard: 'This map is here already and plays as before. It keeps its board.',
-  good: 'These maps can be merged. Play them first: this check does not know whether a map is any good or whose it is.',
+  good: 'These maps can be merged. Play them first: this check does not know whether a map is any good, or who made it.',
   bad: 'This can not be merged as it is.',
+} as const;
+
+/** For what lies in the wrong place in `maps/`. */
+export const OWNER_TEXT = {
+  place: 'Maps go into a folder with the name of their owner on GitHub, in lower case: maps/some-one/my-map.json.',
 } as const;
 
 export const SYNC_TEXT = {

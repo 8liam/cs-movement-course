@@ -8,7 +8,7 @@ import { SOURCE_KEEP_MS } from './board-source.config';
 import { makeBoard } from './make-board';
 
 const HASH = 'a'.repeat(64);
-const BOARD = makeBoard('hops', HASH, []);
+const BOARD = makeBoard('mapper/hops', HASH, []);
 
 /** Answers with this, and keeps what it was asked. */
 function server(answer: () => Response | Promise<Response>): { readonly ask: Fetch; readonly asked: string[]; readonly options: RequestInit[] } {
@@ -32,7 +32,7 @@ function withEntry(entry: Record<string, unknown>): unknown {
 
 describe('a run on GitHub', () => {
   const run: RunFile = {
-    version: 1, user: { id: 5, login: 'a' }, issue: 1, order: 1, day: '2026-12-27', map: 'hops', hash: HASH,
+    version: 1, user: { id: 5, login: 'a' }, issue: 1, order: 1, day: '2026-12-27', map: 'mapper/hops', hash: HASH,
     tickRate: 64, ticks: 10, falls: 0, teleports: 0, print: HASH, data: 'x',
   };
 
@@ -93,6 +93,8 @@ describe('the boards on GitHub', () => {
     ['a path as a person', withEntry({ user: { id: '../1', login: 'a' } })],
     ['no time', withEntry({ ticks: 0 })],
     ['a map with a path in it', { ...BOARD, map: '../x' }],
+    ['a map with a longer path in it', { ...BOARD, map: 'mapper/deep/x' }],
+    ['HTML as the owner of the map', { ...BOARD, map: '<b>/x' }],
     ['no lists', { ...BOARD, lists: {} }],
     ['nothing', null],
   ])('are broken with %s', async (_, content) => {
@@ -115,9 +117,15 @@ describe('the boards on GitHub', () => {
     expect(sent).toBeLessThan(BOARD_LIMITS.boardFile * 2);
   });
 
+  it('may be from before maps had an owner', async () => {
+    const old = { ...BOARD, map: 'hops', isOpen: false };
+    const source = createBoardSource('some/maps', server(() => new Response(JSON.stringify(old))).ask);
+    expect(await source.board(HASH)).toEqual({ ok: true, value: old });
+  });
+
   it('have a form with the map filled in', () => {
-    const address = new URL(createBoardSource('some/maps').formAddress('hops'));
+    const address = new URL(createBoardSource('some/maps').formAddress('mapper/hops'));
     expect(address.origin + address.pathname).toBe('https://github.com/some/maps/issues/new');
-    expect(Object.fromEntries(address.searchParams)).toEqual({ template: 'run.yml', title: 'Run on hops', map: 'hops' });
+    expect(Object.fromEntries(address.searchParams)).toEqual({ template: 'run.yml', title: 'Run on mapper/hops', map: 'mapper/hops' });
   });
 });

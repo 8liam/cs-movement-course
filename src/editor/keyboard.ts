@@ -13,6 +13,11 @@ export function typingIn(target: EventTarget | null): TextBox | null {
   return target instanceof HTMLInputElement && !NOT_TYPED.includes(target.type) ? target : null;
 }
 
+/** Fields take what was typed when the keyboard leaves them. For a moment when nobody would do that by hand. */
+export function finishTyping(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
 function fits({ code, key, command = false, shift }: KeyChord, event: KeyboardEvent): boolean {
   if ((event.ctrlKey || event.metaKey) !== command) return false;
   if (shift !== undefined && event.shiftKey !== shift) return false;

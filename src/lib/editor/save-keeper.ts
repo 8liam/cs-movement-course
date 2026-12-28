@@ -104,14 +104,15 @@ export class SaveKeeper {
     return !this.hasOwnWork;
   }
 
-  /** Writes the copy in the browser now. For a page that is about to go away. */
-  keepDraft(): void {
+  /** Writes the copy in the browser now, for a page that may go away. False when the browser would not keep it. */
+  keepDraft(): boolean {
     clearTimeout(this.draftTimer);
     // A file can be written in another way than the editor does it. That alone is no work.
-    if (this.isDisposed || !this.hasWork) return;
+    if (this.isDisposed || !this.hasWork) return true;
     const text = this.options.textOf();
-    if (text === this.savedText) this.options.drafts.drop(this.id);
-    else this.options.drafts.keep(this.id, { text, base: this.base, at: this.now() });
+    if (text !== this.savedText) return this.options.drafts.keep(this.id, { text, base: this.base, at: this.now() });
+    this.options.drafts.drop(this.id);
+    return true;
   }
 
   /** The person wants what they have, and not what is in the file now. */
@@ -124,15 +125,19 @@ export class SaveKeeper {
     await this.save();
   }
 
-  /** The person takes what is in the file. `show` puts it on the screen, which is no change to save. */
-  tookTheirs(show: () => void): void {
-    if (this.current.kind !== 'changed' || this.current.theirs === null) return;
+  /**
+   * The person takes what is in the file now. `show` puts that on the screen, which is no change to save, or
+   * says false when it can not. Gives back what `show` said.
+   */
+  takeTheirs(show: (text: string) => boolean): boolean {
+    if (this.current.kind !== 'changed' || this.current.theirs === null) return false;
     const { revision, text } = this.current.theirs;
-    show();
+    if (!show(text)) return false;
     this.base = revision;
     this.savedText = text;
     this.savedChanges = this.changes;
     this.finish();
+    return true;
   }
 
   dispose(): void {
@@ -175,7 +180,7 @@ export class SaveKeeper {
         this.fail(result.messages.length === 0 ? [SAVE_TEXT.refused] : result.messages);
         return;
       case 'offline':
-        this.fail([SAVE_TEXT.offline]);
+        this.fail([this.keepDraft() ? SAVE_TEXT.offline : SAVE_TEXT.offlineAndNoCopy]);
         this.plan(SAVE_TIMES.retry);
     }
   }

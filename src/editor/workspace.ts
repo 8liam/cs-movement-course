@@ -39,7 +39,7 @@ import { listenToClipboard } from './clipboard-keys';
 import { STEPS } from './commands/commands.config';
 import { SHELL_TEXT } from './editor.config';
 import type { EditorExtensions, MapDesk, Panel, PanelPlace, PlayPlace, Workbench } from './extensions.types';
-import { commandFor, typingIn } from './keyboard';
+import { commandFor, finishTyping, typingIn } from './keyboard';
 import type { EditorRuns } from './player-runs';
 
 export interface WorkspaceOptions {
@@ -192,16 +192,18 @@ export class Workspace {
       if (event.key === 'Alt') event.preventDefault();
     }, { signal });
     window.addEventListener('beforeunload', (event) => {
+      finishTyping();
       if (!this.keeper.hasOwnWork) return;
       this.keeper.keepDraft();
       void this.keeper.save();
       event.preventDefault();
     }, { signal });
-    window.addEventListener('pagehide', () => this.keeper.keepDraft(), { signal });
-    // Whoever clicks into the picture is done typing.
-    this.viewport.root.addEventListener('pointerdown', () => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    window.addEventListener('pagehide', () => {
+      finishTyping();
+      this.keeper.keepDraft();
     }, { signal });
+    // Whoever clicks into the picture is done typing.
+    this.viewport.root.addEventListener('pointerdown', finishTyping, { signal });
     listenToClipboard(this.bench, () => this.isFree, signal);
   }
 
@@ -314,7 +316,7 @@ export class Workspace {
   /** Only the picture stays on the page. */
   private takeOver(): ReturnType<Viewport['lend']> {
     this.root.classList.add('is-playing');
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    finishTyping();
     return this.viewport.lend();
   }
 
@@ -334,7 +336,7 @@ export class Workspace {
       return;
     }
     // Nothing of the person is lost, so there is nothing to ask.
-    this.toast.say(this.takeFile(state.theirs) ? SHELL_TEXT.tookFile : SHELL_TEXT.fileBroken);
+    this.toast.say(this.takeFile() ? SHELL_TEXT.tookFile : SHELL_TEXT.fileBroken);
   }
 
   /** Asks which of two versions stays, or saves now. */
@@ -354,14 +356,22 @@ export class Workspace {
       : await ask(this.root, SHELL_TEXT.changed, SHELL_TEXT.changedLines, [{ value: 'mine', name: SHELL_TEXT.keepMine }, { value: 'file', name: SHELL_TEXT.takeFile }, later]);
     this.isAsking = false;
     if (answer === 'mine') await this.keeper.keepMine();
-    else if (answer === 'file' && theirs !== null && !this.takeFile(theirs)) this.toast.say(SHELL_TEXT.fileBroken);
+    else if (answer === 'file') await this.takeAnswer();
+  }
+
+  /** The file may be another one than when the question was asked. */
+  private async takeAnswer(): Promise<void> {
+    const { state } = this.keeper;
+    if (state.kind !== 'changed') return;
+    if (state.theirs === null) await this.settleSaving();
+    else if (!this.takeFile()) this.toast.say(SHELL_TEXT.fileBroken);
   }
 
   /** As one step, so that undo brings back what was here. False when the file has errors. */
-  private takeFile({ text }: StoredMap): boolean {
-    const reading = readMap(text);
-    if (!reading.ok) return false;
-    this.keeper.tookTheirs(() => this.editor.change(SHELL_TEXT.fileStep, () => ({ map: reading.map })));
-    return true;
+  private takeFile(): boolean {
+    return this.keeper.takeTheirs((text) => {
+      const reading = readMap(text);
+      return reading.ok && this.editor.change(SHELL_TEXT.fileStep, () => ({ map: reading.map })).ok;
+    });
   }
 }

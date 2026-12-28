@@ -16,7 +16,7 @@ import type { BrowserName } from '../browsers/browsers.types.ts';
 import { launch } from '../browsers/launch.ts';
 import { wantedBrowsers } from '../browsers/wanted.ts';
 import { check } from './check.ts';
-import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, HOPS, JUMP_AT, HOP_X, LOCK_SPOT, LOCK_WAIT, PLAY_TIMEOUT, SHOTS_FOLDER, SIZES } from './editor-tour.config.ts';
+import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, GRAPHICS_WAIT, HOPS, JUMP_AT, HOP_X, LOCK_SPOT, LOCK_WAIT, PLAY_TIMEOUT, SHOTS_FOLDER, SIZES } from './editor-tour.config.ts';
 import { fromNothing } from './from-nothing.ts';
 import { Hands, part } from './hands.ts';
 import type { Tour } from './hands.ts';
@@ -215,6 +215,18 @@ async function files(tour: Tour): Promise<void> {
   await page.locator('.ed-save[data-state="saved"]').waitFor();
   assert.equal(part(await hands.map(), 'step-1').min?.[1], 40);
 
+  // The file changes once more while the question is open, and then again when it is answered.
+  await hands.type('Place, Y', '44');
+  await outside('Third');
+  await page.getByRole('dialog').getByText('The file was changed outside').waitFor();
+  await outside('Fourth');
+  await hands.button('Take the file').click();
+  await page.locator('.ed-title', { hasText: 'Fourth' }).waitFor();
+  await page.locator('.ed-save[data-state="saved"]').waitFor();
+  await hands.type('Place, Y', '40');
+  await page.locator('.ed-save[data-state="saved"]').waitFor();
+  assert.match(String(await page.evaluate("window.store.load('new-kz').then(({ value }) => value.text)")), /"title": "Fourth"/);
+
   // Nobody answers, and the page goes away.
   await page.evaluate('window.store.setOffline(true)');
   await hands.type('Place, Y', '56');
@@ -227,12 +239,28 @@ async function files(tour: Tour): Promise<void> {
   await hands.ready();
   assert.equal(part(await hands.map(), 'step-1').min?.[1], 56);
   await page.locator('.ed-save[data-state="saved"]').waitFor();
+
+  // Typed, and the page goes away before Enter.
+  await hands.pick('First jump, block');
+  await page.getByLabel('Place, Y', { exact: true }).fill('60');
+  await page.reload();
+  const copy = hands.button('Go on with the copy');
+  await copy.or(page.locator('.ed-page')).first().waitFor();
+  if (await copy.isVisible()) await copy.click();
+  await hands.ready();
+  assert.equal(part(await hands.map(), 'step-1').min?.[1], 60);
   await hands.close();
 
   const broken = await Hands.open(tour, `${url}?edit=broken`);
   await broken.page.getByText('What is wrong').waitFor();
   await broken.shot('12-broken-file');
   const text = broken.page.getByLabel('Text of the file');
+  await text.fill(`half done ${await text.inputValue()}`);
+  broken.page.on('dialog', (dialog) => void dialog.accept());
+  await broken.page.reload();
+  await broken.button('Go on with the copy').click();
+  assert.match(await text.inputValue(), /^half done /);
+  await text.fill((await text.inputValue()).replace('half done ', ''));
   await text.fill((await text.inputValue()).replace('blok', 'block'));
   await broken.button('Save and open the map').click();
   await broken.ready();
@@ -247,6 +275,27 @@ async function files(tour: Tour): Promise<void> {
   assert.equal((await none.map()).title, 'My map');
   await none.close();
   done('files that change, break, go missing or can not be saved');
+}
+
+/** The graphics of a computer can start again while a page is open. The picture has to be the same after it. */
+async function newGraphics(tour: Tour): Promise<void> {
+  const hands = await (await Hands.open(tour, `${tour.url}?edit=new-bhop`)).ready();
+  const { page } = hands;
+  const picture = page.locator('.editor-picture');
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(GRAPHICS_WAIT);
+  const before = await picture.screenshot();
+  await page.evaluate(`(async () => {
+    const graphics = document.querySelector('.editor-picture').getContext('webgl2').getExtension('WEBGL_lose_context');
+    graphics.loseContext();
+    await new Promise((settle) => setTimeout(settle, ${GRAPHICS_WAIT}));
+    graphics.restoreContext();
+    await new Promise((settle) => setTimeout(settle, ${GRAPHICS_WAIT}));
+  })()`);
+  const after = await picture.screenshot({ path: join(tour.shots, '18-new-graphics.png') });
+  assert.ok(before.equals(after), 'The picture is another one after the graphics started again.');
+  await hands.page.context().close();
+  tour.done('the picture came back after the graphics started again');
 }
 
 function middle(values: readonly number[], part_: number): string {
@@ -330,6 +379,7 @@ async function course(tour: Tour): Promise<void> {
 async function everything(tour: Tour): Promise<void> {
   await course(tour);
   await files(tour);
+  await newGraphics(tour);
   await fromNothing(tour);
   await precise(tour);
   await check(tour);

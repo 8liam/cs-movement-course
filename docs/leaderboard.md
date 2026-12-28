@@ -19,7 +19,7 @@ It is `8liam/cs-movement-maps` when left out. `false` turns it off, and then nob
 
 The menu shows the ten best runs of the map. Watch plays one through the eyes of its player. Race puts one beside you as a ghost in the place of your own best run, also when the ghost is off in the settings. "Submit best" and "Submit last" copy a run and open the form with the map filled in. The run goes through the clipboard because an address is too short for it. A run of more than 65,000 characters does not fit into an issue, and the game says so before it opens anything. By the measurements in [replay-format.md](replay-format.md#how-long-a-link-gets) that is between five and a half and nine and a half minutes of a hand that never rests.
 
-A map belongs to a board by its hash and not by its name, so `my-map` in a project finds its board under any name. Above the runs stands whose map it is. Without a board, without a network or with a file that is not as it should be, there is one line in the menu and the game goes on.
+A map belongs to a board by its hash and not by its name, so `my-map` in a project finds its board under any name. Above the runs stands whose map it is, and which [version](#versions-of-a-map) of it. Without a board, without a network or with a file that is not as it should be, there is one line in the menu and the game goes on.
 
 ### Where the files are read from
 
@@ -39,7 +39,7 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 | File | What it is |
 | --- | --- |
 | `maps/<owner>/<map>.json` | The maps, in a folder for each person. The files are as in a project |
-| `boards/<hash>.json` | Made by a workflow: up to 100 runs for each list, and how many there are |
+| `boards/<hash>.json` | Made by a workflow: the map and its version, up to 100 runs for each list, and how many there are |
 | `runs/<hash>/<list>/<person>.json` | The best run of a person in a list, with the replay in it |
 | `owners/<owner>.json` | The number of the account that the folder in `maps/` belongs to |
 | `runs/<hash>/removed.json` | Prints of runs that a maintainer took away, so that they are not sent again |
@@ -48,6 +48,18 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 `<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: ticks go differently at 64 and 128, and KZ runs with and without teleports are separate.
 
 A board is made from the runs alone. Of two runs with as many ticks, the one that was stored first stands first. `order` in the file of a run says which that was. The number of the issue does not, because an old issue can be edited to bring a new run.
+
+### Versions of a map
+
+A map can be changed as often as its maker likes. It keeps its name, and the versions are counted: the first is 1.
+
+- A new version is any change that gives the map another [hash](map-format.md#the-hash), such as a wall that moved by one unit. It starts with an empty board. The runs from before do not count on it, because the same keys may lead somewhere else now.
+- A new title, the text of a sign or another colour is no new version. The board stays as it is.
+- Only the board of the newest version is open. An older board that has a run on it stays as a file, with `"isOpen": false`, and so do its runs. An older board that nobody has a run on is deleted, so trying things out leaves nothing behind.
+- Putting an older version back opens its board again, with its number and its runs.
+- An update of the game that changes the physics or the rules is a new version of every map too.
+
+The check of a pull request says which version it makes, and how many runs stop counting with it. The number is `mapVersion` in the file of the board. Boards made before 0.4.0 of this package get theirs the next time that "Boards" runs. The game has no list of the old versions yet. A site that still has an old version of the map shows its board if there is one, and can not submit to it.
 
 ### Names of maps
 
@@ -87,7 +99,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 
 - Text from an issue or a pull request never goes into a shell, into `run:` or into a path. Scripts read it from the file of the event, or out of git by the number of the object. The owner and the map in an issue are compared with the names that are there, and the names that are there make the path. The other parts of a path are the number of the person, a hash that is made here from the map, and the name of a list.
 - The job that reads an issue has `contents: read`. The one with `contents: write` and `issues: write` gets a small file from it and checks its shape again, and that it is for this issue and this person. It never sees the text of the issue. It does carry the replay as text, which can only have letters, digits, `-` and `_`.
-- A pull request runs with `pull_request_target`, so the workflow, the scripts and the package all come from `main`. Its files are never checked out. They are read out of git by the number of the object, and nothing of them is run. The token can only read.
+- A pull request runs with `pull_request`. The scripts and the package come from `main`, and only the file of the workflow itself comes from the pull request. Its other files are never checked out. They are read out of git by the number of the object, and nothing of them is run. The token can only read.
 - All runs and boards wait in one queue. `queue: max` lets 100 of them wait. Without it GitHub cancels all but the newest one that waits.
 - A push that comes second is done again on the newest `main`.
 - Actions are pinned to a commit. The token is given to one step and is never on the disk.
@@ -98,9 +110,9 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 - **A changed copy.** Somebody can take a run from the board, change one turn or wait a tick longer at the start, and send it. It is another run then. The first one keeps its place among runs with as many ticks.
 - **A beaten run.** Only the best run of each person is kept, so an older one that is no longer there is not found again.
 - **Many accounts, and many bad runs.** The limit of the day counts stored runs of one account. An issue that is turned away costs a minute or two of the queue and is not counted. More than 100 waiting are cancelled by GitHub and get no answer. Editing the issue sends it again. Block the account, or limit who may open issues in the settings of the repository.
-- **A second green mark.** The check "Maps" can not be changed by the pull request it looks at. But a pull request can bring a workflow of its own that also says yes to something. Look at the check "Maps" by name, and at the list of files, before you merge.
+- **A false green mark.** A pull request that changes `.github/workflows/maps.yml`, or brings a workflow of its own, can give itself a green mark. It can not write anything with it. Look at the list of files before you merge, and merge nothing that touches more than `maps/` unless you read all of it.
 - **A map that somebody else made.** The check knows who sends a map, and whether the same one is there already. It can not know who made it, and a copy with one block moved is another map. Look at it before you merge.
-- **A map that changes at that moment.** A run that was judged just before its map was changed goes to the board of the version it was made in. That board is closed right after, with the run on it.
+- **A map that changes at that moment.** A run that was judged just before its map was changed goes to the board of the version it was made in, if that board is still open. It is closed right after, with the run on it.
 - **A map that is slow.** The time for a tick grows with the square of the solids in one place. The check takes at most 1,000 of them. With 961 the longest run took about 22 seconds on a laptop, and the maps in `fixtures/maps` have 30 or fewer. A map that a maintainer merges in spite of the check can still use up the 2 minutes, and then the issue stays open.
 - **An old green mark.** The check looks at a pull request when it changes, and not again when `main` does. Of two pull requests with the same map, both can be green. When both are merged, "Boards" says so and fails.
 
@@ -109,7 +121,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 A board belongs to one version of the physics and the rules. When the board repository moves to a newer version of this package:
 
 1. Change the version in `.github/actions/course/action.yml`. It is the only place.
-2. Merge that to `main`. The workflow "Boards" makes a board for each map. Where the hash of a map changed, that is a new and empty one, and the old one gets `"isOpen": false`. No run and no board is deleted.
+2. Merge that to `main`. The workflow "Boards" makes a board for each map. Where the hash of a map changed, that is a new [version](#versions-of-a-map) with an empty board. The old one is closed when somebody has a run on it, and deleted when nobody has. No run is deleted.
 3. Update the sites too. A site with the old version finds the old board and can not submit to it. A site with the new version finds the new one.
 
 Old runs can not be moved: with other physics the same keys lead somewhere else.
@@ -127,7 +139,7 @@ Old runs can not be moved: with other physics the same keys lead somewhere else.
 | `answerFor` | The text for an issue, and whether to close it |
 | `readChangeEvent` | From the file of an event to the pull request, and the account that opened it |
 | `readBoardState`, `checkChange`, `changeText`, `changeSummary` | What is on `main`, the check of a pull request against it, and what it says |
-| `syncBoards` | Makes the boards that are missing or broken, closes the old ones, and lists what a person has to look at |
+| `syncBoards` | Makes the boards that are missing or broken, numbers the versions, closes the old boards or deletes the empty ones, and lists what a person has to look at |
 | `syncOwners` | Writes down the accounts of new folders |
 
 `npm run e2e:board` builds a site and uses its board in Chromium, with a board from a folder and nothing asked of GitHub. `node tools/board/run.ts ../cs-movement-maps` takes the maps of a real one. The tests of the scripts are in the board repository.

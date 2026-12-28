@@ -175,7 +175,7 @@ Four numbers can change, each for a reason of its own.
 | What changes | What happens to maps and boards |
 | --- | --- |
 | `version` of a file | Every version keeps its reader, so an old file stays readable. A package that is older than the file says to update |
-| The physics, `@unsurf/cs-movement` | Every map gets a new hash, and so a new board. The old boards stay as they are, for the old version |
+| The physics, `@unsurf/cs-movement` | Every map gets a new hash, and so a new board. The old boards stay for the old version, if [anybody has a run on them](leaderboard.md#versions-of-a-map) |
 | The rules of a run: the clock, stages, falls, checkpoints, the start | The same |
 | The way the text of the hash is put together | The same |
 

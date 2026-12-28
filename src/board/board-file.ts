@@ -101,6 +101,13 @@ export const personFileSchema = z.object({
 });
 export type PersonFile = z.infer<typeof personFileSchema>;
 
+/** Whose folder in `maps/` this is. The name of an account can change and go to somebody else. Its number can not. */
+export const ownerFileSchema = z.object({
+  version: z.literal(BOARD_VERSION),
+  id: numberSchema,
+});
+export type OwnerFile = z.infer<typeof ownerFileSchema>;
+
 /** The list a run belongs to. */
 export function listOf({ tickRate, teleports }: Pick<JudgedRun, 'tickRate' | 'teleports'>): ListId {
   return teleports === 0 ? `${tickRate}` : `${tickRate}-teleports`;
@@ -111,6 +118,6 @@ export function tickRateOf(list: ListId): (typeof TICK_RATES)[number] {
 }
 
 /** The text of any file here, so that a change to one run is a small change to a file. */
-export function fileText(content: Board | RunFile | PersonFile): string {
+export function fileText(content: Board | RunFile | PersonFile | OwnerFile): string {
   return `${JSON.stringify(content, null, 2)}\n`;
 }

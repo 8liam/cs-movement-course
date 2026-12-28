@@ -67,6 +67,9 @@ export const CHANGE_TEXT = {
   notMap: (folder: string) =>
     `Only your own maps may be changed, in files like maps/${folder}/my-map.json. The name of the file is made of lower case letters, digits and hyphens. A maintainer can still merge this by hand.`,
   otherOwner: (folder: string) => `This is in the folder of somebody else. Your maps go into maps/${folder}/. A maintainer can still merge this by hand.`,
+  otherAccount: (folder: string) => `maps/${folder}/ belongs to another account, which had this name before. A maintainer has to look at this.`,
+  newName: (before: string, folder: string) => `Your maps are in maps/${before}/, from before you changed your name. A maintainer has to rename that folder to ${folder} first.`,
+  noAccount: (folder: string) => `Nobody has written down yet which account maps/${folder}/ belongs to. The workflow "Boards" does that. A maintainer has to look at this.`,
   removed: 'This takes a map away or gives it another name. A maintainer has to do that by hand.',
   mode: 'This is not a plain file.',
   size: (bytes: number, most: number) => `The file has ${bytes} bytes, and a map can have ${most}.`,
@@ -87,6 +90,7 @@ export const OWNER_TEXT = {
 } as const;
 
 export const SYNC_TEXT = {
+  noAccount: (owner: string) => `GitHub knows no account ${owner}, so maps/${owner}/ belongs to nobody. Its owner can not change the maps by pull request.`,
   noClock: (id: string) => `${id} has no clock, so it gets no board.`,
   shared: (id: string, other: string) => `${id} is the same map as ${other}, so they share a board.`,
 } as const;

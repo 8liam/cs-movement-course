@@ -41,6 +41,7 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 | `maps/<owner>/<map>.json` | The maps, in a folder for each person. The files are as in a project |
 | `boards/<hash>.json` | Made by a workflow: up to 100 runs for each list, and how many there are |
 | `runs/<hash>/<list>/<person>.json` | The best run of a person in a list, with the replay in it |
+| `owners/<owner>.json` | The number of the account that the folder in `maps/` belongs to |
 | `people/<person>.json` | How many runs of a person were stored on their last day |
 
 `<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: ticks go differently at 64 and 128, and KZ runs with and without teleports are separate.
@@ -53,7 +54,9 @@ A board is made from the runs alone. Of two runs with as many ticks, the one tha
 
 The check of a pull request takes only maps in the folder of whoever opened it. A maintainer can still merge another one by hand, for a map that two people made, say.
 
-When somebody changes their name on GitHub, a maintainer renames the folder. The boards go by the hash, so every run stays. GitHub gives the old name free, and whoever takes it could then change the maps in a folder that was left behind.
+A name on GitHub can change and then go to somebody else, and the number of an account can not. So the workflow "Boards" writes the number down in `owners/<owner>.json` when a folder is new, and never changes it. The check looks at both: whoever takes a name that was given up can not touch the maps of the one who had it.
+
+When somebody changes their name, a maintainer renames their folder in `maps/`. The boards go by the hash, so every run stays. The old file in `owners/` stays too, and keeps the old name closed. To give that name to its new holder, delete the file by hand.
 
 A map that lies in `maps/` itself, or in a folder with another kind of name, stops the workflow "Boards" with a message.
 
@@ -117,8 +120,9 @@ Old runs can not be moved: with other physics the same keys lead somewhere else.
 | `resultText`, `readResult` | The result between the two jobs |
 | `storeRun` | Writes the run, the person and the board. Can be done again on newer files |
 | `answerFor` | The text for an issue, and whether to close it |
-| `readChangeAuthor` | From the file of an event to the name of whoever opened the pull request |
+| `readChangeAuthor` | From the file of an event to the account that opened the pull request |
 | `checkChange`, `changeText`, `changeSummary` | The check of a pull request, and what it says |
 | `syncBoards` | Makes the boards that are missing and closes the old ones |
+| `syncOwners` | Writes down the accounts of new folders |
 
 `npm run e2e:board` builds a site and uses its board in Chromium, with a board from a folder and nothing asked of GitHub. `node tools/board/run.ts ../cs-movement-maps` takes the maps of a real one. The tests of the scripts are in the board repository.

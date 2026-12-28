@@ -1,7 +1,8 @@
 import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { BOARDS_FOLDER, BOARD_LIMITS, FILE_EXTENSION, HASH_PATTERN, LIST_IDS, PEOPLE_FOLDER, RUNS_FOLDER } from './board-file.config';
-import { boardSchema, fileText, listOf, personFileSchema, runFileSchema } from './board-file';
+import { BOARDS_FOLDER, BOARD_LIMITS, BOARD_VERSION, FILE_EXTENSION, HASH_PATTERN, LIST_IDS, OWNERS_FOLDER, PEOPLE_FOLDER, RUNS_FOLDER } from './board-file.config';
+import { ownerOf } from './board-map';
+import { boardSchema, fileText, listOf, ownerFileSchema, personFileSchema, runFileSchema } from './board-file';
 import type { Board, ListId, PersonFile, RunFile } from './board-file';
 
 interface Schema<Content> {
@@ -38,7 +39,8 @@ async function namesIn(folder: string): Promise<readonly string[]> {
 
 /**
  * The files of a board repository, apart from the maps. The only things that become part of a path are the hash
- * of a map, which is made here and never taken from a run, the name of a list, and the number of a person.
+ * of a map, which is made here and never taken from a run, the name of a list, the number of a person, and the
+ * name of a folder that is in `maps/`.
  */
 export class BoardFolder {
   private readonly root: string;
@@ -65,6 +67,19 @@ export class BoardFolder {
 
   person(id: number): Promise<PersonFile | null> {
     return read(join(this.root, this.personPath(id)), BOARD_LIMITS.runFile, personFileSchema);
+  }
+
+  /** The number of the account that each folder in `maps/` belongs to. */
+  async owners(): Promise<ReadonlyMap<string, number>> {
+    const names = (await namesIn(join(this.root, OWNERS_FOLDER))).filter((name) => name.endsWith(FILE_EXTENSION));
+    const found = await Promise.all(
+      names.map(async (name) => {
+        const owner = name.slice(0, -FILE_EXTENSION.length);
+        const file = await read(join(this.root, this.ownerPath(owner)), BOARD_LIMITS.runFile, ownerFileSchema);
+        return file === null ? [] : [[owner, file.id] as const];
+      }),
+    );
+    return new Map(found.flat());
   }
 
   /** Every run that is kept for this version of a map, in all lists. */
@@ -99,6 +114,10 @@ export class BoardFolder {
     return this.write(this.personPath(id), fileText(person));
   }
 
+  writeOwner(owner: string, id: number): Promise<string> {
+    return this.write(this.ownerPath(owner), fileText({ version: BOARD_VERSION, id }));
+  }
+
   private async write(path: string, text: string): Promise<string> {
     const target = join(this.root, path);
     await mkdir(dirname(target), { recursive: true });
@@ -121,6 +140,11 @@ export class BoardFolder {
   private personPath(id: number): string {
     if (!Number.isSafeInteger(id) || id < 1) throw new Error('Not the number of a person.');
     return `${PEOPLE_FOLDER}/${id}${FILE_EXTENSION}`;
+  }
+
+  private ownerPath(owner: string): string {
+    if (ownerOf(owner) !== owner) throw new Error('Not the name of a folder.');
+    return `${OWNERS_FOLDER}/${owner}${FILE_EXTENSION}`;
   }
 
   private checked(hash: string): string {

@@ -7,6 +7,7 @@ export const BOARD_VERSION = 1;
 export const BOARDS_FOLDER = 'boards';
 export const RUNS_FOLDER = 'runs';
 export const PEOPLE_FOLDER = 'people';
+export const OWNERS_FOLDER = 'owners';
 export const FILE_EXTENSION = '.json';
 /** The branch that the boards are read from and written to. */
 export const BOARD_BRANCH = 'main';

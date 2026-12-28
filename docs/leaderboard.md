@@ -84,7 +84,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 
 - Text from an issue or a pull request never goes into a shell, into `run:` or into a path. Scripts read it from the file of the event, or out of git by the number of the object. The owner and the map in an issue are compared with the names that are there, and the names that are there make the path. The other parts of a path are the number of the person, a hash that is made here from the map, and the name of a list.
 - The job that reads an issue has `contents: read`. The one with `contents: write` and `issues: write` gets a small file from it and checks its shape again, and that it is for this issue and this person. It never sees the text of the issue. It does carry the replay as text, which can only have letters, digits, `-` and `_`.
-- A pull request runs with `pull_request`, a token that can only read, and the scripts of `main`.
+- A pull request runs with `pull_request_target`, so the workflow, the scripts and the package all come from `main`. Its files are never checked out. They are read out of git by the number of the object, and nothing of them is run. The token can only read.
 - All runs and boards wait in one queue. `queue: max` lets 100 of them wait. Without it GitHub cancels all but the newest one that waits.
 - A push that comes second is done again on the newest `main`.
 - Actions are pinned to a commit. The token is given to one step and is never on the disk.
@@ -95,7 +95,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 - **A changed copy.** Somebody can take a run from the board, change one turn or wait a tick longer at the start, and send it. It is another run then. The first one keeps its place among runs with as many ticks.
 - **A beaten run.** Only the best run of each person is kept, so an older one that is no longer there is not found again.
 - **Many accounts, and many bad runs.** The limit of the day counts stored runs of one account. An issue that is turned away costs a minute or two of the queue and is not counted. More than 100 waiting are cancelled by GitHub and get no answer. Editing the issue sends it again. Block the account, or limit who may open issues in the settings of the repository.
-- **A pull request that changes the check.** GitHub takes the workflow of a pull request from the pull request itself. Its scripts come from `main`, but somebody can rewrite `maps.yml` so that it says yes to everything. It has nothing but a token that reads, so it can do no harm by itself. Look at the list of files before you merge, and not only at the green mark.
+- **A second green mark.** The check "Maps" can not be changed by the pull request it looks at. But a pull request can bring a workflow of its own that also says yes to something. Look at the check "Maps" by name, and at the list of files, before you merge.
 - **A map that somebody else made.** The check knows who sends a map, and whether the same one is there already. It can not know who made it, and a copy with one block moved is another map. Look at it before you merge.
 - **A map that changes at that moment.** A run that was judged just before its map was changed goes to the board of the version it was made in. That board is closed right after, with the run on it.
 - **A map that is slow.** 2,304 ticks in a map of 20,000 solids that a player stands in the middle of took 0.8 seconds on a laptop, so the longest run would take more than a minute. The step ends after 2 minutes, and the issue stays open. It takes a merged map to do that.
@@ -120,7 +120,7 @@ Old runs can not be moved: with other physics the same keys lead somewhere else.
 | `resultText`, `readResult` | The result between the two jobs |
 | `storeRun` | Writes the run, the person and the board. Can be done again on newer files |
 | `answerFor` | The text for an issue, and whether to close it |
-| `readChangeAuthor` | From the file of an event to the account that opened the pull request |
+| `readChangeEvent` | From the file of an event to the pull request, and the account that opened it |
 | `checkChange`, `changeText`, `changeSummary` | The check of a pull request, and what it says |
 | `syncBoards` | Makes the boards that are missing and closes the old ones |
 | `syncOwners` | Writes down the accounts of new folders |

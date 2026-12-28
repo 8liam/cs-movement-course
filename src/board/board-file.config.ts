@@ -43,6 +43,8 @@ export const BOARD_LIMITS = {
 
 /** Letters, digits and hyphens, and an underscore for accounts that a company manages. */
 export const LOGIN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+/** The name of a commit, in full. */
+export const COMMIT_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 export const HASH_PATTERN = /^[0-9a-f]{64}$/;
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** What `encodeReplay` writes. */

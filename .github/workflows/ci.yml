@@ -51,3 +51,43 @@ jobs:
       # Uses the Chrome that is on the machine.
       - name: Make a project with the packed package, build it, open it and save a map
         run: npm run e2e:project
+
+  # People make maps on these too. The commands, the files and the server that saves differ there.
+  systems:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Make a project with the packed package, build it, open it and save a map
+        run: npm run e2e:project
+
+  browsers:
+    name: Browsers
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install chromium firefox webkit
+      - run: npm run browsers
+      - run: npm run e2e:editor
+      - run: npm run e2e:board

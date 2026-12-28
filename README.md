@@ -7,10 +7,10 @@ Build your own Counter-Strike movement map in the browser: bhop, surf or KZ. Pla
 You need [Node](https://nodejs.org) 22.18 or newer, git, and a computer with a mouse.
 
 ```sh
-npx github:8liam/cs-movement-course my-map --package github:8liam/cs-movement-course
+npx cs-movement-course my-map
 ```
 
-It asks which kind of map you want, makes the folder `my-map` and installs what it needs. The package is not on npm yet, so this takes it from GitHub. Once it is there, `npx cs-movement-course my-map` does the same. npm may warn about an install script: that is the package, which is built while it is installed.
+It asks which kind of map you want, makes the folder `my-map` and installs what it needs.
 
 ## 2. Build your map
 

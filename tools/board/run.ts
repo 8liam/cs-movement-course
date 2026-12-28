@@ -111,7 +111,7 @@ try {
   await board.locator('.board-runs li').first().waitFor();
   assert.deepEqual(await board.locator('.board-name').allTextContents(), ['1. first-one', '2. second_one']);
   assert.match((await board.textContent()) ?? '', /does not prove that a person pressed them/);
-  assert.ok(await board.getByText('Map by 8liam', { exact: true }).isVisible());
+  assert.ok(await board.getByText('Map by 8liam, version 1', { exact: true }).isVisible());
   assert.equal(asked.length, 1);
   await board.getByRole('button', { name: '64 ticks' }).click();
   assert.deepEqual(await board.locator('.board-name').allTextContents(), ['1. slow-ticks']);
@@ -164,7 +164,7 @@ try {
   await again.page.screenshot({ path: join(shots, 'on-the-board.png') });
   done('the check took what was in the clipboard, and the run is on the board');
 
-  const lines = { empty: 'This map is not on the leaderboard.', offline: 'The leaderboard does not answer.', hostile: 'The leaderboard can not be read.' } as const;
+  const lines = { empty: 'This version of the map is not on the leaderboard.', offline: 'The leaderboard does not answer.', hostile: 'The leaderboard can not be read.' } as const;
   for (const kind of ['empty', 'offline', 'hostile'] as const) {
     weather = kind;
     const other = await openSite(context);

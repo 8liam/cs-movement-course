@@ -8,14 +8,15 @@ export const ROWS_SHOWN = 10;
 
 export const BOARD_TEXT = {
   title: 'Leaderboard',
-  by: (owner: string) => `Map by ${owner}`,
+  /** Boards from before 0.4.0 have no number. */
+  by: (owner: string, version: number | undefined) => `Map by ${owner}${version === undefined ? '' : `, version ${version}`}`,
   loading: 'Looking for the board of this map.',
   empty: 'Nobody is on this list yet.',
   watch: 'Watch',
   race: 'Race',
   stopRace: 'Stop racing',
   note: 'Checked by playing the keys again. That does not prove that a person pressed them.',
-  closed: 'This board belongs to an older version of the map or the game, and takes no more runs.',
+  closed: 'This map has another version now. This board stays as it is and takes no more runs.',
   submitBest: 'Submit best',
   submitLast: 'Submit last',
   form: 'Open the form',
@@ -28,7 +29,7 @@ export const BOARD_TEXT = {
 
 /** One quiet line where the board would be. The game goes on as it is. */
 export const QUIET_TEXT: Readonly<Record<SourceProblem, string>> = {
-  missing: 'This map is not on the leaderboard.',
+  missing: 'This version of the map is not on the leaderboard.',
   offline: 'The leaderboard does not answer.',
   broken: 'The leaderboard can not be read.',
 };

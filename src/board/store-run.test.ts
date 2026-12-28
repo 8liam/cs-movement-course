@@ -239,11 +239,42 @@ describe('making the boards', () => {
     await repository.putMap('mapper/hops', moved);
     const hash = mapHash(layMap(moved));
     expect(await syncBoards(repository.root)).toEqual({ paths: [`boards/${hash}.json`, `boards/${HASH}.json`], notes: [], problems: [] });
-    expect(await folder.board(hash)).toMatchObject({ isOpen: true, map: 'mapper/hops', lists: { '128': { count: 0 } } });
-    expect(await folder.board(HASH)).toMatchObject({ isOpen: false, lists: { '128': { count: 1 } } });
+    expect(await folder.board(hash)).toMatchObject({ isOpen: true, map: 'mapper/hops', mapVersion: 2, lists: { '128': { count: 0 } } });
+    expect(await folder.board(HASH)).toMatchObject({ isOpen: false, mapVersion: 1, lists: { '128': { count: 1 } } });
     await repository.putMap('mapper/hops', HOPS);
+    // Nobody had a run on the second version, so nothing of it stays.
+    expect(await syncBoards(repository.root)).toMatchObject({ paths: [`boards/${HASH}.json`, `boards/${hash}.json`] });
+    expect(await folder.board(HASH)).toMatchObject({ isOpen: true, mapVersion: 1, lists: { '128': { count: 1 } } });
+    expect(await folder.board(hash)).toBeNull();
+  });
+
+  it('counts the versions of a map, and keeps no board that nobody has a run on', async () => {
+    const versions = [-500, -600, -700].map((killY) => ({ ...HOPS, killY }));
+    for (const [index, map] of versions.entries()) {
+      await repository.putMap('mapper/hops', map);
+      await syncBoards(repository.root);
+      const { boards } = await folder.boards();
+      expect(boards.filter((board) => board.map === 'mapper/hops')).toMatchObject([{ hash: mapHash(layMap(map)), isOpen: true, mapVersion: index + 2 }]);
+    }
+  });
+
+  it('gives a board from before there were versions its number, and keeps its runs', async () => {
+    await send(1, 'mapper/hops', await runText(HOPS));
+    const board = await folder.board(HASH);
+    if (board === null) throw new Error('There is no board.');
+    const { mapVersion: _, ...old } = board;
+    await folder.writeBoard(old);
+    expect(await syncBoards(repository.root)).toMatchObject({ paths: [`boards/${HASH}.json`] });
+    expect(await folder.board(HASH)).toEqual({ ...board, mapVersion: 1 });
+    expect(await syncBoards(repository.root)).toMatchObject({ paths: [] });
+  });
+
+  it('leaves an old board alone when its runs can not be read', async () => {
+    await send(1, 'mapper/hops', await runText(HOPS));
+    await writeFile(join(repository.root, 'runs', HASH, '128', '1.json'), '{');
+    await repository.putMap('mapper/hops', { ...HOPS, killY: -500 });
     await syncBoards(repository.root);
-    expect(await folder.board(HASH)).toMatchObject({ isOpen: true, lists: { '128': { count: 1 } } });
+    expect(await folder.board(HASH)).toMatchObject({ isOpen: false });
   });
 
   it('shares a board between two maps that are the same, and says so', async () => {

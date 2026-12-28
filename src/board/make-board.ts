@@ -36,10 +36,11 @@ export function makeLists(runs: readonly RunFile[]): Board['lists'] {
 }
 
 /** A new board. It belongs to the physics and the rules of this package. */
-export function makeBoard(map: string, hash: string, runs: readonly RunFile[]): Board {
+export function makeBoard(map: string, mapVersion: number, hash: string, runs: readonly RunFile[]): Board {
   return {
     version: BOARD_VERSION,
     map,
+    mapVersion,
     hash,
     physics: PHYSICS_VERSION,
     rules: RULES_VERSION,

@@ -4,6 +4,7 @@ import { BoardFolder } from './board-folder';
 import { readName } from './board-map';
 import { readMapHashes } from './board-maps';
 import { makeBoard } from './make-board';
+import { nextVersion } from './map-version';
 
 export interface Sync {
   /** What changed, from the root of the repository. */
@@ -23,9 +24,15 @@ export function isSameOwner(name: string, other: string, accounts: ReadonlyMap<s
   return account !== undefined && account === accounts.get(two);
 }
 
+/** Goes by the files of the runs, and not by what the board says. One that can not be read is a run too. */
+async function hasNoRuns(folder: BoardFolder, hash: string): Promise<boolean> {
+  return (await folder.runs(hash).catch(() => null))?.length === 0;
+}
+
 /**
  * Gives every map a board, and closes those that no map has any more. Run it when a map changed, or when the
- * version of this package did. Runs and old boards stay. A board never goes to another person by itself.
+ * version of this package did. A new board is the next version of its map. An old one stays when somebody has a
+ * run on it, and is deleted when nobody has. A board never goes to another person by itself.
  */
 export async function syncBoards(root: string): Promise<Sync> {
   const folder = new BoardFolder(root);
@@ -48,8 +55,13 @@ export async function syncBoards(root: string): Promise<Sync> {
     if (board === undefined && !ids.every((id) => isSameOwner(owner, id, accounts))) allProblems.push(SYNC_TEXT.copies(ids, owner));
     for (const id of ids) if (id !== owner) allNotes.push(SYNC_TEXT.shared(id, owner));
     // One that is broken is made again too: there is nothing in a board that is not in its runs.
-    if (board === undefined) healed.add(await folder.writeBoard(makeBoard(owner, hash, await folder.runs(hash))));
-    else if (!board.isOpen || board.map !== owner) paths.push(await folder.writeBoard({ ...board, map: owner, isOpen: true }));
+    if (board === undefined) {
+      healed.add(await folder.writeBoard(makeBoard(owner, nextVersion(boards, owner), hash, await folder.runs(hash))));
+      return;
+    }
+    const isFree = !boards.some((other) => other !== board && other.map === owner && other.mapVersion === board.mapVersion);
+    const mapVersion = board.mapVersion !== undefined && isFree ? board.mapVersion : nextVersion(boards, owner);
+    if (!board.isOpen || board.map !== owner || board.mapVersion !== mapVersion) paths.push(await folder.writeBoard({ ...board, map: owner, mapVersion, isOpen: true }));
   };
 
   for (const [hash, ids] of names) {
@@ -63,7 +75,12 @@ export async function syncBoards(root: string): Promise<Sync> {
   allProblems.push(...broken.filter((path) => !healed.has(path)).map((path) => SYNC_TEXT.broken(path)));
   // A map that can not be read may still have one of these.
   if (problems.length === 0) {
-    for (const board of boards) if (board.isOpen && !names.has(board.hash)) paths.push(await folder.writeBoard({ ...board, isOpen: false }));
+    for (const board of boards) {
+      if (names.has(board.hash)) continue;
+      // A board that nobody ever had a run on says nothing.
+      if (await hasNoRuns(folder, board.hash)) paths.push(await folder.deleteBoard(board.hash));
+      else if (board.isOpen) paths.push(await folder.writeBoard({ ...board, isOpen: false }));
+    }
   }
   return { paths, notes: allNotes, problems: allProblems };
 }

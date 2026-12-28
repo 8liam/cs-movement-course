@@ -8,7 +8,7 @@ import { SOURCE_KEEP_MS } from './board-source.config';
 import { makeBoard } from './make-board';
 
 const HASH = 'a'.repeat(64);
-const BOARD = makeBoard('mapper/hops', HASH, []);
+const BOARD = makeBoard('mapper/hops', 1, HASH, []);
 
 /** Answers with this, and keeps what it was asked. */
 function server(answer: () => Response | Promise<Response>): { readonly ask: Fetch; readonly asked: string[]; readonly options: RequestInit[] } {

@@ -46,7 +46,7 @@ export class BoardPanel {
     const map = readName(board.map);
     this.root.replaceChildren(
       el('div', 'board-head', el('h2', '', BOARD_TEXT.title), ...this.lists(shown)),
-      ...(map === null ? [] : [el('p', 'note', BOARD_TEXT.by(map.owner))]),
+      ...(map === null ? [] : [el('p', 'note', BOARD_TEXT.by(map.owner, board.mapVersion))]),
       rows.length === 0 ? el('p', 'note', BOARD_TEXT.empty) : el('ol', 'board-runs', ...rows),
       ...(rows.length > 0 && left > 0 ? [el('p', 'note', moreRuns(left))] : []),
       this.submit(shown),

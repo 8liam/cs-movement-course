@@ -118,6 +118,12 @@ export class LiveRoom {
     }
   }
 
+  /** The graphics card forgot the shadows. */
+  bakeAgain(): void {
+    this.isShadowOld = true;
+    this.bakeShadow();
+  }
+
   /** Does nothing when no part changed since the last time. */
   bakeShadow(): void {
     if (!this.isShadowOld) return;

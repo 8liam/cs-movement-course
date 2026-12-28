@@ -278,6 +278,8 @@ export class Viewport {
       this.controls.release(code);
     }, { signal });
     window.addEventListener('blur', () => this.drop(), { signal });
+    // The graphics of the computer started again, and the picture is empty until it is drawn once more.
+    this.canvas.addEventListener('webglcontextrestored', () => this.redraw(), { signal });
   }
 
   private onDown(event: PointerEvent): void {

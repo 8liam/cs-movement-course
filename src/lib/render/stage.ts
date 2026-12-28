@@ -77,8 +77,10 @@ export class Stage {
   private portals = new PortalPictures([]);
   private live: LiveRoom | null = null;
   private readonly ghost = new GhostMarker(this.shared);
+  private readonly canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.scene.matrixWorldAutoUpdate = false;
     // Behind the flat views. The sky covers it in the others.
@@ -87,6 +89,8 @@ export class Stage {
     this.flatCamera.rotation.order = 'YXZ';
     this.sky = this.buildSky();
     this.scene.add(this.sky, this.ghost.mesh);
+    // After the listener of the renderer, which has to put itself together first.
+    canvas.addEventListener('webglcontextrestored', this.onRestored);
   }
 
   /** Shows these rooms and no others. Portals are blank after it when the list of rooms changed: paint them again. */
@@ -139,8 +143,15 @@ export class Stage {
     this.scene.add(object);
   }
 
+  /** The renderer uploads everything again when it is drawn, except the shadows, which were drawn once. */
+  private readonly onRestored = (): void => {
+    for (const view of this.views.values()) view.bakeAgain();
+    this.live?.bakeAgain();
+  };
+
   /** Frees everything on the graphics card. The stage can not be used after it. */
   dispose(): void {
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     for (const view of this.views.values()) view.dispose();
     this.views.clear();
     this.live?.dispose();

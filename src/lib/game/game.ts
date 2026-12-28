@@ -35,6 +35,7 @@ import type { Replay } from '../replay/replay.types';
 import type { MovementSettings, RoomId } from '../room/room.types';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { ScoreEvent } from '../sandbox/sandbox.types';
+import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
 import { bestOf, keepBest, loadSaved, storeSaved } from '../storage/storage';
 import type { PersonalSettings, RoomBest } from '../storage/storage';
 import { aimView, startView } from './aim-view';
@@ -332,6 +333,11 @@ export class Game {
       if (this.mode === 'playing' && this.sandbox.player.input.duck) event.preventDefault();
     }, { signal });
     this.canvas.addEventListener('mousedown', () => this.onMouseDown(), { signal });
+    // The graphics of the computer started again. Pictures from in between are empty.
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.picturesDue = true;
+      this.requestFrame();
+    }, { signal });
   }
 
   private isAiming(): boolean {
@@ -462,7 +468,8 @@ export class Game {
     const { score: kind } = room.definition;
     const isBest = this.override === null && keepBest(this.saved, this.hashOf(room), kind, event);
     if (isBest) {
-      storeSaved(this.saved);
+      // The settings may have been changed in another tab, and this is only about the score.
+      storeSaved({ ...this.saved, personal: loadSaved().personal });
       this.hud.showBest(room.definition, this.bestOf(room));
     }
     const parts = describeScore(event, room.definition);
@@ -569,7 +576,8 @@ export class Game {
       const room = this.map.rooms.find((candidate) => this.hashOf(candidate) === header.hash);
       if (room === undefined) {
         const isKnown = this.map.rooms.some(({ definition }) => definition.id === header.map);
-        this.sayInMenu(isKnown ? REPLAY_MESSAGES['other-map'] : unknownMap(header.map));
+        const reason = header.physics === PHYSICS_VERSION ? 'other-map' : 'other-physics';
+        this.sayInMenu(isKnown ? REPLAY_MESSAGES[reason] : unknownMap(header.map));
         return;
       }
       const run = await readRun(room, header.hash, text);

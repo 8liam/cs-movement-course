@@ -24,8 +24,9 @@ function isWhole(replay: Replay): boolean {
 function findProblem({ definition, zones }: BuiltRoom, replay: Replay, hash: string): JudgeProblem | null {
   const { header, keys } = replay;
   if (!isWhole(replay)) return 'broken';
-  if (header.hash !== hash) return 'other-map';
+  // The hash has the physics in it, so with other physics both are different, and this is the reason.
   if (header.physics !== PHYSICS_VERSION) return 'other-physics';
+  if (header.hash !== hash) return 'other-map';
   if (header.movement !== undefined) return 'own-movement';
   if (header.unit < UNIT_RANGE.min || header.unit > UNIT_RANGE.max) return 'sensitivity';
   if (definition.score !== 'time' || zones.start.length === 0 || zones.finish.length === 0) return 'no-clock';

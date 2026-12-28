@@ -99,6 +99,7 @@ describe('judgeRun', () => {
     ['broken', 'a track that is too short', room, { ...good, keys: good.keys.slice(1) }],
     ['other-map', 'another hash', room, withHeader(good, { hash: 'b'.repeat(64) })],
     ['other-physics', 'another physics', room, withHeader(good, { physics: '0.6.3' })],
+    ['other-physics', 'another physics, and so another hash', room, withHeader(good, { physics: '0.6.3', hash: 'b'.repeat(64) })],
     ['own-movement', 'movement settings, even those of the map', room, withHeader(good, { movement: FREE_MOVEMENT })],
     ['sensitivity', 'a unit too small', room, withHeader(good, { unit: 0.0021 })],
     ['sensitivity', 'a unit too large', room, withHeader(good, { unit: 0.177 })],

@@ -39,19 +39,27 @@ export class RunShelf {
     return (hash === undefined ? undefined : this.runs.get(hash)) ?? NO_RUNS;
   }
 
-  /** Gets the best run out of storage, once. One that does not reach the finish is thrown away. */
+  /** Gets the best run out of storage, once. */
   async load(room: BuiltRoom, hash: string): Promise<void> {
-    if (this.runs.has(hash)) return;
-    const text = this.store.read(hash);
-    if (text === null) return;
-    const best = await readRun(room, hash, text).catch(() => null);
-    if (best?.result.finished !== true || best.replay.header.movement !== undefined) {
-      this.store.remove(hash);
+    if (!this.runs.has(hash)) await this.look(room, hash);
+  }
+
+  /** Takes the run in storage when it is better than the one here. One that does not reach the finish is thrown away. */
+  private async look(room: BuiltRoom, hash: string): Promise<void> {
+    for (;;) {
+      const text = this.store.read(hash);
+      if (text === null || text === this.of(hash).best?.text) return;
+      const stored = await readRun(room, hash, text).catch(() => null);
+      // Another page may have put a new one there in the meantime.
+      if (text !== this.store.read(hash)) continue;
+      if (stored?.result.finished !== true || stored.replay.header.movement !== undefined) {
+        this.store.remove(hash);
+        return;
+      }
+      const { best, last } = this.of(hash);
+      if (best === null || best.result.seconds > stored.result.seconds) this.runs.set(hash, { best: stored, last });
       return;
     }
-    // A run may have been finished in the meantime.
-    const { best: newer, last } = this.of(hash);
-    if (newer === null || newer.result.seconds > best.result.seconds) this.runs.set(hash, { best, last });
   }
 
   /** Keeps a run that was just finished. `isStored` is false when it is the best one and will be gone with the page. */
@@ -59,7 +67,8 @@ export class RunShelf {
     const { hash, movement } = replay.header;
     const text = await encodeReplay(replay);
     const run: KeptRun = { replay, text, result: playReplay(room, replay, { hash }) };
-    await this.load(room, hash);
+    // Another page with the same map may have stored a better one since.
+    await this.look(room, hash);
     const { best } = this.of(hash);
     const isBest = movement === undefined && (best === null || run.result.seconds < best.result.seconds);
     this.runs.set(hash, { best: isBest ? run : best, last: run });

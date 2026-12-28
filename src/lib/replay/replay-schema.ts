@@ -5,7 +5,7 @@ const movementSchema = z.strictObject({
   airAccelerate: z.number().check(z.gte(0), z.lte(REPLAY_LIMITS.airAccelerate)),
   autobhop: z.boolean(),
   bhopSpeedClamp: z.boolean(),
-  prestrafe: z.enum(['off', 'free', 'kzt']),
+  prestrafe: z.enum(['off', 'free', 'kzt', 'skz']),
   stamina: z.boolean(),
 });
 

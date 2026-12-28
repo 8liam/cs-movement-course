@@ -99,8 +99,9 @@ export interface RoomGeometry extends LaidParts {
  * What a turn does to the speed on the ground. off: never more than the
  * running speed, as on stock servers. free: whatever the physics gives, about
  * 256 u/s. kzt: up to 276 u/s as in KZTimer, where hops keep up to 380.
+ * skz: up to 276 u/s as in SimpleKZ, where a hop keeps a fifth of its speed and 200.
  */
-export type Prestrafe = 'off' | 'free' | 'kzt';
+export type Prestrafe = 'off' | 'free' | 'kzt' | 'skz';
 
 /** The movement settings a room picks for itself. */
 export interface MovementSettings {

@@ -38,15 +38,28 @@ The least size of anything is 0.01. That holds as well for what a part is cut in
 | `title` | 1 to 80 characters |
 | `mode` | `bhop`, `surf` or `kz`. Where it hangs in the hub, and what the editor offers first. It changes no physics |
 | `author` | Optional, at most 80 characters. Only shown |
-| `movement` | A preset: `bhop`, `surf`, `kz`, `kzt` or `stock`. Or an object with all of `airAccelerate`, `autobhop`, `bhopSpeedClamp`, `prestrafe`, `stamina`. `airAccelerate` goes from 0 to 10,000, `prestrafe` is `off`, `free` or `kzt`, the others are `true` or `false`. `kzt` is more than its name says: hops keep up to 380 u/s, ladders climb at 200, and the ground has the friction and acceleration of KZTimer servers |
+| `movement` | A [preset](#movement). Or an object with all of `airAccelerate`, `autobhop`, `bhopSpeedClamp`, `prestrafe`, `stamina`. `airAccelerate` goes from 0 to 10,000, `prestrafe` is `off`, `free`, `kzt` or `skz`, the others are `true` or `false` |
 | `prespeed` | Optional. Most horizontal speed in the start zone, 1 to 3,500. The `surf` preset has 260 when this is left out, `null` turns it off |
-| `checkpoints` | Optional. Teleport checkpoints. On for `kz` and `kzt` when left out. In a map without them the keys for them do nothing |
+| `checkpoints` | Optional. Teleport checkpoints. On for `kz`, `kzt`, `skz` and `vnl` when left out. In a map without them the keys for them do nothing |
 | `spawn` | Feet position, `yaw`, and an optional `pitch` |
 | `parts` | Everything solid, plus ladders and water, in order |
 | `zones` | Start, stages in the order they are played, finish, resets |
 | `signs` | Text on floors and walls |
 | `killY` | Optional. Feet below this have fallen. When left out: 256 under the lowest part of the map |
 | `fallsBelow` | Optional, for a map with stages. The same for a run that is still before its first stage. `killY` when left out |
+
+### Movement
+
+| Preset | Plays like | Auto bhop | Prestrafe | A hop at 300 u/s leaves with |
+| --- | --- | --- | --- | --- |
+| `bhop`, `surf` | A server for that mode. `surf` also limits the speed out of the start | Yes | `free`, about 256 u/s | 300 |
+| `kz` | The defaults of `@unsurf/cs-movement` | Yes | `free` | 286 at most |
+| `kzt` | KZTimer | Yes, KZTimer itself has none | `kzt`, about 276 with a strafe key and a turn to its side | 300, and never more than 380 |
+| `skz` | SimpleKZ of GOKZ | Yes, SimpleKZ itself has none | `skz`, about 276 with any key and a turn | 260: a fifth of the landing speed, and 200 |
+| `vnl` | Vanilla of GOKZ | No | `off` | 286 at most |
+| `stock` | The same as `vnl`, without checkpoints | No | `off` | 286 at most |
+
+`kzt` and `skz` are more than a prestrafe: ladders climb at 200 u/s and not at 156, and the ground accelerates as on those servers. GOKZ runs at 128 ticks. Here a player picks 64 or 128, and each has its own list on a leaderboard. The slope fix and the faster duck of SimpleKZ are not in the physics.
 
 Unknown keys are errors, so a spelling mistake is found and nothing is dropped in silence. Everything in the three lists has an `id`, and may have a `name` of at most 80 characters for the person who edits it. An `id` follows the rule for the id of a map and is used once in the whole file: a zone may not have the `id` of a part. A key that is written twice in the same `{ }` is an error too, because JSON would drop the first without a word.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FREE_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
+import { FREE_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
 import { buildMap } from '../map/map';
 import { FIXTURE_TEXTS, mapWith, mustRead } from '../testing/map-files';
 import { layMap, roomOf } from './lay-map';
@@ -14,6 +14,8 @@ describe('what a file leaves out', () => {
     ['surf', FREE_MOVEMENT, SURF_PRESPEED, false],
     ['kz', KZ_MOVEMENT, undefined, true],
     ['kzt', KZT_MOVEMENT, undefined, true],
+    ['skz', SKZ_MOVEMENT, undefined, true],
+    ['vnl', STOCK_MOVEMENT, undefined, true],
     ['stock', STOCK_MOVEMENT, undefined, false],
   ] as const)('comes from the preset %s', (movement, settings, prespeed, checkpoints) => {
     const room = definitionOf({ movement });

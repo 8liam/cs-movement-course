@@ -3,7 +3,7 @@ import type { PlayerController } from '@unsurf/cs-movement';
 import { describe, expect, it } from 'vitest';
 import { buildMap, buildRoom } from '../map/map';
 import type { BuiltRoom } from '../map/map.types';
-import { FREE_MOVEMENT, KZT_MOVEMENT, STOCK_MOVEMENT } from '../room/room.config';
+import { FREE_MOVEMENT, KZT_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../room/room.config';
 import type { MovementSettings, RoomDefinition } from '../room/room.types';
 import { TICK_RATES } from '../storage/storage.config';
 import { DASH_ROOM, HOP_ROOM, SURF_ROOM } from '../testing/fixtures';
@@ -27,6 +27,7 @@ const MOST_SECONDS = 60;
 const MOVEMENTS: readonly (readonly [string, MovementSettings])[] = [
   ['free', FREE_MOVEMENT],
   ['kzt', KZT_MOVEMENT],
+  ['skz', SKZ_MOVEMENT],
   ['stock', STOCK_MOVEMENT],
 ];
 

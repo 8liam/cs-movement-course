@@ -2,7 +2,7 @@ import type { Brush } from '@unsurf/cs-movement';
 import type { Box, Point } from '../geometry/geometry.types';
 import { buildRoom } from '../map/map';
 import type { BuiltRoom } from '../map/map.types';
-import { FREE_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
+import { FREE_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
 import type { LaidParts, MovementSettings, RoomDefinition, RoomId } from '../room/room.types';
 import { layPart } from './lay-part';
 import { DEFAULTS, EDGE_ROOM, KILL_ROOM, MIST_ROOM } from './map-file.config';
@@ -19,6 +19,9 @@ const PRESET_PLANS: Readonly<Record<Preset, PresetPlan>> = {
   surf: { settings: FREE_MOVEMENT, prespeed: SURF_PRESPEED },
   kz: { settings: KZ_MOVEMENT, checkpoints: true },
   kzt: { settings: KZT_MOVEMENT, checkpoints: true },
+  skz: { settings: SKZ_MOVEMENT, checkpoints: true },
+  // Vanilla on a KZ server: stock movement, with checkpoints.
+  vnl: { settings: STOCK_MOVEMENT, checkpoints: true },
   stock: { settings: STOCK_MOVEMENT },
 };
 

@@ -64,6 +64,7 @@ Text in an issue or pull request comes from strangers. It never becomes part of 
 ## What has been measured
 
 - **Physics 0.8.0, 27 December 2026.** It has KZTimer's prestrafe, so our own copy of that is gone. A minute of random play in each fixture is the same to the bit as with 0.7.0 in the ten maps without it. `kz-spire` and `kz-wells` changed, because KZTimer's friction and acceleration are now there too.
+- **Physics 0.9.0, 28 December 2026.** It brings SimpleKZ. Two minutes of random play in each fixture and the runs through all twelve are the same to the bit as with 0.8.0.
 - **Replays, 27 December 2026.** Seven recorded runs in Chromium, Firefox and WebKit took the same path in 2 of 7 with `@unsurf/cs-movement` 0.6.3. With 0.7.0, and rooms laid out with its `sin` and `cos`, it was 7 of 7.
 - **Size.** Those runs take 540 to 10,032 characters as a link. They are bot runs, and a real mouse is likely to need more.
 - **Replays in the game, 27 December 2026.** A script played the sample map in Chromium with real key and mouse events. Its link gave the same finish tick and the same checksum in Chromium, Firefox, WebKit and Node. Sizes are in [replay-format.md](replay-format.md).

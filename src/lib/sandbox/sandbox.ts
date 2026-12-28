@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, HULL_HALF_WIDTH, KZT_SETTINGS, PlayerController, cos, resetKztPrestrafe, set, sin, vec3 } from '@unsurf/cs-movement';
+import { DEFAULT_SETTINGS, HULL_HALF_WIDTH, PlayerController, cos, resetKztPrestrafe, resetSimpleKz, set, sin, vec3 } from '@unsurf/cs-movement';
 import type { Settings, Vec3 } from '@unsurf/cs-movement';
 import { HALF_TURN } from '../geometry/geometry.config';
 import type { Box, Point } from '../geometry/geometry.types';
@@ -7,7 +7,7 @@ import { isFacing } from '../room/portal';
 import { HUB_ID } from '../room/room.config';
 import type { MovementSettings, RoomId, Spawn, ZoneKind } from '../room/room.types';
 import { JumpTracker } from './jump-tracker';
-import { MIN_JUMP_DISTANCE, SPAWN_LIFT, STOCK_FEEL } from './sandbox.config';
+import { FEELS, MIN_JUMP_DISTANCE, SPAWN_LIFT } from './sandbox.config';
 import { StartRules } from './start-rules';
 import type { Checkpoint, ResetReason, RunState, SandboxEvents } from './sandbox.types';
 
@@ -24,8 +24,8 @@ export function applyMovement(settings: Settings, movement: MovementSettings): v
   settings.autobhop = movement.autobhop;
   settings.bhopSpeedClamp = movement.bhopSpeedClamp;
   settings.noPrestrafe = movement.prestrafe !== 'free';
-  const { kztPrestrafe, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } = movement.prestrafe === 'kzt' ? { ...STOCK_FEEL, ...KZT_SETTINGS } : STOCK_FEEL;
-  Object.assign(settings, { kztPrestrafe, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } satisfies Partial<Settings>);
+  const { kztPrestrafe, simpleKz, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } = FEELS[movement.prestrafe];
+  Object.assign(settings, { kztPrestrafe, simpleKz, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } satisfies Partial<Settings>);
   settings.stamina.enabled = movement.stamina;
 }
 
@@ -398,6 +398,7 @@ export class Sandbox {
     player.yaw = yaw;
     player.pitch = pitch;
     resetKztPrestrafe(player.kztPrestrafe, yaw);
+    resetSimpleKz(player.simpleKz, yaw);
     this.events.onPlace?.({ yaw, pitch, isSpawn });
   }
 

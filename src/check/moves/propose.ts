@@ -49,7 +49,7 @@ export function proposeLine(narrow: number, wide: number, random: Random): LineP
   }));
 }
 
-/** A KZTimer prestrafe up to the takeoff. */
+/** A KZTimer prestrafe, which SimpleKZ takes as well, up to the takeoff. */
 export function proposePrestrafe(random: Random): Prestrafe {
   const side = random.side();
   const way = side === 'left' ? 1 : -1;

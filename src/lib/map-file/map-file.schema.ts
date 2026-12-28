@@ -31,7 +31,7 @@ const movement = z.strictObject({
   airAccelerate: between(0, LIMITS.airAccelerate),
   autobhop: z.boolean(),
   bhopSpeedClamp: z.boolean(),
-  prestrafe: z.enum(['off', 'free', 'kzt']),
+  prestrafe: z.enum(['off', 'free', 'kzt', 'skz']),
   stamina: z.boolean(),
 });
 

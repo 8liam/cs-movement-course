@@ -35,6 +35,19 @@ function moveToEdge({ player, room }: Sandbox): void {
   player.origin.z = zone.min[2] - HULL_HALF_WIDTH + 1;
 }
 
+/** Back into the start from outside, in the air. */
+function flyIn(): Sandbox {
+  const sandbox = standing(HOP_ROOM);
+  const { player, room } = sandbox;
+  const [zone] = room.zones.start;
+  if (zone === undefined) throw new Error('No start.');
+  Object.assign(player.origin, { y: player.origin.y + 60, z: zone.min[2] - HULL_HALF_WIDTH - 1 });
+  Object.assign(player.velocity, { x: 0, y: 100, z: TOO_FAST });
+  sandbox.tick(TEST_DT);
+  expect(player.onGround).toBe(false);
+  return sandbox;
+}
+
 describe('the start rules', () => {
   it('keep the speed of a run-up into one jump', () => {
     const sandbox = standing(HOP_ROOM);
@@ -51,6 +64,42 @@ describe('the start rules', () => {
     jump(sandbox, TOO_FAST);
     expect(player.onGround).toBe(false);
     expect(player.horizontalSpeed).toBeLessThanOrEqual(HOP_SPEED + 0.01);
+  });
+
+  describe('for a player who flies back into the start', () => {
+    it('take the extra speed before the clock starts again', () => {
+      const sandbox = flyIn();
+      const { player, run } = sandbox;
+      expect(run.phase).toBe('armed');
+      expect(player.horizontalSpeed).toBeLessThanOrEqual(HOP_SPEED + 0.01);
+      player.velocity.z = -TOO_FAST;
+      sandbox.tick(TEST_DT);
+      expect(run).toMatchObject({ phase: 'running', ticks: 1 });
+      expect(player.onGround).toBe(false);
+      expect(player.horizontalSpeed).toBeLessThanOrEqual(HOP_SPEED + 0.01);
+    });
+
+    it('leave a run-up alone after a landing and a short stand', () => {
+      const sandbox = flyIn();
+      const { player } = sandbox;
+      Object.assign(player.velocity, { x: 0, y: 0, z: 0 });
+      expect(tickUntil(sandbox, 2, () => player.onGround)).not.toBeNull();
+      tickUntil(sandbox, HOP_WINDOW * 1.5, () => false);
+      jump(sandbox, PRESTRAFE);
+      expect(player.horizontalSpeed).toBeGreaterThan(HOP_SPEED);
+    });
+  });
+
+  it('take nothing in the air from a jump off the spawn', () => {
+    const sandbox = roomSandbox(HOP_ROOM);
+    const { player } = sandbox;
+    expect(tickUntil(sandbox, 2, () => player.onGround)).not.toBeNull();
+    jump(sandbox, 0);
+    expect(player.onGround).toBe(false);
+    player.velocity.z = -TOO_FAST;
+    sandbox.tick(TEST_DT);
+    expect(sandbox.run.phase).toBe('armed');
+    expect(player.horizontalSpeed).toBeGreaterThan(HOP_SPEED);
   });
 
   it('hold a surfer to the prespeed until the clock runs', () => {

@@ -22,6 +22,7 @@ async function isOverLimit(folder: BoardFolder, user: number, day: string): Prom
 export async function placeRun(folder: BoardFolder, { user, issue, run }: Pick<AcceptedRun, 'user' | 'issue' | 'run'>, day: string): Promise<Placement> {
   const board = await folder.board(run.hash);
   if (board === null || board.map !== run.map || !board.isOpen) return { kind: 'refused', reason: 'no-board' };
+  if ((await folder.removed(run.hash)).includes(run.print)) return { kind: 'refused', reason: 'taken-away' };
   const runs = await folder.runs(run.hash);
   const same = runs.find(({ print }) => print === run.print);
   if (same !== undefined) return same.user.id === user.id && same.issue === issue ? { kind: 'there' } : { kind: 'refused', reason: 'same-run' };

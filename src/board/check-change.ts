@@ -7,9 +7,13 @@ import { MAPS_FOLDER } from '../lib/map-folder/map-folder.config';
 import { idOfFile } from '../lib/map-folder/map-id';
 import { CHANGE_LIMITS, CHANGE_TEXT, PLAIN_MODE } from './board.config';
 import type { Board } from './board-file';
+import { BoardFolder } from './board-folder';
 import { nameOf, ownerOf, readName } from './board-map';
 import type { BoardMap } from './board-map';
+import { readMapHashes } from './board-maps';
+import { crowdOf } from './crowd';
 import type { ChangeAuthor } from './issue-event';
+import { isSameOwner } from './sync-boards';
 
 /** One file of a pull request, as git tells it. The name and the content come from a stranger. */
 export interface FileChange {
@@ -39,7 +43,8 @@ function report(file: string, problems: readonly string[], notes: readonly strin
 
 function decode(bytes: Uint8Array): string | null {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    // The mark at the start stays, as it does when the file is read from the disk.
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     return null;
   }
@@ -52,7 +57,7 @@ function mapOf(path: string): BoardMap | null {
   return folder === MAPS_FOLDER && ownerOf(owner) === owner && id !== null && deeper.length === 0 ? { owner, id } : null;
 }
 
-async function checkFile({ path, kind, mode, size, read }: FileChange, names: Map<string, string>, boards: readonly Board[], author: string): Promise<FileReport> {
+async function checkFile({ path, kind, mode, size, read }: FileChange, names: Map<string, string>, { boards, owners }: BoardState, author: string): Promise<FileReport> {
   const map = mapOf(path);
   if (map === null) return report(path, [CHANGE_TEXT.notMap(author)]);
   if (map.owner !== author) return report(path, [CHANGE_TEXT.otherOwner(author)]);
@@ -66,9 +71,14 @@ async function checkFile({ path, kind, mode, size, read }: FileChange, names: Ma
   const id = nameOf(map);
   const room = layMap(reading.map, id);
   if (room.definition.score !== 'time') return report(path, [CHANGE_TEXT.noClock]);
+  const crowd = crowdOf(room);
+  if (crowd > CHANGE_LIMITS.crowd) return report(path, [CHANGE_TEXT.crowd(crowd, CHANGE_LIMITS.crowd)]);
   const hash = mapHash(room);
   const other = names.get(hash);
   if (other !== undefined && other !== id) return report(path, [CHANGE_TEXT.sameMap(other)]);
+  // The board of a map that is gone or was changed may be closed, but it has runs on it.
+  const before = boards.find((board) => board.hash === hash)?.map;
+  if (before !== undefined && !isSameOwner(before, id, owners)) return report(path, [CHANGE_TEXT.takenBoard(before)]);
   names.set(hash, id);
   const isSame = boards.some((board) => board.isOpen && board.map === id && board.hash === hash);
   const news = kind === 'added' ? CHANGE_TEXT.newMap : isSame ? CHANGE_TEXT.sameBoard : CHANGE_TEXT.newBoard;
@@ -76,29 +86,41 @@ async function checkFile({ path, kind, mode, size, read }: FileChange, names: Ma
 }
 
 /** Why the folder with the name of this account is not theirs, or null when it is, or is still free. */
-function notTheirs(folder: string, id: number, boards: readonly Board[], owners: ReadonlyMap<string, number>): string | null {
+function notTheirs(folder: string, id: number, { boards, owners, maps }: BoardState): string | null {
   const owner = owners.get(folder);
   if (owner !== undefined) return owner === id ? null : CHANGE_TEXT.otherAccount(folder);
   const [before] = [...owners].find(([, account]) => account === id) ?? [];
   if (before !== undefined) return CHANGE_TEXT.newName(before, folder);
   // There are maps, and nobody has written down whose they are. A name alone does not prove it.
-  return boards.some(({ isOpen, map }) => isOpen && readName(map)?.owner === folder) ? CHANGE_TEXT.noAccount(folder) : null;
+  const names = [...[...maps.values()].flat(), ...boards.filter(({ isOpen }) => isOpen).map(({ map }) => map)];
+  return names.some((name) => readName(name)?.owner === folder) ? CHANGE_TEXT.noAccount(folder) : null;
 }
 
-/**
- * Says whether a pull request brings maps of its author and nothing else. `boards` are those of the branch it goes
- * to, `author` is whoever opened it, and `owners` says which account each folder belongs to.
- */
-export async function checkChange(changes: readonly FileChange[], boards: readonly Board[], { id, login }: ChangeAuthor, owners: ReadonlyMap<string, number>): Promise<ChangeReport> {
+/** What is on the branch that a pull request goes to. */
+export interface BoardState {
+  readonly boards: readonly Board[];
+  /** The account that each folder belongs to. */
+  readonly owners: ReadonlyMap<string, number>;
+  /** The names of the maps, for each hash. They count before their boards are made. */
+  readonly maps: ReadonlyMap<string, readonly string[]>;
+}
+
+export async function readBoardState(root: string): Promise<BoardState> {
+  const folder = new BoardFolder(root);
+  return { boards: (await folder.boards()).boards, owners: await folder.owners(), maps: (await readMapHashes(root)).names };
+}
+
+/** Says whether a pull request brings maps of its author and nothing else. */
+export async function checkChange(changes: readonly FileChange[], { id, login }: ChangeAuthor, state: BoardState): Promise<ChangeReport> {
   if (changes.length === 0) return { ok: false, files: [report('', [CHANGE_TEXT.nothing])] };
   if (changes.length > CHANGE_LIMITS.files) return { ok: false, files: [report('', [CHANGE_TEXT.tooMany(changes.length)])] };
   const author = ownerOf(login);
   if (author === null) return { ok: false, files: [report('', [CHANGE_TEXT.noFolder])] };
-  const stranger = notTheirs(author, id, boards, owners);
+  const stranger = notTheirs(author, id, state);
   if (stranger !== null) return { ok: false, files: [report('', [stranger])] };
-  const names = new Map(boards.filter(({ isOpen }) => isOpen).map(({ hash, map }) => [hash, map]));
+  const names = new Map([...state.maps].flatMap(([hash, [first]]) => (first === undefined ? [] : [[hash, first]])));
   const files: FileReport[] = [];
-  for (const change of changes) files.push(await checkFile(change, names, boards, author));
+  for (const change of changes) files.push(await checkFile(change, names, state, author));
   return { ok: files.every(({ problems }) => problems.length === 0), files };
 }
 

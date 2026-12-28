@@ -1,12 +1,8 @@
-import { layMap } from '../lib/map-file/lay-map';
-import { mapHash } from '../lib/map-file/map-hash';
-import { checkMaps } from '../lib/map-folder/check-maps';
-import type { GoodMap } from '../lib/map-folder/check-maps';
-import type { FileNote } from '../lib/map-store/map-store.schema';
 import { SYNC_TEXT } from './board.config';
+import type { Board } from './board-file';
 import { BoardFolder } from './board-folder';
-import { nameOf } from './board-map';
-import { openBoardMaps } from './board-maps';
+import { readName } from './board-map';
+import { readMapHashes } from './board-maps';
 import { makeBoard } from './make-board';
 
 export interface Sync {
@@ -14,49 +10,60 @@ export interface Sync {
   readonly paths: readonly string[];
   /** For the log. */
   readonly notes: readonly string[];
+  /** What a person has to look at. Everything else was still done. */
+  readonly problems: readonly string[];
 }
 
-/** Every map of every person. Their ids are the whole names. */
-async function readMaps(root: string): Promise<{ readonly maps: readonly GoodMap[]; readonly problems: readonly FileNote[] }> {
-  const { owners, problems } = await openBoardMaps(root);
-  const checks = await Promise.all(owners.map(async ({ owner, path, folder }) => ({ owner, ...(await checkMaps(folder, path)) })));
-  return {
-    maps: checks.flatMap(({ owner, maps }) => maps.map(({ id, map }) => ({ id: nameOf({ owner, id }), map }))),
-    problems: [...problems, ...checks.flatMap((check) => check.problems)],
-  };
+/** Do both maps belong to one account? Two names can, after somebody changed theirs. */
+export function isSameOwner(name: string, other: string, accounts: ReadonlyMap<string, number>): boolean {
+  const [one, two] = [readName(name)?.owner, readName(other)?.owner];
+  // Boards from before maps had owners belong to nobody.
+  if (one === undefined || two === undefined || one === two) return true;
+  const account = accounts.get(one);
+  return account !== undefined && account === accounts.get(two);
 }
 
 /**
  * Gives every map a board, and closes those that no map has any more. Run it when a map changed, or when the
- * version of this package did. Runs and old boards stay.
+ * version of this package did. Runs and old boards stay. A board never goes to another person by itself.
  */
 export async function syncBoards(root: string): Promise<Sync> {
   const folder = new BoardFolder(root);
-  const { maps, problems } = await readMaps(root);
-  if (problems.length > 0) throw new Error(problems.map(({ file, messages }) => [file, ...messages].join('\n  ')).join('\n'));
-  const boards = new Map((await folder.boards()).map((board) => [board.hash, board]));
-  const owners = new Map<string, string[]>();
-  const notes: string[] = [];
-  for (const { id, map } of maps) {
-    const room = layMap(map, id);
-    if (room.definition.score !== 'time') {
-      notes.push(SYNC_TEXT.noClock(id));
-      continue;
-    }
-    const hash = mapHash(room);
-    owners.set(hash, [...(owners.get(hash) ?? []), id]);
-  }
+  const { names, notes, problems } = await readMapHashes(root);
+  const { boards, broken } = await folder.boards();
+  const accounts = await folder.owners();
+  const known = new Map(boards.map((board) => [board.hash, board]));
   const paths: string[] = [];
-  for (const [hash, [first = '', ...others]] of owners) {
-    const board = boards.get(hash);
+  const allNotes = [...notes];
+  const allProblems = [...problems];
+  const healed = new Set<string>();
+
+  const place = async (hash: string, ids: readonly string[], board: Board | undefined): Promise<void> => {
     // A board keeps its map while that map is still the same one.
-    const owner = board !== undefined && others.includes(board.map) ? board.map : first;
-    for (const id of [first, ...others]) if (id !== owner) notes.push(SYNC_TEXT.shared(id, owner));
-    if (board === undefined) paths.push(await folder.writeBoard(makeBoard(owner, hash, await folder.runs(hash))));
+    const owner = board === undefined ? ids[0] : ids.includes(board.map) ? board.map : ids.find((id) => isSameOwner(board.map, id, accounts));
+    if (owner === undefined) {
+      allProblems.push(...ids.map((id) => SYNC_TEXT.taken(id, board?.map ?? '')));
+      return;
+    }
+    if (board === undefined && !ids.every((id) => isSameOwner(owner, id, accounts))) allProblems.push(SYNC_TEXT.copies(ids, owner));
+    for (const id of ids) if (id !== owner) allNotes.push(SYNC_TEXT.shared(id, owner));
+    // One that is broken is made again too: there is nothing in a board that is not in its runs.
+    if (board === undefined) healed.add(await folder.writeBoard(makeBoard(owner, hash, await folder.runs(hash))));
     else if (!board.isOpen || board.map !== owner) paths.push(await folder.writeBoard({ ...board, map: owner, isOpen: true }));
+  };
+
+  for (const [hash, ids] of names) {
+    try {
+      await place(hash, ids, known.get(hash));
+    } catch {
+      allProblems.push(SYNC_TEXT.brokenRuns(ids.join(', ')));
+    }
   }
-  for (const board of boards.values()) {
-    if (board.isOpen && !owners.has(board.hash)) paths.push(await folder.writeBoard({ ...board, isOpen: false }));
+  paths.push(...healed);
+  allProblems.push(...broken.filter((path) => !healed.has(path)).map((path) => SYNC_TEXT.broken(path)));
+  // A map that can not be read may still have one of these.
+  if (problems.length === 0) {
+    for (const board of boards) if (board.isOpen && !names.has(board.hash)) paths.push(await folder.writeBoard({ ...board, isOpen: false }));
   }
-  return { paths, notes };
+  return { paths, notes: allNotes, problems: allProblems };
 }

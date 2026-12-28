@@ -42,6 +42,7 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 | `boards/<hash>.json` | Made by a workflow: up to 100 runs for each list, and how many there are |
 | `runs/<hash>/<list>/<person>.json` | The best run of a person in a list, with the replay in it |
 | `owners/<owner>.json` | The number of the account that the folder in `maps/` belongs to |
+| `runs/<hash>/removed.json` | Prints of runs that a maintainer took away, so that they are not sent again |
 | `people/<person>.json` | How many runs of a person were stored on their last day |
 
 `<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: ticks go differently at 64 and 128, and KZ runs with and without teleports are separate.
@@ -58,14 +59,16 @@ A name on GitHub can change and then go to somebody else, and the number of an a
 
 When somebody changes their name, a maintainer renames their folder in `maps/`. The boards go by the hash, so every run stays. The old file in `owners/` stays too, and keeps the old name closed. To give that name to its new holder, delete the file by hand.
 
-A map that lies in `maps/` itself, or in a folder with another kind of name, stops the workflow "Boards" with a message.
+A map that lies in `maps/` itself, or in a folder with another kind of name, gets no board. The workflow "Boards" makes all the others, says what is wrong and then fails, so that somebody looks at it. It does the same for a map that can not be read, and closes no board while there is such a map, because one may belong to it.
+
+A board stays with its owner, also when it is closed. Somebody else who sends an old version of a map does not get the runs on it. A maintainer can give a board away by changing `map` in its file.
 
 ## What happens to a run
 
 1. The body of the issue is looked for the two fields of the form. Its length is checked first.
 2. The map, named with its owner, is one in `maps/`.
 3. The replay is unpacked and judged by `judgeRun`, with the hash of the map as it is in the repository now. The time is what playing it gives. No claimed time is read anywhere.
-4. Nobody has the same run on the board. Decoded ticks are compared, not text.
+4. Nobody has the same run on the board, and no maintainer took it away. Decoded ticks are compared, not text.
 5. It is faster than the run the person has in this list.
 6. The person is under the limit of the day.
 
@@ -98,7 +101,8 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 - **A second green mark.** The check "Maps" can not be changed by the pull request it looks at. But a pull request can bring a workflow of its own that also says yes to something. Look at the check "Maps" by name, and at the list of files, before you merge.
 - **A map that somebody else made.** The check knows who sends a map, and whether the same one is there already. It can not know who made it, and a copy with one block moved is another map. Look at it before you merge.
 - **A map that changes at that moment.** A run that was judged just before its map was changed goes to the board of the version it was made in. That board is closed right after, with the run on it.
-- **A map that is slow.** 2,304 ticks in a map of 20,000 solids that a player stands in the middle of took 0.8 seconds on a laptop, so the longest run would take more than a minute. The step ends after 2 minutes, and the issue stays open. It takes a merged map to do that.
+- **A map that is slow.** The time for a tick grows with the square of the solids in one place. The check takes at most 1,000 of them. With 961 the longest run took about 22 seconds on a laptop, and the maps in `fixtures/maps` have 30 or fewer. A map that a maintainer merges in spite of the check can still use up the 2 minutes, and then the issue stays open.
+- **An old green mark.** The check looks at a pull request when it changes, and not again when `main` does. Of two pull requests with the same map, both can be green. When both are merged, "Boards" says so and fails.
 
 ## Updating the game
 
@@ -119,10 +123,11 @@ Old runs can not be moved: with other physics the same keys lead somewhere else.
 | `readIssueEvent`, `judgeIssue` | From the file of an event to a result |
 | `resultText`, `readResult` | The result between the two jobs |
 | `storeRun` | Writes the run, the person and the board. Can be done again on newer files |
+| `takeRunAway` | Takes a run off a board for good |
 | `answerFor` | The text for an issue, and whether to close it |
 | `readChangeEvent` | From the file of an event to the pull request, and the account that opened it |
-| `checkChange`, `changeText`, `changeSummary` | The check of a pull request, and what it says |
-| `syncBoards` | Makes the boards that are missing and closes the old ones |
+| `readBoardState`, `checkChange`, `changeText`, `changeSummary` | What is on `main`, the check of a pull request against it, and what it says |
+| `syncBoards` | Makes the boards that are missing or broken, closes the old ones, and lists what a person has to look at |
 | `syncOwners` | Writes down the accounts of new folders |
 
 `npm run e2e:board` builds a site and uses its board in Chromium, with a board from a folder and nothing asked of GitHub. `node tools/board/run.ts ../cs-movement-maps` takes the maps of a real one. The tests of the scripts are in the board repository.

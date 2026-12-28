@@ -1,4 +1,4 @@
-import { readFile, readdir, rename, rm, symlink } from 'node:fs/promises';
+import { readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -16,6 +16,7 @@ import { readResult, resultText } from './result';
 import type { AcceptedRun } from './result';
 import { storeRun } from './store-run';
 import { syncBoards } from './sync-boards';
+import { takeRunAway } from './take-away';
 
 const DAY = '2026-12-27';
 const HOPS = emptyMap('bhop');
@@ -229,7 +230,7 @@ describe('a result', () => {
 
 describe('making the boards', () => {
   it('changes nothing when nothing changed', async () => {
-    expect(await syncBoards(repository.root)).toEqual({ paths: [], notes: [] });
+    expect(await syncBoards(repository.root)).toEqual({ paths: [], notes: [], problems: [] });
   });
 
   it('gives a changed map a new board and closes the old one, with its runs', async () => {
@@ -237,7 +238,7 @@ describe('making the boards', () => {
     const moved = { ...HOPS, killY: -500 };
     await repository.putMap('mapper/hops', moved);
     const hash = mapHash(layMap(moved));
-    expect(await syncBoards(repository.root)).toEqual({ paths: [`boards/${hash}.json`, `boards/${HASH}.json`], notes: [] });
+    expect(await syncBoards(repository.root)).toEqual({ paths: [`boards/${hash}.json`, `boards/${HASH}.json`], notes: [], problems: [] });
     expect(await folder.board(hash)).toMatchObject({ isOpen: true, map: 'mapper/hops', lists: { '128': { count: 0 } } });
     expect(await folder.board(HASH)).toMatchObject({ isOpen: false, lists: { '128': { count: 1 } } });
     await repository.putMap('mapper/hops', HOPS);
@@ -256,31 +257,84 @@ describe('making the boards', () => {
     const theirs = { ...HOPS, killY: -500 };
     await repository.putMap('other/hops', theirs);
     const hash = mapHash(layMap(theirs));
-    expect(await syncBoards(repository.root)).toEqual({ paths: [`boards/${hash}.json`], notes: [] });
+    expect(await syncBoards(repository.root)).toEqual({ paths: [`boards/${hash}.json`], notes: [], problems: [] });
     expect([(await folder.board(HASH))?.map, (await folder.board(hash))?.map]).toEqual(['mapper/hops', 'other/hops']);
   });
 
-  it('keeps the board and its runs when a folder gets a new name', async () => {
+  it('keeps the board and its runs when a folder gets the new name of its owner', async () => {
+    await folder.writeOwner('mapper', 9);
     await send(1, 'mapper/hops', await runText(HOPS));
     await rename(join(repository.root, 'maps', 'mapper'), join(repository.root, 'maps', 'new-name'));
-    await syncBoards(repository.root);
+    await folder.writeOwner('new-name', 9);
+    expect(await syncBoards(repository.root)).toMatchObject({ problems: [] });
     expect(await folder.board(HASH)).toMatchObject({ isOpen: true, map: 'new-name/hops', lists: { '128': { count: 1 } } });
     expect(await send(2, 'new-name/hops', await runText(HOPS, hopping({ wait: 5 })))).toBeNull();
   });
 
-  it.each(['hops', 'Other/hops', 'con/hops', 'a b/hops'])('stops at a map in the wrong place: %s', async (name) => {
+  it('never gives a board with runs to somebody else', async () => {
+    await send(1, 'mapper/hops', await runText(HOPS));
+    await repository.putMap('mapper/hops', { ...HOPS, killY: -500 });
+    await syncBoards(repository.root);
+    await repository.putMap('thief/hops', HOPS);
+    await folder.writeOwner('mapper', 9);
+    await folder.writeOwner('thief', 10);
+    expect(await syncBoards(repository.root)).toEqual({ paths: [], notes: [], problems: [expect.stringMatching(/^thief\/hops is the same map as mapper\/hops was/)] });
+    expect(await folder.board(HASH)).toMatchObject({ isOpen: false, map: 'mapper/hops', lists: { '128': { count: 1 } } });
+  });
+
+  it('says so when a new map comes from two people at once', async () => {
+    const twice = { ...HOPS, killY: -500 };
+    await repository.putMap('other/copy', twice);
+    await repository.putMap('mapper/new', twice);
+    expect(await syncBoards(repository.root)).toMatchObject({ problems: [expect.stringContaining('mapper/new and other/copy are the same map from different people')] });
+  });
+
+  it.each(['hops', 'Other/hops', 'con/hops', 'a b/hops'])('reports a map in the wrong place, and does all the rest: %s', async (name) => {
     await repository.putMap(name, { ...HOPS, killY: -500 });
-    await expect(syncBoards(repository.root)).rejects.toThrow('a folder with the name of their owner');
+    await repository.putMap('mapper/new', { ...HOPS, killY: -600 });
+    const { paths, problems } = await syncBoards(repository.root);
+    expect(problems).toEqual([expect.stringContaining('a folder with the name of their owner')]);
+    expect(paths).toEqual([`boards/${mapHash(layMap({ ...HOPS, killY: -600 }))}.json`]);
   });
 
   it('does not follow a link in the place of a folder', async () => {
     const maps = join(repository.root, 'maps');
     await symlink(join(maps, 'mapper'), join(maps, 'other'));
-    await expect(syncBoards(repository.root)).rejects.toThrow('maps/other');
+    expect(await syncBoards(repository.root)).toMatchObject({ paths: [], problems: [expect.stringContaining('maps/other')] });
   });
 
-  it('stops at a map that can not be read, and leaves the boards alone', async () => {
-    await repository.putMap('mapper/bad', { ...HOPS, title: '' });
-    await expect(syncBoards(repository.root)).rejects.toThrow('maps/mapper/bad.json');
+  it('closes nothing while a map can not be read, because one may belong to it', async () => {
+    await repository.putMap('mapper/hops', { ...HOPS, title: '' });
+    expect(await syncBoards(repository.root)).toEqual({ paths: [], notes: [], problems: [expect.stringContaining('maps/mapper/hops.json')] });
+    expect(await folder.board(HASH)).toMatchObject({ isOpen: true });
+  });
+
+  it('makes a broken board again from its runs, and only reports one without a map', async () => {
+    await send(1, 'mapper/hops', await runText(HOPS));
+    const lost = `boards/${'a'.repeat(64)}.json`;
+    await writeFile(join(repository.root, 'boards', `${HASH}.json`), '{');
+    await writeFile(join(repository.root, lost), '{');
+    expect(await syncBoards(repository.root)).toEqual({ paths: [`boards/${HASH}.json`], notes: [], problems: [expect.stringContaining(lost)] });
+    expect(await folder.board(HASH)).toMatchObject({ isOpen: true, map: 'mapper/hops', lists: { '128': { count: 1 } } });
+  });
+});
+
+describe('a run that a maintainer takes away', () => {
+  it('is gone from the board and can not come back', async () => {
+    const run = await runText(HOPS);
+    await send(1, 'mapper/hops', run, 1);
+    await send(2, 'mapper/hops', await runText(HOPS, hopping({ wait: 5 })));
+    const paths = await takeRunAway(folder, HASH, '128', 1);
+    expect(paths).toEqual([`runs/${HASH}/removed.json`, `runs/${HASH}/128/1.json`, `boards/${HASH}.json`]);
+    expect(await folder.board(HASH)).toMatchObject({ lists: { '128': { count: 1, runs: [{ user: { id: 2 } }] } } });
+    expect(await send(1, 'mapper/hops', run, 1)).toBe('taken-away');
+    expect(await send(3, 'mapper/hops', run)).toBe('taken-away');
+    expect(await send(1, 'mapper/hops', await runText(HOPS, hopping({ wait: 9 })))).toBeNull();
+    expect(await folder.board(HASH)).toMatchObject({ lists: { '128': { count: 2 } } });
+  });
+
+  it('has to be there', async () => {
+    expect(await takeRunAway(folder, HASH, '128', 1)).toBeNull();
+    expect(await takeRunAway(folder, 'b'.repeat(64), '64', 1)).toBeNull();
   });
 });

@@ -94,6 +94,6 @@ Each step ends with something that can be checked.
 | 3 Person check | In part. It finishes all twelve levels | Its labels do not put hard levels in order. [check.md](check.md#how-hard-it-is) says what does work |
 | 4 Editor | Yes | |
 | 5 Replays | Yes, with real key events sent by a script | A run by a person in one browser, played in another |
-| 6 Command and deploy | It makes, installs and builds a project | A real deploy to Vercel, npm, Windows, Yarn 4 |
+| 6 Command and deploy | Yes. A project made with it runs on the free plan of Vercel | Windows, Yarn 4 |
 | 7 Leaderboard | Yes, with real issues on GitHub | |
 | 8 Whole way | A tester with only the readme got to the filled-in form for a run | Sending that form while signed in. WebKit gives no page the mouse in the tests, so nobody has played by hand in Safari |

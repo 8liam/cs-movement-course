@@ -41,6 +41,7 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 | `maps/<owner>/<map>.json` | The maps, in a folder for each person. The files are as in a project |
 | `boards/<hash>.json` | Made by a workflow: up to 100 runs for each list, and how many there are |
 | `runs/<hash>/<list>/<person>.json` | The best run of a person in a list, with the replay in it |
+| `owners/<owner>.json` | The number of the account that the folder in `maps/` belongs to |
 | `people/<person>.json` | How many runs of a person were stored on their last day |
 
 `<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: ticks go differently at 64 and 128, and KZ runs with and without teleports are separate.
@@ -53,7 +54,9 @@ A board is made from the runs alone. Of two runs with as many ticks, the one tha
 
 The check of a pull request takes only maps in the folder of whoever opened it. A maintainer can still merge another one by hand, for a map that two people made, say.
 
-When somebody changes their name on GitHub, a maintainer renames the folder. The boards go by the hash, so every run stays. GitHub gives the old name free, and whoever takes it could then change the maps in a folder that was left behind.
+A name on GitHub can change and then go to somebody else, and the number of an account can not. So the workflow "Boards" writes the number down in `owners/<owner>.json` when a folder is new, and never changes it. The check looks at both: whoever takes a name that was given up can not touch the maps of the one who had it.
+
+When somebody changes their name, a maintainer renames their folder in `maps/`. The boards go by the hash, so every run stays. The old file in `owners/` stays too, and keeps the old name closed. To give that name to its new holder, delete the file by hand.
 
 A map that lies in `maps/` itself, or in a folder with another kind of name, stops the workflow "Boards" with a message.
 
@@ -81,7 +84,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 
 - Text from an issue or a pull request never goes into a shell, into `run:` or into a path. Scripts read it from the file of the event, or out of git by the number of the object. The owner and the map in an issue are compared with the names that are there, and the names that are there make the path. The other parts of a path are the number of the person, a hash that is made here from the map, and the name of a list.
 - The job that reads an issue has `contents: read`. The one with `contents: write` and `issues: write` gets a small file from it and checks its shape again, and that it is for this issue and this person. It never sees the text of the issue. It does carry the replay as text, which can only have letters, digits, `-` and `_`.
-- A pull request runs with `pull_request`, a token that can only read, and the scripts of `main`.
+- A pull request runs with `pull_request_target`, so the workflow, the scripts and the package all come from `main`. Its files are never checked out. They are read out of git by the number of the object, and nothing of them is run. The token can only read.
 - All runs and boards wait in one queue. `queue: max` lets 100 of them wait. Without it GitHub cancels all but the newest one that waits.
 - A push that comes second is done again on the newest `main`.
 - Actions are pinned to a commit. The token is given to one step and is never on the disk.
@@ -92,7 +95,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 - **A changed copy.** Somebody can take a run from the board, change one turn or wait a tick longer at the start, and send it. It is another run then. The first one keeps its place among runs with as many ticks.
 - **A beaten run.** Only the best run of each person is kept, so an older one that is no longer there is not found again.
 - **Many accounts, and many bad runs.** The limit of the day counts stored runs of one account. An issue that is turned away costs a minute or two of the queue and is not counted. More than 100 waiting are cancelled by GitHub and get no answer. Editing the issue sends it again. Block the account, or limit who may open issues in the settings of the repository.
-- **A pull request that changes the check.** GitHub takes the workflow of a pull request from the pull request itself. Its scripts come from `main`, but somebody can rewrite `maps.yml` so that it says yes to everything. It has nothing but a token that reads, so it can do no harm by itself. Look at the list of files before you merge, and not only at the green mark.
+- **A second green mark.** The check "Maps" can not be changed by the pull request it looks at. But a pull request can bring a workflow of its own that also says yes to something. Look at the check "Maps" by name, and at the list of files, before you merge.
 - **A map that somebody else made.** The check knows who sends a map, and whether the same one is there already. It can not know who made it, and a copy with one block moved is another map. Look at it before you merge.
 - **A map that changes at that moment.** A run that was judged just before its map was changed goes to the board of the version it was made in. That board is closed right after, with the run on it.
 - **A map that is slow.** 2,304 ticks in a map of 20,000 solids that a player stands in the middle of took 0.8 seconds on a laptop, so the longest run would take more than a minute. The step ends after 2 minutes, and the issue stays open. It takes a merged map to do that.
@@ -117,8 +120,9 @@ Old runs can not be moved: with other physics the same keys lead somewhere else.
 | `resultText`, `readResult` | The result between the two jobs |
 | `storeRun` | Writes the run, the person and the board. Can be done again on newer files |
 | `answerFor` | The text for an issue, and whether to close it |
-| `readChangeAuthor` | From the file of an event to the name of whoever opened the pull request |
+| `readChangeEvent` | From the file of an event to the pull request, and the account that opened it |
 | `checkChange`, `changeText`, `changeSummary` | The check of a pull request, and what it says |
 | `syncBoards` | Makes the boards that are missing and closes the old ones |
+| `syncOwners` | Writes down the accounts of new folders |
 
 `npm run e2e:board` builds a site and uses its board in Chromium, with a board from a folder and nothing asked of GitHub. `node tools/board/run.ts ../cs-movement-maps` takes the maps of a real one. The tests of the scripts are in the board repository.

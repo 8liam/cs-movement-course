@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { BOARD_LIMITS } from './board-file.config';
+import { BOARD_LIMITS, COMMIT_PATTERN } from './board-file.config';
 import { numberSchema, personSchema } from './board-file';
 
 const eventSchema = z.object({
@@ -17,9 +17,21 @@ export function readIssueEvent(text: string): IssueEvent {
   return eventSchema.parse(JSON.parse(text));
 }
 
-const changeSchema = z.object({ pull_request: z.object({ user: z.object({ login: z.string().check(z.maxLength(BOARD_LIMITS.login)) }) }) });
+/** Whoever opened a pull request. It may be a program, with a name such as `some-app[bot]`. */
+const authorSchema = z.object({ id: numberSchema, login: z.string().check(z.maxLength(BOARD_LIMITS.login)) });
+export type ChangeAuthor = z.infer<typeof authorSchema>;
 
-/** Who opened the pull request of an event. It may be the name of a program, such as `some-app[bot]`. */
-export function readChangeAuthor(text: string): string {
-  return changeSchema.parse(JSON.parse(text)).pull_request.user.login;
+const changeSchema = z.object({
+  pull_request: z.object({
+    number: numberSchema,
+    user: authorSchema,
+    /** The newest commit of it, by its name in git. */
+    head: z.object({ sha: z.string().check(z.regex(COMMIT_PATTERN)) }),
+  }),
+});
+export type ChangeEvent = z.infer<typeof changeSchema>;
+
+/** Reads the event of a pull request. Throws when it is not one. */
+export function readChangeEvent(text: string): ChangeEvent {
+  return changeSchema.parse(JSON.parse(text));
 }

@@ -7,8 +7,9 @@ import { MAPS_FOLDER } from '../lib/map-folder/map-folder.config';
 import { idOfFile } from '../lib/map-folder/map-id';
 import { CHANGE_LIMITS, CHANGE_TEXT, PLAIN_MODE } from './board.config';
 import type { Board } from './board-file';
-import { nameOf, ownerOf } from './board-map';
+import { nameOf, ownerOf, readName } from './board-map';
 import type { BoardMap } from './board-map';
+import type { ChangeAuthor } from './issue-event';
 
 /** One file of a pull request, as git tells it. The name and the content come from a stranger. */
 export interface FileChange {
@@ -74,15 +75,27 @@ async function checkFile({ path, kind, mode, size, read }: FileChange, names: Ma
   return report(path, [], [news, ...reading.warnings.map(({ message }) => message)]);
 }
 
+/** Why the folder with the name of this account is not theirs, or null when it is, or is still free. */
+function notTheirs(folder: string, id: number, boards: readonly Board[], owners: ReadonlyMap<string, number>): string | null {
+  const owner = owners.get(folder);
+  if (owner !== undefined) return owner === id ? null : CHANGE_TEXT.otherAccount(folder);
+  const [before] = [...owners].find(([, account]) => account === id) ?? [];
+  if (before !== undefined) return CHANGE_TEXT.newName(before, folder);
+  // There are maps, and nobody has written down whose they are. A name alone does not prove it.
+  return boards.some(({ isOpen, map }) => isOpen && readName(map)?.owner === folder) ? CHANGE_TEXT.noAccount(folder) : null;
+}
+
 /**
  * Says whether a pull request brings maps of its author and nothing else. `boards` are those of the branch it goes
- * to, and `login` is the name of whoever opened it.
+ * to, `author` is whoever opened it, and `owners` says which account each folder belongs to.
  */
-export async function checkChange(changes: readonly FileChange[], boards: readonly Board[], login: string): Promise<ChangeReport> {
+export async function checkChange(changes: readonly FileChange[], boards: readonly Board[], { id, login }: ChangeAuthor, owners: ReadonlyMap<string, number>): Promise<ChangeReport> {
   if (changes.length === 0) return { ok: false, files: [report('', [CHANGE_TEXT.nothing])] };
   if (changes.length > CHANGE_LIMITS.files) return { ok: false, files: [report('', [CHANGE_TEXT.tooMany(changes.length)])] };
   const author = ownerOf(login);
   if (author === null) return { ok: false, files: [report('', [CHANGE_TEXT.noFolder])] };
+  const stranger = notTheirs(author, id, boards, owners);
+  if (stranger !== null) return { ok: false, files: [report('', [stranger])] };
   const names = new Map(boards.filter(({ isOpen }) => isOpen).map(({ hash, map }) => [hash, map]));
   const files: FileReport[] = [];
   for (const change of changes) files.push(await checkFile(change, names, boards, author));

@@ -19,7 +19,7 @@ It is `8liam/cs-movement-maps` when left out. `false` turns it off, and then nob
 
 The menu shows the ten best runs of the map. Watch plays one through the eyes of its player. Race puts one beside you as a ghost in the place of your own best run, also when the ghost is off in the settings. "Submit best" and "Submit last" copy a run and open the form with the map filled in. The run goes through the clipboard because an address is too short for it. A run of more than 65,000 characters does not fit into an issue, and the game says so before it opens anything. By the measurements in [replay-format.md](replay-format.md#how-long-a-link-gets) that is between five and a half and nine and a half minutes of a hand that never rests.
 
-A map belongs to a board by its hash and not by its name, so `my-map` in a project finds its board under any name. Without a board, without a network or with a file that is not as it should be, there is one line in the menu and the game goes on.
+A map belongs to a board by its hash and not by its name, so `my-map` in a project finds its board under any name. Above the runs stands whose map it is. Without a board, without a network or with a file that is not as it should be, there is one line in the menu and the game goes on.
 
 ### Where the files are read from
 
@@ -38,7 +38,7 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 
 | File | What it is |
 | --- | --- |
-| `maps/<map>.json` | The maps, as in a project |
+| `maps/<owner>/<map>.json` | The maps, in a folder for each person. The files are as in a project |
 | `boards/<hash>.json` | Made by a workflow: up to 100 runs for each list, and how many there are |
 | `runs/<hash>/<list>/<person>.json` | The best run of a person in a list, with the replay in it |
 | `people/<person>.json` | How many runs of a person were stored on their last day |
@@ -47,10 +47,20 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 
 A board is made from the runs alone. Of two runs with as many ticks, the one that was stored first stands first. `order` in the file of a run says which that was. The number of the issue does not, because an old issue can be edited to bring a new run.
 
+### Names of maps
+
+`<owner>` is the name of a person on GitHub in lower case, because GitHub sees no difference between `Some-One` and `some-one`. The whole name of a map is `<owner>/<map>`, such as `some-one/long-bend`. So two people can both have a `long-bend`, and one person can not have two. In a project a map has no owner and is only called `long-bend`.
+
+The check of a pull request takes only maps in the folder of whoever opened it. A maintainer can still merge another one by hand, for a map that two people made, say.
+
+When somebody changes their name on GitHub, a maintainer renames the folder. The boards go by the hash, so every run stays. GitHub gives the old name free, and whoever takes it could then change the maps in a folder that was left behind.
+
+A map that lies in `maps/` itself, or in a folder with another kind of name, stops the workflow "Boards" with a message.
+
 ## What happens to a run
 
 1. The body of the issue is looked for the two fields of the form. Its length is checked first.
-2. The map is one in `maps/`.
+2. The map, named with its owner, is one in `maps/`.
 3. The replay is unpacked and judged by `judgeRun`, with the hash of the map as it is in the repository now. The time is what playing it gives. No claimed time is read anywhere.
 4. Nobody has the same run on the board. Decoded ticks are compared, not text.
 5. It is faster than the run the person has in this list.
@@ -69,7 +79,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 
 ## Rules for the workflows
 
-- Text from an issue or a pull request never goes into a shell, into `run:` or into a path. Scripts read it from the file of the event, or out of git by the number of the object. The map in an issue is compared with the names that are there, and the name that is there makes the path. The other parts of a path are the number of the person, a hash that is made here from the map, and the name of a list.
+- Text from an issue or a pull request never goes into a shell, into `run:` or into a path. Scripts read it from the file of the event, or out of git by the number of the object. The owner and the map in an issue are compared with the names that are there, and the names that are there make the path. The other parts of a path are the number of the person, a hash that is made here from the map, and the name of a list.
 - The job that reads an issue has `contents: read`. The one with `contents: write` and `issues: write` gets a small file from it and checks its shape again, and that it is for this issue and this person. It never sees the text of the issue. It does carry the replay as text, which can only have letters, digits, `-` and `_`.
 - A pull request runs with `pull_request`, a token that can only read, and the scripts of `main`.
 - All runs and boards wait in one queue. `queue: max` lets 100 of them wait. Without it GitHub cancels all but the newest one that waits.
@@ -83,6 +93,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 - **A beaten run.** Only the best run of each person is kept, so an older one that is no longer there is not found again.
 - **Many accounts, and many bad runs.** The limit of the day counts stored runs of one account. An issue that is turned away costs a minute or two of the queue and is not counted. More than 100 waiting are cancelled by GitHub and get no answer. Editing the issue sends it again. Block the account, or limit who may open issues in the settings of the repository.
 - **A pull request that changes the check.** GitHub takes the workflow of a pull request from the pull request itself. Its scripts come from `main`, but somebody can rewrite `maps.yml` so that it says yes to everything. It has nothing but a token that reads, so it can do no harm by itself. Look at the list of files before you merge, and not only at the green mark.
+- **A map that somebody else made.** The check knows who sends a map, and whether the same one is there already. It can not know who made it, and a copy with one block moved is another map. Look at it before you merge.
 - **A map that changes at that moment.** A run that was judged just before its map was changed goes to the board of the version it was made in. That board is closed right after, with the run on it.
 - **A map that is slow.** 2,304 ticks in a map of 20,000 solids that a player stands in the middle of took 0.8 seconds on a laptop, so the longest run would take more than a minute. The step ends after 2 minutes, and the issue stays open. It takes a merged map to do that.
 
@@ -106,6 +117,7 @@ Old runs can not be moved: with other physics the same keys lead somewhere else.
 | `resultText`, `readResult` | The result between the two jobs |
 | `storeRun` | Writes the run, the person and the board. Can be done again on newer files |
 | `answerFor` | The text for an issue, and whether to close it |
+| `readChangeAuthor` | From the file of an event to the name of whoever opened the pull request |
 | `checkChange`, `changeText`, `changeSummary` | The check of a pull request, and what it says |
 | `syncBoards` | Makes the boards that are missing and closes the old ones |
 

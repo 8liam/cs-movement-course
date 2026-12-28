@@ -79,11 +79,11 @@ function createQueue(): <Value>(work: () => Promise<Value>) => Promise<Value> {
 }
 
 /**
- * The maps in `<root>/maps`, and nothing else on the disk. A name goes through `idProblem` before it becomes a
- * path, and links are never followed, so there is no way out of that folder.
+ * The maps in `<root>/maps`, or in another folder of `root`, and nothing else on the disk. A name goes through
+ * `idProblem` before it becomes a path, and links are never followed, so there is no way out of that folder.
  */
-export function openMapFolder(root: string): MapFolder {
-  const folder = join(root, MAPS_FOLDER);
+export function openMapFolder(root: string, path: string = MAPS_FOLDER): MapFolder {
+  const folder = join(root, path);
   const trash = join(folder, TRASH_FOLDER);
   const inTurn = createQueue();
   const pathOf = (id: string): string => join(folder, id + MAP_EXTENSION);

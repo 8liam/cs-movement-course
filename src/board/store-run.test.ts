@@ -1,4 +1,4 @@
-import { readFile, readdir, rename, rm } from 'node:fs/promises';
+import { readFile, readdir, rename, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -27,7 +27,7 @@ let folder: BoardFolder;
 let issues = 0;
 
 beforeEach(async () => {
-  repository = await makeRepository({ hops: HOPS, steps: STEPS });
+  repository = await makeRepository({ 'mapper/hops': HOPS, 'mapper/steps': STEPS });
   folder = new BoardFolder(repository.root);
   issues = 0;
 });
@@ -68,35 +68,35 @@ function stepping(withTeleport: boolean): Act {
 describe('a board', () => {
   it('gets a run, with a file for it and the day of the person', async () => {
     const run = await runText(HOPS);
-    const judged = await judge(5, 'hops', run);
+    const judged = await judge(5, 'mapper/hops', run);
     if (typeof judged === 'string') throw new Error(judged);
     const storing = await storeRun(folder, judged, DAY);
     expect(storing).toEqual({ kind: 'stored', paths: [`runs/${HASH}/128/5.json`, 'people/5.json', `boards/${HASH}.json`] });
     expect(await listed(HASH, '128')).toEqual(['person-5 174']);
     const file: unknown = JSON.parse(await readFile(join(repository.root, 'runs', HASH, '128', '5.json'), 'utf8'));
-    expect(file).toMatchObject({ user: { id: 5 }, issue: 1, day: DAY, map: 'hops', ticks: 174, data: run });
+    expect(file).toMatchObject({ user: { id: 5 }, issue: 1, day: DAY, map: 'mapper/hops', ticks: 174, data: run });
   });
 
   it('has the fastest run of each person, fastest first, and first come first of two that are the same', async () => {
-    expect(await send(1, 'hops', await runText(HOPS, hopping({ rest: 20 })))).toBeNull();
-    expect(await send(2, 'hops', await runText(HOPS, hopping({ rest: 10 })))).toBeNull();
-    expect(await send(3, 'hops', await runText(HOPS, hopping({ rest: 10, wait: 5 })))).toBeNull();
+    expect(await send(1, 'mapper/hops', await runText(HOPS, hopping({ rest: 20 })))).toBeNull();
+    expect(await send(2, 'mapper/hops', await runText(HOPS, hopping({ rest: 10 })))).toBeNull();
+    expect(await send(3, 'mapper/hops', await runText(HOPS, hopping({ rest: 10, wait: 5 })))).toBeNull();
     expect(await listed(HASH, '128')).toEqual(['person-2 187', 'person-3 187', 'person-1 206']);
-    expect(await send(1, 'hops', await runText(HOPS))).toBeNull();
+    expect(await send(1, 'mapper/hops', await runText(HOPS))).toBeNull();
     expect(await listed(HASH, '128')).toEqual(['person-1 174', 'person-2 187', 'person-3 187']);
     expect((await folder.board(HASH))?.lists['128'].count).toBe(3);
   });
 
   it('goes by when a run came, and not by the number of its issue', async () => {
-    expect(await send(2, 'hops', await runText(HOPS, hopping({ rest: 10 })), 100)).toBeNull();
-    expect(await send(1, 'hops', await runText(HOPS, hopping({ rest: 10, wait: 5 })), 1)).toBeNull();
+    expect(await send(2, 'mapper/hops', await runText(HOPS, hopping({ rest: 10 })), 100)).toBeNull();
+    expect(await send(1, 'mapper/hops', await runText(HOPS, hopping({ rest: 10, wait: 5 })), 1)).toBeNull();
     expect(await listed(HASH, '128')).toEqual(['person-2 187', 'person-1 187']);
   });
 
   it('is not written when a file is in the place of another', async () => {
     const other = mapHash(layMap(STEPS));
-    expect(await send(1, 'hops', await runText(HOPS))).toBeNull();
-    const judged = await judge(2, 'hops', await runText(HOPS, hopping({ wait: 5 })));
+    expect(await send(1, 'mapper/hops', await runText(HOPS))).toBeNull();
+    const judged = await judge(2, 'mapper/hops', await runText(HOPS, hopping({ wait: 5 })));
     if (typeof judged === 'string') throw new Error(judged);
     const [runs, boards] = [join(repository.root, 'runs', HASH, '128'), join(repository.root, 'boards')];
     await rename(join(runs, '1.json'), join(runs, '3.json'));
@@ -106,52 +106,52 @@ describe('a board', () => {
   });
 
   it('keeps 64 and 128 ticks apart', async () => {
-    expect(await send(1, 'hops', await runText(HOPS))).toBeNull();
-    expect(await send(1, 'hops', await runText(HOPS, hopping(), 64))).toBeNull();
+    expect(await send(1, 'mapper/hops', await runText(HOPS))).toBeNull();
+    expect(await send(1, 'mapper/hops', await runText(HOPS, hopping(), 64))).toBeNull();
     expect([await listed(HASH, '64'), await listed(HASH, '128')]).toEqual([['person-1 87'], ['person-1 174']]);
   });
 
   it('keeps runs with and without teleports apart', async () => {
     const hash = mapHash(layMap(STEPS));
-    expect(await send(1, 'steps', await runText(STEPS, stepping(false)))).toBeNull();
-    expect(await send(1, 'steps', await runText(STEPS, stepping(true)))).toBeNull();
+    expect(await send(1, 'mapper/steps', await runText(STEPS, stepping(false)))).toBeNull();
+    expect(await send(1, 'mapper/steps', await runText(STEPS, stepping(true)))).toBeNull();
     expect(await listed(hash, '128')).toHaveLength(1);
     expect(await listed(hash, '128-teleports')).toHaveLength(1);
     expect((await folder.board(hash))?.lists['128-teleports'].runs[0]).toMatchObject({ teleports: 1 });
   });
 
   it('refuses a run that is no faster than the one the person has', async () => {
-    expect(await send(1, 'hops', await runText(HOPS))).toBeNull();
-    expect(await send(1, 'hops', await runText(HOPS, hopping({ rest: 10 })))).toBe('slower');
+    expect(await send(1, 'mapper/hops', await runText(HOPS))).toBeNull();
+    expect(await send(1, 'mapper/hops', await runText(HOPS, hopping({ rest: 10 })))).toBe('slower');
     // Another run with as many ticks.
-    expect(await send(1, 'hops', await runText(HOPS, hopping({ rest: 1 })))).toBe('slower');
+    expect(await send(1, 'mapper/hops', await runText(HOPS, hopping({ rest: 1 })))).toBe('slower');
     expect(await listed(HASH, '128')).toEqual(['person-1 174']);
   });
 
   it('refuses the same run from anybody, also when it is written as other text', async () => {
     const run = await runText(HOPS);
-    expect(await send(1, 'hops', run)).toBeNull();
+    expect(await send(1, 'mapper/hops', run)).toBeNull();
     const packed = deflateRawSync(inflateRawSync(fromBase64Url(run).subarray(0, -4)), { level: 1, memLevel: 1, strategy: 2 });
     const bytes = new Uint8Array(packed.length + 4);
     bytes.set(packed);
     new DataView(bytes.buffer).setUint32(packed.length, crc32(packed), true);
     const other = toBase64Url(bytes);
     expect(other).not.toBe(run);
-    expect(await send(1, 'hops', run)).toBe('same-run');
-    expect(await send(2, 'hops', run)).toBe('same-run');
-    expect(await send(2, 'hops', other)).toBe('same-run');
+    expect(await send(1, 'mapper/hops', run)).toBe('same-run');
+    expect(await send(2, 'mapper/hops', run)).toBe('same-run');
+    expect(await send(2, 'mapper/hops', other)).toBe('same-run');
   });
 
   it('says the same again when a workflow is started again', async () => {
     const run = await runText(HOPS);
-    expect(await send(1, 'hops', run, 9)).toBeNull();
-    const again = await judge(1, 'hops', run, 9);
+    expect(await send(1, 'mapper/hops', run, 9)).toBeNull();
+    const again = await judge(1, 'mapper/hops', run, 9);
     if (typeof again === 'string') throw new Error(again);
     expect(await storeRun(folder, again, DAY)).toEqual({ kind: 'stored', paths: [] });
   });
 
   it('looks again before it stores: another run may have come in between', async () => {
-    const [fast, slow] = [await judge(1, 'hops', await runText(HOPS)), await judge(1, 'hops', await runText(HOPS, hopping({ rest: 10 })))];
+    const [fast, slow] = [await judge(1, 'mapper/hops', await runText(HOPS)), await judge(1, 'mapper/hops', await runText(HOPS, hopping({ rest: 10 })))];
     if (typeof fast === 'string' || typeof slow === 'string') throw new Error('Refused.');
     expect(await storeRun(folder, fast, DAY)).toMatchObject({ kind: 'stored' });
     expect(await storeRun(folder, slow, DAY)).toEqual({ kind: 'refused', reason: 'slower' });
@@ -160,17 +160,17 @@ describe('a board', () => {
   it('takes only so many runs of a person in a day', async () => {
     await folder.writePerson(1, { version: 1, day: DAY, stored: BOARD_LIMITS.storedPerDay - 1 });
     const last = await runText(HOPS, hopping({ rest: 10 }));
-    expect(await send(1, 'hops', last, 50)).toBeNull();
-    expect(await send(1, 'hops', await runText(HOPS))).toBe('too-many');
+    expect(await send(1, 'mapper/hops', last, 50)).toBeNull();
+    expect(await send(1, 'mapper/hops', await runText(HOPS))).toBe('too-many');
     // The one that filled the day is there, also when its workflow is started again.
-    expect(await send(1, 'hops', last, 50)).toBeNull();
-    expect(await send(2, 'hops', await runText(HOPS))).toBeNull();
-    expect(await send(1, 'hops', await runText(HOPS, hopping({ wait: 5 })), undefined, '2026-12-28')).toBeNull();
+    expect(await send(1, 'mapper/hops', last, 50)).toBeNull();
+    expect(await send(2, 'mapper/hops', await runText(HOPS))).toBeNull();
+    expect(await send(1, 'mapper/hops', await runText(HOPS, hopping({ wait: 5 })), undefined, '2026-12-28')).toBeNull();
     expect(await folder.person(1)).toEqual({ version: 1, day: '2026-12-28', stored: 1 });
   });
 
   it('shows a hundred and counts all', async () => {
-    const judged = await judge(1, 'hops', await runText(HOPS));
+    const judged = await judge(1, 'mapper/hops', await runText(HOPS));
     if (typeof judged === 'string') throw new Error(judged);
     const { version: _, kind: __, ...about } = judged;
     for (let id = 1; id <= 105; id++) {
@@ -188,7 +188,7 @@ describe('a board', () => {
 
 describe('a result', () => {
   it('is nothing when anything about it is not as it has to be', async () => {
-    const judged = await judge(1, 'hops', await runText(HOPS));
+    const judged = await judge(1, 'mapper/hops', await runText(HOPS));
     if (typeof judged === 'string') throw new Error(judged);
     const { run } = judged;
     const wrong: readonly unknown[] = [
@@ -215,12 +215,12 @@ describe('a result', () => {
   });
 
   it('gets no board that is not there, closed or of another map', async () => {
-    const judged = await judge(1, 'hops', await runText(HOPS));
+    const judged = await judge(1, 'mapper/hops', await runText(HOPS));
     if (typeof judged === 'string') throw new Error(judged);
     const refused = { kind: 'refused', reason: 'no-board' };
-    expect(await storeRun(folder, { ...judged, run: { ...judged.run, map: 'steps' } }, DAY)).toEqual(refused);
+    expect(await storeRun(folder, { ...judged, run: { ...judged.run, map: 'mapper/steps' } }, DAY)).toEqual(refused);
     expect(await storeRun(folder, { ...judged, run: { ...judged.run, hash: 'a'.repeat(64) } }, DAY)).toEqual(refused);
-    await rm(join(repository.root, 'maps', 'hops.json'));
+    await rm(join(repository.root, 'maps', 'mapper', 'hops.json'));
     await syncBoards(repository.root);
     expect(await storeRun(folder, judged, DAY)).toEqual(refused);
     expect(await readdir(repository.root)).not.toContain('runs');
@@ -233,27 +233,54 @@ describe('making the boards', () => {
   });
 
   it('gives a changed map a new board and closes the old one, with its runs', async () => {
-    await send(1, 'hops', await runText(HOPS));
+    await send(1, 'mapper/hops', await runText(HOPS));
     const moved = { ...HOPS, killY: -500 };
-    await repository.putMap('hops', moved);
+    await repository.putMap('mapper/hops', moved);
     const hash = mapHash(layMap(moved));
     expect(await syncBoards(repository.root)).toEqual({ paths: [`boards/${hash}.json`, `boards/${HASH}.json`], notes: [] });
-    expect(await folder.board(hash)).toMatchObject({ isOpen: true, map: 'hops', lists: { '128': { count: 0 } } });
+    expect(await folder.board(hash)).toMatchObject({ isOpen: true, map: 'mapper/hops', lists: { '128': { count: 0 } } });
     expect(await folder.board(HASH)).toMatchObject({ isOpen: false, lists: { '128': { count: 1 } } });
-    await repository.putMap('hops', HOPS);
+    await repository.putMap('mapper/hops', HOPS);
     await syncBoards(repository.root);
     expect(await folder.board(HASH)).toMatchObject({ isOpen: true, lists: { '128': { count: 1 } } });
   });
 
   it('shares a board between two maps that are the same, and says so', async () => {
-    await repository.putMap('also-hops', HOPS);
+    await repository.putMap('mapper/also-hops', HOPS);
     const { paths, notes } = await syncBoards(repository.root);
     expect(paths).toEqual([]);
-    expect(notes).toEqual([expect.stringContaining('also-hops')]);
+    expect(notes).toEqual([expect.stringContaining('mapper/also-hops')]);
+  });
+
+  it('gives two people a board each for a map with the same name', async () => {
+    const theirs = { ...HOPS, killY: -500 };
+    await repository.putMap('other/hops', theirs);
+    const hash = mapHash(layMap(theirs));
+    expect(await syncBoards(repository.root)).toEqual({ paths: [`boards/${hash}.json`], notes: [] });
+    expect([(await folder.board(HASH))?.map, (await folder.board(hash))?.map]).toEqual(['mapper/hops', 'other/hops']);
+  });
+
+  it('keeps the board and its runs when a folder gets a new name', async () => {
+    await send(1, 'mapper/hops', await runText(HOPS));
+    await rename(join(repository.root, 'maps', 'mapper'), join(repository.root, 'maps', 'new-name'));
+    await syncBoards(repository.root);
+    expect(await folder.board(HASH)).toMatchObject({ isOpen: true, map: 'new-name/hops', lists: { '128': { count: 1 } } });
+    expect(await send(2, 'new-name/hops', await runText(HOPS, hopping({ wait: 5 })))).toBeNull();
+  });
+
+  it.each(['hops', 'Other/hops', 'con/hops', 'a b/hops'])('stops at a map in the wrong place: %s', async (name) => {
+    await repository.putMap(name, { ...HOPS, killY: -500 });
+    await expect(syncBoards(repository.root)).rejects.toThrow('a folder with the name of their owner');
+  });
+
+  it('does not follow a link in the place of a folder', async () => {
+    const maps = join(repository.root, 'maps');
+    await symlink(join(maps, 'mapper'), join(maps, 'other'));
+    await expect(syncBoards(repository.root)).rejects.toThrow('maps/other');
   });
 
   it('stops at a map that can not be read, and leaves the boards alone', async () => {
-    await repository.putMap('bad', { ...HOPS, title: '' });
-    await expect(syncBoards(repository.root)).rejects.toThrow('maps/bad.json');
+    await repository.putMap('mapper/bad', { ...HOPS, title: '' });
+    await expect(syncBoards(repository.root)).rejects.toThrow('maps/mapper/bad.json');
   });
 });

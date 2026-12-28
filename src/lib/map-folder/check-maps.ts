@@ -16,17 +16,17 @@ export interface MapsCheck {
   readonly warnings: readonly FileNote[];
 }
 
-/** Reads every map of a project and says what is wrong with each. */
-export async function checkMaps(folder: MapFolder): Promise<MapsCheck> {
+/** Reads every map of a project and says what is wrong with each. `path` is where the folder is, for the messages. */
+export async function checkMaps(folder: MapFolder, path: string = MAPS_FOLDER): Promise<MapsCheck> {
   const maps: GoodMap[] = [];
   const problems: FileNote[] = [];
   const warnings: FileNote[] = [];
   const list = await folder.list();
   if (!list.ok) {
-    return { maps, warnings, problems: [{ file: MAPS_FOLDER, messages: list.reason === 'refused' ? list.messages : [] }] };
+    return { maps, warnings, problems: [{ file: path, messages: list.reason === 'refused' ? list.messages : [] }] };
   }
   for (const name of await folder.files()) {
-    const file = `${MAPS_FOLDER}/${name}`;
+    const file = `${path}/${name}`;
     const id = idOfFile(name);
     if (id === null) {
       problems.push({ file, messages: [MAP_FOLDER_TEXT.fileName] });

@@ -6,9 +6,6 @@ export const MAPS_FOLDER = 'maps';
 export const TRASH_FOLDER = '.trash';
 export const MAP_EXTENSION = '.json';
 
-/** Windows keeps these names for devices, with any extension. A project may be opened there later. */
-export const DEVICE_NAMES = /^(?:con|prn|aux|nul|com\d|lpt\d)$/;
-
 /** Windows refuses to replace a file for the moment another program looks at it. */
 export const REPLACE_RETRY = { times: 10, wait: 30, codes: ['EPERM', 'EACCES', 'EBUSY'] } as const;
 

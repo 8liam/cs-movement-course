@@ -8,6 +8,8 @@ export const HASH_VERSION = 1;
 
 /** Lower case letters, digits and hyphens. */
 export const ID_PATTERN = /^[a-z0-9-]+$/;
+/** Windows keeps these names for devices, with any extension. A project may be opened there later. */
+export const DEVICE_NAMES = /^(?:con|prn|aux|nul|com\d|lpt\d)$/;
 
 /** They keep a map from a stranger from stopping a workflow or a browser. */
 export const LIMITS = {

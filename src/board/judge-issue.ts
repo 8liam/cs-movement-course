@@ -1,7 +1,6 @@
 import { layMap } from '../lib/map-file/lay-map';
 import { mapHash } from '../lib/map-file/map-hash';
 import { readMap } from '../lib/map-file/read-map';
-import { openMapFolder } from '../lib/map-folder/map-folder';
 import { MAP_EXTENSION } from '../lib/map-folder/map-folder.config';
 import type { BuiltRoom } from '../lib/map/map.types';
 import { judgeRun } from '../lib/replay/judge-run';
@@ -12,6 +11,9 @@ import { RESULT_VERSION } from './board.config';
 import type { Refusal } from './board.config';
 import type { JudgedRun } from './board-file';
 import { BoardFolder } from './board-folder';
+import { nameOf } from './board-map';
+import type { BoardMap } from './board-map';
+import { openBoardMaps } from './board-maps';
 import { readIssueBody } from './issue-body';
 import type { IssueEvent } from './issue-event';
 import type { RunResult } from './result';
@@ -21,17 +23,18 @@ import { placeRun } from './store-run';
 type Judged = { readonly ok: true; readonly run: JudgedRun } | { readonly ok: false; readonly reason: Refusal };
 
 /** The map, when the repository has one with exactly this name. */
-async function findRoom(root: string, id: string): Promise<BuiltRoom | null> {
-  const folder = openMapFolder(root);
-  // The name of a file that is there makes the path, and the text of a stranger is only compared with it.
-  const name = (await folder.files()).find((file) => file === id + MAP_EXTENSION);
-  if (name === undefined) return null;
-  const known = name.slice(0, -MAP_EXTENSION.length);
-  const loaded = await folder.load(known);
+async function findRoom(root: string, wanted: BoardMap): Promise<BuiltRoom | null> {
+  // The names of a folder and a file that are there make the path, and the text of a stranger is only compared with them.
+  const maps = (await openBoardMaps(root)).owners.find(({ owner }) => owner === wanted.owner);
+  const file = (await maps?.folder.files())?.find((name) => name === wanted.id + MAP_EXTENSION);
+  if (maps === undefined || file === undefined) return null;
+  const id = file.slice(0, -MAP_EXTENSION.length);
+  const loaded = await maps.folder.load(id);
   if (!loaded.ok) return null;
+  const name = nameOf({ owner: maps.owner, id });
   const reading = readMap(loaded.value.text);
-  if (!reading.ok) throw new Error(`The map ${known} can not be read.`);
-  return layMap(reading.map, known);
+  if (!reading.ok) throw new Error(`The map ${name} can not be read.`);
+  return layMap(reading.map, name);
 }
 
 async function decode(text: string): Promise<Replay | Refusal> {

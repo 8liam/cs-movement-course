@@ -5,7 +5,7 @@ export const RAW = 'https://raw.githubusercontent.com';
 export const GITHUB = 'https://github.com';
 
 /** The map in the board repository, and the name that the same map has on the site. The hash is what counts. */
-export const BOARD_MAP = 'first-hops';
+export const BOARD_MAP = '8liam/first-hops';
 export const SITE_MAP = 'my-hops';
 
 /**

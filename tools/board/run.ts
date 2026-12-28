@@ -111,6 +111,7 @@ try {
   await board.locator('.board-runs li').first().waitFor();
   assert.deepEqual(await board.locator('.board-name').allTextContents(), ['1. first-one', '2. second_one']);
   assert.match((await board.textContent()) ?? '', /does not prove that a person pressed them/);
+  assert.ok(await board.getByText('Map by 8liam', { exact: true }).isVisible());
   assert.equal(asked.length, 1);
   await board.getByRole('button', { name: '64 ticks' }).click();
   assert.deepEqual(await board.locator('.board-name').allTextContents(), ['1. slow-ticks']);

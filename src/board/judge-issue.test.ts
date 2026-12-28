@@ -34,7 +34,7 @@ let repository: TestRepository;
 let good: string;
 
 beforeAll(async () => {
-  repository = await makeRepository({ hops: HOPS, steps: emptyMap('kz') });
+  repository = await makeRepository({ 'mapper/hops': HOPS, 'mapper/steps': emptyMap('kz') });
   good = await runText(HOPS);
 });
 afterAll(() => repository.remove());
@@ -70,27 +70,27 @@ function withHeaderText(text: string, change: (header: string) => string): strin
 
 describe('a run in an issue', () => {
   it('is taken, with the time that playing it gives', async () => {
-    expect(await judge(issueBody('hops', good))).toMatchObject({
+    expect(await judge(issueBody('mapper/hops', good))).toMatchObject({
       kind: 'accepted',
       issue: 7,
       user: { id: 42, login: 'some-one' },
-      run: { map: 'hops', tickRate: 128, ticks: 174, falls: 0, teleports: 0, data: good },
+      run: { map: 'mapper/hops', tickRate: 128, ticks: 174, falls: 0, teleports: 0, data: good },
     });
   });
 
   it('is taken with other ends of lines, and without the lines around it', async () => {
-    expect(await judge(issueBody('hops', good).replaceAll('\n', '\r\n'))).toMatchObject({ kind: 'accepted' });
-    expect(await judge(`### Map\n\nhops\n\n### Run\n\n${good}\n`)).toMatchObject({ kind: 'accepted' });
+    expect(await judge(issueBody('mapper/hops', good).replaceAll('\n', '\r\n'))).toMatchObject({ kind: 'accepted' });
+    expect(await judge(`### Map\n\nmapper/hops\n\n### Run\n\n${good}\n`)).toMatchObject({ kind: 'accepted' });
   });
 
   it('keeps nothing of the person but the number and the name', async () => {
-    const { user } = await judge(issueBody('hops', good));
+    const { user } = await judge(issueBody('mapper/hops', good));
     expect(Object.keys(user)).toEqual(['id', 'login']);
   });
 
   it('changes nothing in the repository', async () => {
     const before = await readdir(repository.root, { recursive: true });
-    await judge(issueBody('hops', good));
+    await judge(issueBody('mapper/hops', good));
     expect(await readdir(repository.root, { recursive: true })).toEqual(before);
   });
 });
@@ -110,21 +110,21 @@ describe('a run that somebody changed', () => {
   ];
 
   it.each(cases)('is turned away: %s', async (_, reason, make) => {
-    expect(await judge(issueBody('hops', await make()))).toEqual({ version: 1, kind: 'refused', issue: 7, user: { id: 42, login: 'some-one' }, reason });
+    expect(await judge(issueBody('mapper/hops', await make()))).toEqual({ version: 1, kind: 'refused', issue: 7, user: { id: 42, login: 'some-one' }, reason });
   });
 
   it('is turned away for another map and for an old version of the map', async () => {
-    expect(await judge(issueBody('steps', good))).toMatchObject({ reason: 'other-map' });
-    expect(await judge(issueBody('hops', await runText(LATER_HOPS)))).toMatchObject({ reason: 'other-map' });
+    expect(await judge(issueBody('mapper/steps', good))).toMatchObject({ reason: 'other-map' });
+    expect(await judge(issueBody('mapper/hops', await runText(LATER_HOPS)))).toMatchObject({ reason: 'other-map' });
   });
 
   it('is turned away for a map without a clock', async () => {
     // Nobody can record a run there, so somebody wrote this one.
     const open: MapFile = { ...HOPS, zones: [] };
     const hash = mapHash(layMap(open));
-    const other = await makeRepository({ open });
+    const other = await makeRepository({ 'mapper/open': open });
     const text = await changed(good, (replay) => ({ ...replay, header: { ...replay.header, hash } }));
-    expect(await judge(issueBody('open', text), other.root)).toMatchObject({ reason: 'no-clock' });
+    expect(await judge(issueBody('mapper/open', text), other.root)).toMatchObject({ reason: 'no-clock' });
     await other.remove();
   });
 });
@@ -138,27 +138,33 @@ describe('text from a stranger', () => {
     ['fields that were left empty', 'no-form', () => '### Map\n\n_No response_\n\n### Run\n\n_No response_'],
     ['a shell command as the map', 'no-map', () => issueBody('$(touch /tmp/x); `id` && rm -rf ~ #', good)],
     ['a workflow expression as the map', 'no-map', () => issueBody('${{ secrets.GITHUB_TOKEN }}', good)],
-    ['a workflow expression as the run', 'no-form', () => issueBody('hops', '${{ github.token }}')],
+    ['a workflow expression as the run', 'no-form', () => issueBody('mapper/hops', '${{ github.token }}')],
     ['orders for the log', 'no-map', () => issueBody('::set-output name=a::b', good)],
     ['HTML as the map', 'no-map', () => issueBody('<img src=x onerror=alert(1)>', good)],
-    ['a mention as the run', 'no-form', () => issueBody('hops', '@everyone [x](javascript:alert(1))')],
+    ['a mention as the run', 'no-form', () => issueBody('mapper/hops', '@everyone [x](javascript:alert(1))')],
+    ['a map without its owner', 'no-map', () => issueBody('hops', good)],
+    ['the map of an owner who has none', 'no-map', () => issueBody('other/hops', good)],
     ['a way out of the folder', 'no-map', () => issueBody('../maps/hops', good)],
+    ['a way out and in again', 'no-map', () => issueBody('mapper/../mapper/hops', good)],
+    ['an owner that is a way out', 'no-map', () => issueBody('../hops', good)],
+    ['an owner that is every object', 'no-map', () => issueBody('__proto__/hops', good)],
+    ['a path of Windows', 'no-map', () => issueBody('mapper\\hops', good)],
     ['a whole path', 'no-map', () => issueBody('/etc/passwd', good)],
-    ['a name with a zero in it', 'no-map', () => issueBody('hops\0', good)],
-    ['a name with a mark that turns it around', 'no-map', () => issueBody('\u202Espoh', good)],
+    ['a name with a zero in it', 'no-map', () => issueBody('mapper/hops\0', good)],
+    ['a name with a mark that turns it around', 'no-map', () => issueBody('mapper/\u202Espoh', good)],
     ['a prototype key', 'no-map', () => issueBody('__proto__', good)],
-    ['a key that every object has', 'no-map', () => issueBody('constructor', good)],
-    ['the hub', 'no-map', () => issueBody('hub', good)],
-    ['a map that is not there', 'no-map', () => issueBody('other-hops', good)],
-    ['a name in capitals', 'no-map', () => issueBody('HOPS', good)],
-    ['two maps', 'no-map', () => issueBody('hops\nsteps', good)],
-    ['control characters in the run', 'no-form', () => issueBody('hops', `${good}\u001b[2J`)],
-    ['two runs', 'no-form', () => issueBody('hops', `${good}\n${good}`)],
+    ['a key that every object has', 'no-map', () => issueBody('constructor/constructor', good)],
+    ['the hub', 'no-map', () => issueBody('mapper/hub', good)],
+    ['a map that is not there', 'no-map', () => issueBody('mapper/other-hops', good)],
+    ['a name in capitals', 'no-map', () => issueBody('mapper/HOPS', good)],
+    ['two maps', 'no-map', () => issueBody('mapper/hops\nmapper/steps', good)],
+    ['control characters in the run', 'no-form', () => issueBody('mapper/hops', `${good}\u001b[2J`)],
+    ['two runs', 'no-form', () => issueBody('mapper/hops', `${good}\n${good}`)],
     ['a run of rubbish, as long as an issue can be', 'no-form', () => RUBBISH.slice(0, ISSUE_BODY_LIMIT)],
-    ['the form filled up with rubbish', 'broken', () => issueBody('hops', RUBBISH.slice(0, BOARD_LIMITS.run))],
-    ['one letter more than a run may have', 'too-big', () => issueBody('hops', RUBBISH.slice(0, BOARD_LIMITS.run + 1))],
+    ['the form filled up with rubbish', 'broken', () => issueBody('mapper/hops', RUBBISH.slice(0, BOARD_LIMITS.run))],
+    ['one letter more than a run may have', 'too-big', () => issueBody('mapper/hops', RUBBISH.slice(0, BOARD_LIMITS.run + 1))],
     ['more than an issue can have', 'too-big', () => RUBBISH.slice(0, ISSUE_BODY_LIMIT + 1)],
-    ['only the start of a fence, over and over', 'no-form', () => issueBody('hops', '`'.repeat(BOARD_LIMITS.run))],
+    ['only the start of a fence, over and over', 'no-form', () => issueBody('mapper/hops', '`'.repeat(BOARD_LIMITS.run))],
     ['only new lines', 'no-form', () => `### Map\n${'\n### Run'.repeat(8000)}`],
   ];
 
@@ -172,13 +178,13 @@ describe('text from a stranger', () => {
     const bomb = pack(new Uint8Array(45_000_000));
     expect(bomb.length).toBeLessThan(BOARD_LIMITS.run);
     const started = performance.now();
-    expect(await judge(issueBody('hops', bomb))).toMatchObject({ reason: 'too-big' });
+    expect(await judge(issueBody('mapper/hops', bomb))).toMatchObject({ reason: 'too-big' });
     expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it('never comes back in a result or an answer', async () => {
     const mark = 'zz-mark-zz';
-    for (const body of [mark, issueBody(mark, good), issueBody('hops', mark)]) {
+    for (const body of [mark, issueBody(mark, good), issueBody('mapper/hops', mark)]) {
       const result = await judge(body);
       expect(resultText(result)).not.toContain(mark);
       expect(result.kind === 'refused' && answerFor(result.reason).text).not.toContain(mark);
@@ -200,13 +206,13 @@ describe('the limit of ticks', () => {
     const ticks = BOARD_LIMITS.ticks;
     const text = await changed(good, ({ header }) => ({ header: { ...header, ticks }, keys: new Uint16Array(ticks).fill(1), yaw: new Int32Array(ticks).fill(7), pitch: new Int32Array(ticks) }));
     const started = performance.now();
-    expect(await judge(issueBody('hops', text))).toMatchObject({ reason: 'no-finish' });
+    expect(await judge(issueBody('mapper/hops', text))).toMatchObject({ reason: 'no-finish' });
     expect(performance.now() - started).toBeLessThan(5000);
   });
 
   it('refuses one tick more', async () => {
     const text = withHeaderText(good, (header) => header.replace(/"ticks":\d+/, `"ticks":${BOARD_LIMITS.ticks + 1}`));
-    expect(await judge(issueBody('hops', text))).toMatchObject({ reason: 'broken' });
+    expect(await judge(issueBody('mapper/hops', text))).toMatchObject({ reason: 'broken' });
   });
 });
 

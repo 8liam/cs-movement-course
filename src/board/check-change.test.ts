@@ -11,7 +11,7 @@ import { makeBoard } from './make-board';
 
 const HOPS = emptyMap('bhop');
 const STEPS = emptyMap('kz');
-const BOARDS = [makeBoard('hops', mapHash(layMap(HOPS)), [])];
+const BOARDS = [makeBoard('mapper/hops', mapHash(layMap(HOPS)), [])];
 
 function change(path: string, content: string | Uint8Array = writeMap(STEPS), more: Partial<FileChange> = {}): FileChange {
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
@@ -23,50 +23,68 @@ function neverRead(): Promise<Uint8Array> {
 }
 
 async function textOf(...changes: readonly FileChange[]): Promise<string> {
-  return changeText(await checkChange(changes, BOARDS));
+  return changeText(await checkChange(changes, BOARDS, 'Mapper'));
 }
 
 describe('a pull request', () => {
   it('may bring maps, new ones and new versions', async () => {
-    const report = await checkChange([change('maps/steps.json'), change('maps/hops.json', writeMap({ ...HOPS, killY: -500 }), { kind: 'changed' })], BOARDS);
+    const report = await checkChange([change('maps/mapper/steps.json'), change('maps/mapper/hops.json', writeMap({ ...HOPS, killY: -500 }), { kind: 'changed' })], BOARDS, 'Mapper');
     expect(report.ok).toBe(true);
-    expect(changeText(report)).toMatch(/ok {2}maps\/steps\.json\n.*A new map[^]*ok {2}maps\/hops\.json\n.*new, empty board/);
-    expect(await textOf(change('maps/hops.json', writeMap({ ...HOPS, title: 'Other' }), { kind: 'changed' }))).toContain('keeps its board');
+    expect(changeText(report)).toMatch(/ok {2}maps\/mapper\/steps\.json\n.*A new map[^]*ok {2}maps\/mapper\/hops\.json\n.*new, empty board/);
+    expect(await textOf(change('maps/mapper/hops.json', writeMap({ ...HOPS, title: 'Other' }), { kind: 'changed' }))).toContain('keeps its board');
   });
 
   it.each([
-    '.github/workflows/runs.yml', 'README.md', 'boards/x.json', 'scripts/judge-run.ts', 'maps/deep/er.json', 'maps/x.txt', 'maps/X.json', 'maps/hub.json',
-    'maps/con.json', 'maps/.json', 'maps/../x.json', '../maps/x.json', '/maps/x.json', 'Maps/x.json', 'maps/a b.json', 'maps/$(id).json', 'maps/-rf.json\n', 'maps//x.json', 'maps',
+    '.github/workflows/runs.yml', 'README.md', 'boards/x.json', 'scripts/judge-run.ts', 'maps/mapper/deep/er.json', 'maps/mapper/x.txt', 'maps/mapper/X.json',
+    'maps/mapper/hub.json', 'maps/mapper/con.json', 'maps/mapper/.json', 'maps/mapper/../x.json', 'maps/mapper/../other/x.json', '../maps/mapper/x.json',
+    '/maps/mapper/x.json', 'Maps/mapper/x.json', 'maps/mapper/a b.json', 'maps/mapper/$(id).json', 'maps/mapper/-rf.json\n', 'maps/mapper//x.json', 'maps//x.json',
+    'maps', 'maps/mapper', 'maps/x.json', 'maps/mapper.json', 'maps/Mapper/x.json', 'maps/MAPPER/x.json', 'maps/mapper /x.json', 'maps/other/x.json', 'maps/mappe/x.json',
   ])('may not touch %j', async (path) => {
-    const good = change('maps/steps.json');
-    expect(await checkChange([good, change(path)], BOARDS)).toMatchObject({ ok: false });
+    const good = change('maps/mapper/steps.json');
+    expect(await checkChange([good, change(path)], BOARDS, 'Mapper')).toMatchObject({ ok: false });
+  });
+
+  it('says where the maps of its author go', async () => {
+    expect(await textOf(change('maps/steps.json'))).toContain('maps/mapper/my-map.json');
+    expect(await textOf(change('maps/other/steps.json'))).toMatch(/folder of somebody else.*maps\/mapper\//);
+  });
+
+  it('may bring a map with a name that somebody else has too', async () => {
+    const taken = [makeBoard('other/steps', 'a'.repeat(64), [])];
+    expect(await checkChange([change('maps/mapper/steps.json')], taken, 'mapper')).toMatchObject({ ok: true });
+  });
+
+  it.each(['some-app[bot]', '..', '', 'a/b', 'nul', 'a'.repeat(61)])('can not come from %j', async (login) => {
+    const report = await checkChange([change(`maps/${login}/steps.json`)], BOARDS, login);
+    expect(report.ok).toBe(false);
+    expect(changeText(report)).toContain('can not be the name of a folder');
   });
 
   it('may not bring links, programs or empty requests, and take nothing away', async () => {
-    expect(await textOf(change('maps/a.json', '/etc/passwd', { mode: '120000' }))).toContain('not a plain file');
-    expect(await textOf(change('maps/a.json', undefined, { mode: '100755' }))).toContain('not a plain file');
-    expect(await textOf(change('maps/a.json', '', { mode: '160000' }))).toContain('not a plain file');
-    expect(await textOf(change('maps/hops.json', '', { kind: 'other' }))).toContain('takes a map away');
+    expect(await textOf(change('maps/mapper/a.json', '/etc/passwd', { mode: '120000' }))).toContain('not a plain file');
+    expect(await textOf(change('maps/mapper/a.json', undefined, { mode: '100755' }))).toContain('not a plain file');
+    expect(await textOf(change('maps/mapper/a.json', '', { mode: '160000' }))).toContain('not a plain file');
+    expect(await textOf(change('maps/mapper/hops.json', '', { kind: 'other' }))).toContain('takes a map away');
     expect(await textOf()).toContain('changes nothing');
-    expect(await textOf(...Array.from({ length: 21 }, (_, index) => change(`maps/a${index}.json`)))).toContain('21 files');
+    expect(await textOf(...Array.from({ length: 21 }, (_, index) => change(`maps/mapper/a${index}.json`)))).toContain('21 files');
   });
 
   it('says what is wrong with a map', async () => {
-    expect(await textOf(change('maps/a.json', writeMap(STEPS).replace('"block"', '"blok"')))).toContain('blok');
-    expect(await textOf(change('maps/a.json', Uint8Array.of(0xff, 0xfe)))).toContain('UTF-8');
-    expect(await textOf(change('maps/a.json', writeMap({ ...STEPS, zones: [] })))).toContain('needs a start and a finish');
-    expect(await textOf(change('maps/a.json', writeMap(HOPS)))).toContain('the same map as hops');
-    expect(await textOf(change('maps/a.json'), change('maps/b.json'))).toContain('the same map as a');
+    expect(await textOf(change('maps/mapper/a.json', writeMap(STEPS).replace('"block"', '"blok"')))).toContain('blok');
+    expect(await textOf(change('maps/mapper/a.json', Uint8Array.of(0xff, 0xfe)))).toContain('UTF-8');
+    expect(await textOf(change('maps/mapper/a.json', writeMap({ ...STEPS, zones: [] })))).toContain('needs a start and a finish');
+    expect(await textOf(change('maps/mapper/a.json', writeMap(HOPS)))).toContain('the same map as mapper/hops');
+    expect(await textOf(change('maps/mapper/a.json'), change('maps/mapper/b.json'))).toContain('the same map as mapper/a');
   });
 
   it('does not even read a file that is too large', async () => {
-    expect(await textOf(change('maps/a.json', '', { size: LIMITS.file + 1, read: neverRead }))).toContain(`${LIMITS.file}`);
+    expect(await textOf(change('maps/mapper/a.json', '', { size: LIMITS.file + 1, read: neverRead }))).toContain(`${LIMITS.file}`);
   });
 
   it('gives no orders to the workflow, and no HTML to the summary', async () => {
-    const path = 'maps/\n::add-mask::x\r##[group]y:::z\u001b[2J\u202E<img src=x>`@you`</pre>';
+    const path = 'maps/mapper/\n::add-mask::x\r##[group]y:::z\u001b[2J\u202E<img src=x>`@you`</pre>';
     const map: MapFile = { ...STEPS, parts: [...STEPS.parts, { id: 'x', type: 'block', min: [0, 0, 0], max: [0, 0, 0] }] };
-    const report = await checkChange([change(path), change('maps/a.json', writeMap(map).replace('"x"', '"::error::##[x]</pre><b>"'))], BOARDS);
+    const report = await checkChange([change(path), change('maps/mapper/a.json', writeMap(map).replace('"x"', '"::error::##[x]</pre><b>"'))], BOARDS, 'Mapper');
     const text = changeText(report);
     expect(report.ok).toBe(false);
     expect(text).not.toMatch(/::|##\[|\p{Bidi_Control}|[^\P{Cc}\n]/u);
@@ -77,7 +95,7 @@ describe('a pull request', () => {
 
   it('cuts off what a broken map has to say', async () => {
     const parts = Array.from({ length: 200 }, (_, index) => `{"id":"p${index}","type":"blok"}`).join(',');
-    const text = await textOf(change('maps/a.json', writeMap(STEPS).replace(/"parts": \[/, `"parts": [${parts},`)));
+    const text = await textOf(change('maps/mapper/a.json', writeMap(STEPS).replace(/"parts": \[/, `"parts": [${parts},`)));
     expect(text).toMatch(/And \d+ more\./);
     expect(text.split('\n').length).toBeLessThan(25);
   });

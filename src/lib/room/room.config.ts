@@ -44,7 +44,16 @@ export const KZT_MOVEMENT = {
   stamina: false,
 } as const satisfies MovementSettings;
 
-/** What a stock CS:GO server runs. */
+/** SimpleKZ with auto bhop: a hop at 300 leaves with 260, ladders climb at 200, and the ground has its acceleration. */
+export const SKZ_MOVEMENT = {
+  airAccelerate: 100,
+  autobhop: true,
+  bhopSpeedClamp: false,
+  prestrafe: 'skz',
+  stamina: false,
+} as const satisfies MovementSettings;
+
+/** What a stock CS:GO server runs. GOKZ calls it Vanilla. */
 export const STOCK_MOVEMENT = {
   airAccelerate: 12,
   autobhop: false,

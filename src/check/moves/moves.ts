@@ -10,7 +10,7 @@ import type { Moment } from '../search/simulator';
 import { isOver } from '../surfaces/flat';
 import { feetOnSlope } from '../surfaces/surfaces';
 import type { Floor, Surface, Surfaces } from '../surfaces/surfaces.types';
-import { JUMP_SPEED, TRIES } from './moves.config';
+import { JUMP_SPEED, TRIES, TURNS_ARE_FASTER } from './moves.config';
 import { proposeLean, proposeLine, proposePrestrafe, proposeSpin, proposeStrafes } from './propose';
 import type { Random } from './random';
 import { airTime, flatDistance } from './reach';
@@ -101,7 +101,7 @@ export class Moves {
     const { chance, over } = TRIES.edge;
     const runTo: Spot = random.chance(chance) ? edgeToward(from, near, land, random.between(...over)) : [near[0], near[2]];
     if (Math.hypot(runTo[0] - feet[0], runTo[1] - feet[2]) > TRIES.longestRun) return {};
-    if (this.rule === 'kzt' && random.chance(TRIES.prestrafe)) return { runTo, prestrafe: proposePrestrafe(random) };
+    if (TURNS_ARE_FASTER[this.rule] && random.chance(TRIES.prestrafe)) return { runTo, prestrafe: proposePrestrafe(random) };
     return random.chance(TRIES.lean) ? { runTo, lean: proposeLean(random) } : { runTo };
   }
 

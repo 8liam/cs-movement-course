@@ -102,6 +102,7 @@ export class Simulator {
     for (const spot of [body.origin, body.prevPos, body.currPos]) Object.assign(spot, { x, y: y + SPAWN_LIFT, z });
     Object.assign(body, { yaw, pitch });
     body.kztPrestrafe.yaw = yaw;
+    body.simpleKz.yaw = yaw;
     return { ...moment, body, before: body, view: { baseYaw: yaw, basePitch: pitch, yaw: 0, pitch: 0 }, run: { ...moment.run, phase: 'running', stage } };
   }
 

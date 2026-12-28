@@ -7,7 +7,7 @@ export function describeMovement(movement: MovementSettings): string {
   return [
     `air accelerate ${movement.airAccelerate}`,
     `auto bhop ${movement.autobhop ? 'on' : 'off'}`,
-    `takeoff clamp ${movement.bhopSpeedClamp ? '286' : movement.prestrafe === 'kzt' ? '380' : 'off'}`,
+    `takeoff clamp ${movement.bhopSpeedClamp ? '286' : movement.prestrafe === 'kzt' ? '380' : movement.prestrafe === 'skz' ? 'as SimpleKZ' : 'off'}`,
     `prestrafe ${movement.prestrafe}`,
     `stamina ${movement.stamina ? 'on' : 'off'}`,
   ].join('\n');

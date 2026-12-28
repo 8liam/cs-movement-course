@@ -42,7 +42,7 @@ export const LIMITS = {
   steps: { min: 2, max: 64 },
 } as const;
 
-export const PRESETS = ['bhop', 'surf', 'kz', 'kzt', 'stock'] as const;
+export const PRESETS = ['bhop', 'surf', 'kz', 'kzt', 'skz', 'vnl', 'stock'] as const;
 export const SURFACES = ['block', 'floor', 'wall', 'start', 'goal', 'glass'] as const;
 /** The side at which something is highest. */
 export const RISES = ['north', 'south', 'west', 'east'] as const;

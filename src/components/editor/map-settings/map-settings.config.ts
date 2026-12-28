@@ -13,6 +13,8 @@ const PRESET_NAMES = {
   surf: 'Surf server',
   kz: 'KZ',
   kzt: 'KZTimer',
+  skz: 'SimpleKZ',
+  vnl: 'Vanilla KZ',
   stock: 'Stock CS:GO',
 } as const satisfies Record<Preset, string>;
 
@@ -44,7 +46,7 @@ export const MOVEMENT_FIELDS: readonly Field[] = [
   { type: 'choice', path: 'movement.bhopSpeedClamp', label: 'Takeoff limit', options: YES_NO, note: 'No hop leaves the ground faster than 286.' },
   {
     type: 'choice', path: 'movement.prestrafe', label: 'Prestrafe', note: 'What turning on the ground does to the speed.',
-    options: [{ value: 'off', label: 'None' }, { value: 'free', label: 'As the engine' }, { value: 'kzt', label: 'As KZTimer' }],
+    options: [{ value: 'off', label: 'None' }, { value: 'free', label: 'As the engine' }, { value: 'kzt', label: 'As KZTimer' }, { value: 'skz', label: 'As SimpleKZ' }],
   },
   { type: 'choice', path: 'movement.stamina', label: 'Stamina', options: YES_NO, note: 'Landing slows a player down.' },
 ];

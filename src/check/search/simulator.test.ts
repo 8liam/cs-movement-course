@@ -26,8 +26,8 @@ function goalOf(lab: Lab, seed: number, steps: number): { readonly goal: Stop; r
 }
 
 describe('going back to a moment', () => {
-  // On ramps the library remembers something out of reach, and a kzt room has a boost.
-  it.each<[string, Partial<MapFile>]>([['bhop', {}], ['surf', {}], ['kz', { movement: 'kzt' }]])('plays every move of a way again in the same way: %s', (id, more) => {
+  // On ramps the library remembers something out of reach, and the rooms of KZTimer and SimpleKZ have a boost.
+  it.each<[string, Partial<MapFile>]>([['bhop', {}], ['surf', {}], ['kz', { movement: 'kzt' }], ['kz', { movement: 'skz' }]])('plays every move of a way again in the same way: %s', (id, more) => {
     const { goal, ground: { simulator } } = goalOf(labOf(id, more), 1, 20_000);
     let moves = 0;
     for (let stop: Stop = goal; stop.by !== null; stop = stop.by.from) {

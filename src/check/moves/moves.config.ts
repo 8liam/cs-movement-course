@@ -1,4 +1,5 @@
 import { GRAVITY } from '@unsurf/cs-movement';
+import type { Prestrafe } from '../../lib/room/room.types';
 
 /** How high the feet of a plain jump get, and the speed upward that goes with it. */
 const JUMP_TOP = 54.7;
@@ -9,6 +10,9 @@ export const TUCK_GAIN = HIGHEST_JUMP - JUMP_TOP;
 /** Fastest a runner gets without a hop, for a guess at what can be reached. */
 export const RUNNER = 276;
 
+/** Where one long turn on the ground beats running in a bend. */
+export const TURNS_ARE_FASTER: Readonly<Record<Prestrafe, boolean>> = { off: false, free: false, kzt: true, skz: true };
+
 /** How new moves are made up. Chances go from 0 to 1, lengths are units, times are seconds. */
 export const TRIES = {
   /** How often a player on the ground runs up instead of hopping on. */
@@ -18,7 +22,7 @@ export const TRIES = {
   /** How often a run ends near the landing spot and not near the player. */
   runNear: 0.5,
   longestRun: 700,
-  /** How often a run bends: with the turn of KZTimer where it counts, and in the usual way. */
+  /** How often a run bends: with the one long turn of KZTimer and SimpleKZ where it counts, and in the usual way. */
   prestrafe: 0.6,
   lean: 0.5,
   /** How often the best of several spots is taken, and of how many: near ones are easier. */

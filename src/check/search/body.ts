@@ -9,7 +9,7 @@ type PlainField =
   | 'fallVelocity' | 'groundTicksSinceLanding' | 'hasJumpedBefore' | 'stuckTicks' | 'blockedTicks';
 
 /** All that a player carries from one tick to the next, without the player. A search keeps many thousands of these. */
-export type Body = Pick<PlayerController, VecField | PlainField | 'input' | 'kztPrestrafe'>;
+export type Body = Pick<PlayerController, VecField | PlainField | 'input' | 'kztPrestrafe' | 'simpleKz'>;
 
 function copyVec(to: Vec3, { x, y, z }: Readonly<Vec3>): void {
   to.x = x;
@@ -64,6 +64,17 @@ export function copyBody(to: Body, from: Readonly<Body>): void {
   to.kztPrestrafe.turned = turned;
   to.kztPrestrafe.still = still;
   to.kztPrestrafe.yaw = yaw;
+  const skz = from.simpleKz;
+  to.simpleKz.bonus = skz.bonus;
+  to.simpleKz.boost = skz.boost;
+  to.simpleKz.active = skz.active;
+  to.simpleKz.landed = skz.landed;
+  to.simpleKz.turnRate = skz.turnRate;
+  to.simpleKz.still = skz.still;
+  to.simpleKz.isTurningLeft = skz.isTurningLeft;
+  to.simpleKz.wasOnGround = skz.wasOnGround;
+  to.simpleKz.sinceJump = skz.sinceJump;
+  to.simpleKz.yaw = skz.yaw;
   const { forward, back, left, right, jump, duck, walk, reset } = from.input;
   to.input.forward = forward;
   to.input.back = back;
@@ -84,6 +95,7 @@ function blank(): Body {
     fallVelocity: 0, groundTicksSinceLanding: 0, hasJumpedBefore: false, stuckTicks: 0, blockedTicks: 0,
     input: { forward: false, back: false, left: false, right: false, jump: false, duck: false, walk: false, reset: false },
     kztPrestrafe: { boost: 1, active: 1, turned: 0, still: 0, yaw: 0 },
+    simpleKz: { bonus: 0, boost: 1, active: 1, landed: 1, turnRate: 0, still: 0, isTurningLeft: false, wasOnGround: false, sinceJump: Infinity, yaw: 0 },
   };
 }
 

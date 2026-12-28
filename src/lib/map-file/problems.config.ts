@@ -76,7 +76,7 @@ export const EXPECTED_TEXT = {
   entries: (count: number) => `a list of ${count} numbers`,
   leastEntries: (count: number) => `a list of at least ${count}`,
   mostEntries: (count: number) => `a list of at most ${count}`,
-  movement: 'the name of a preset (bhop, surf, kz, kzt or stock) or a group of settings in { }',
+  movement: 'the name of a preset (bhop, surf, kz, kzt, skz, vnl or stock) or a group of settings in { }',
 } as const;
 
 /** Texts and keys longer than this are cut in a message. */

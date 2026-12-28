@@ -156,7 +156,7 @@ The button beside the warnings, or B, says whether somebody has shown that the m
 
 `check-card.ts` turns what is known into words and buttons, without a page. `RunWatch` shows a run in the editor with the `Watch` of the game.
 
-The engine is the search from [check.md](check.md), in threads that start with a check and end with it. `startEditor` takes another `Checker` as `loadChecker`, or null for none. Without an engine there is no button until a player has finished the map. `?edit=new-bhop&checker=pretend` in the playground has one that plays with a script and makes up how hard it is.
+The engine is the search from [check.md](check.md), in threads that start with a check and end with it. `startEditor` takes another `Checker` as `loadChecker`, or null for none. Without an engine there is no button until a player has finished the map. `?edit=new-bhop&checker=pretend` in the playground has one that plays with a script and makes up how hard it is. `checker=slow` is the same one, but takes a minute for each step.
 
 ## Trying it
 

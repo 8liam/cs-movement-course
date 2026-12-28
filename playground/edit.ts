@@ -3,6 +3,7 @@ import type { Editor, LoadChecker } from '../src/editor/editor';
 import { emptyMap, writeMap } from '../src/index';
 import type { MapFile } from '../src/index';
 import { MODES } from '../src/lib/room/room.config';
+import { PRETEND_STEP, SLOW_STEP } from '../src/lib/testing/pretend-checker.config';
 import { z } from 'zod';
 import { fixtureText } from './fixture-maps';
 import { BROKEN_MAP, CHECKERS, CHECKER_QUERY, EDIT_STORAGE, FIELD, NEW_PREFIX, NO_MAPS } from './playground.config';
@@ -32,7 +33,13 @@ async function firstText(id: string): Promise<Readonly<Record<string, string>>> 
 function wantedChecker(): { readonly loadChecker?: LoadChecker | null } {
   const wanted = new URLSearchParams(location.search).get(CHECKER_QUERY);
   if (wanted === CHECKERS.none) return { loadChecker: null };
-  return wanted === CHECKERS.pretend ? { loadChecker: async () => (await import('../src/lib/testing/pretend-checker')).pretendChecker() } : {};
+  if (wanted !== CHECKERS.pretend && wanted !== CHECKERS.slow) return {};
+  return {
+    loadChecker: async () => {
+      const { pretendChecker } = await import('../src/lib/testing/pretend-checker');
+      return pretendChecker(wanted === CHECKERS.slow ? SLOW_STEP : PRETEND_STEP);
+    },
+  };
 }
 
 /** Opens a fixture in the editor. Saving works, but the file on the disk stays as it is. */

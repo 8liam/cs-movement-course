@@ -69,6 +69,18 @@ async function forReal(tour: Tour): Promise<void> {
   tour.done('the real search found a way, and its run got to the finish');
 }
 
+async function stopped(tour: Tour): Promise<void> {
+  const hands = await (await Hands.open(tour, `${tour.url}?edit=new-bhop&checker=slow`, SIZES.usual)).ready();
+  await hands.key('b');
+  await hands.button('Check it').click();
+  await stands(hands, 'Checking');
+  await hands.shot('61-checking');
+  await hands.button('Stop').click();
+  await stands(hands, 'Not checked');
+  await hands.button('Check it').waitFor();
+  await hands.close();
+}
+
 async function byTheBot(tour: Tour): Promise<void> {
   const hands = await (await Hands.open(tour, `${tour.url}?edit=new-bhop&checker=pretend`, SIZES.usual)).ready();
   const { page } = hands;
@@ -79,11 +91,6 @@ async function byTheBot(tour: Tour): Promise<void> {
   assert.equal(await page.evaluate('document.activeElement.textContent'), 'Check it');
 
   await hands.key('Enter');
-  await stands(hands, 'Checking');
-  await hands.shot('61-checking');
-  await hands.button('Stop').click();
-  await stands(hands, 'Not checked');
-  await hands.button('Check it').click();
   await stands(hands, 'Done by the bot');
   await hands.shot('62-done-by-the-bot');
   await fits(hands);
@@ -101,7 +108,7 @@ async function byTheBot(tour: Tour): Promise<void> {
   await page.getByText('WATCHING THE BOT').waitFor();
   await hands.key('r', 'Escape');
   await page.locator('.hud').waitFor({ state: 'detached' });
-  tour.done('checked, stopped, checked again and watched the bot');
+  tour.done('checked and watched the bot');
 
   await hands.button('How hard is it?').click();
   await stands(hands, 'Measuring');
@@ -210,6 +217,8 @@ async function byAPlayer(tour: Tour): Promise<void> {
 
 export async function check(tour: Tour): Promise<void> {
   await forReal(tour);
+  await stopped(tour);
+  tour.done('stopped a check');
   await byTheBot(tour);
   if (tour.canPlay) await byAPlayer(tour);
 }

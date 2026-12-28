@@ -8,6 +8,7 @@ import { KZ_MOVEMENT } from '../room/room.config';
 import type { RoomDefinition } from '../room/room.types';
 import { ReplayStore } from '../storage/replay-store';
 import { PLAIN_ROOM } from '../testing/fixtures';
+import { MemoryStorage } from '../testing/memory-storage';
 import { RunShelf } from './run-shelf';
 
 /** A few steps from the start to the finish. */
@@ -22,7 +23,8 @@ const SHORT: RoomDefinition = {
   },
 };
 
-function run(room: BuiltRoom, hash: string, { slow = false, own = false } = {}): Replay {
+/** `walks` is for how many ticks it is slow. */
+function run(room: BuiltRoom, hash: string, { walks = 0, own = false } = {}): Replay {
   const replays: Replay[] = [];
   const live = new LiveRun({
     map: { rooms: [room] },
@@ -31,8 +33,11 @@ function run(room: BuiltRoom, hash: string, { slow = false, own = false } = {}):
     events: { onReplay: (replay) => replays.push(replay) },
   });
   if (own) live.setMovement(KZ_MOVEMENT);
-  Object.assign(live.sandbox.player.input, { forward: true, walk: slow });
-  for (let tick = 0; tick < 1000 && replays.length === 0; tick++) live.tick();
+  const { input } = live.sandbox.player;
+  for (let tick = 0; tick < 1000 && replays.length === 0; tick++) {
+    Object.assign(input, { forward: true, walk: tick < walks });
+    live.tick();
+  }
   const [replay] = replays;
   if (replay === undefined) throw new Error('Never finished.');
   return replay;
@@ -40,18 +45,13 @@ function run(room: BuiltRoom, hash: string, { slow = false, own = false } = {}):
 
 describe('RunShelf', () => {
   it('keeps the fastest run beyond the page, and the last one until then', async () => {
-    const entries = new Map<string, string>();
-    const store = new ReplayStore(() => ({
-      length: entries.size,
-      key: (index) => [...entries.keys()][index] ?? null,
-      getItem: (key) => entries.get(key) ?? null,
-      setItem: (key, value) => void entries.set(key, value),
-      removeItem: (key) => void entries.delete(key),
-    }));
+    const place = new MemoryStorage();
+    const { entries } = place;
+    const store = new ReplayStore(() => place);
     const room = buildRoom(SHORT);
     const hash = mapHash(room);
     const shelf = new RunShelf(store);
-    const slow = run(room, hash, { slow: true });
+    const slow = run(room, hash, { walks: Infinity });
     const fast = run(room, hash);
     expect(await shelf.keep(room, slow)).toEqual({ isStored: true });
     expect(shelf.of(hash).best?.replay).toBe(slow);
@@ -73,5 +73,24 @@ describe('RunShelf', () => {
     await broken.load(room, hash);
     expect(broken.of(hash).best).toBeNull();
     expect(entries.size).toBe(0);
+  });
+
+  it('never puts a slower run over a better one from another tab', async () => {
+    const place = new MemoryStorage();
+    const store = new ReplayStore(() => place);
+    const room = buildRoom(SHORT);
+    const hash = mapHash(room);
+    const slow = run(room, hash, { walks: Infinity });
+    const better = run(room, hash, { walks: 50 });
+    const fast = run(room, hash);
+    const [one, other] = [new RunShelf(store), new RunShelf(store)];
+    await other.keep(room, slow);
+    await one.keep(room, fast);
+    await other.keep(room, better);
+    expect(other.of(hash).best?.replay).toEqual(fast);
+    expect(other.of(hash).last?.replay).toBe(better);
+    const later = new RunShelf(store);
+    await later.load(room, hash);
+    expect(later.of(hash).best?.replay).toEqual(fast);
   });
 });

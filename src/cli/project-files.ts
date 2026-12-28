@@ -105,7 +105,7 @@ Your site shows the best runs of each map that is in [cs-movement-maps](https://
 ${addText(name, latestOf(spec))}
 \`\`\`
 
-If the new version has other physics, \`${runText(name, 'dev')}\` prints one more command to type. New physics can change how a map plays, so play it once before you put it online.
+If the new version has other physics, \`${runText(name, 'dev')}\` prints one more command to type. New physics can change how a map plays, so play it once before you put it online. Best times and ghosts belong to one version of the game, so they can start again after an update.
 `;
 }
 

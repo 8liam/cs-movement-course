@@ -8,8 +8,9 @@ import { RunChecksum } from './run-checksum';
 
 /** Throws unless the replay belongs to exactly this map and this physics. */
 export function checkBelongs({ header }: Replay, hash: string): void {
-  if (header.hash !== hash) throw new ReplayError('other-map');
+  // The hash has the physics in it, so with other physics both are different, and this is the reason.
   if (header.physics !== PHYSICS_VERSION) throw new ReplayError('other-physics');
+  if (header.hash !== hash) throw new ReplayError('other-map');
 }
 
 /**

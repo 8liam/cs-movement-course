@@ -22,6 +22,7 @@ There is no `index.html` and no `vite.config.ts`, because the package can supply
 `cs-movement-course [folder]` asks for the name and the mode when they are missing. With `--yes`, or without a terminal, it asks nothing and takes "My map" and bhop. `--mode`, `--no-install` and `--package` are in `--help`.
 
 - The last part of the folder may be a title. "Über Hop" becomes the folder, the package and the map `uber-hop`, and stays the title. A folder that exists keeps its name.
+- A path with a `#` or a `?` in it is refused, because Vite serves an empty page from there. `dev`, `build` and `preview` refuse it too.
 - A folder with anything in it is refused before a byte is written. `.git` and the files that systems put there by themselves do not count.
 - It installs with the package manager that started it, which says so in `npm_config_user_agent`.
 - It runs `git init`, unless git is missing or the folder is in a repository already.

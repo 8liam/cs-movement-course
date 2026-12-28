@@ -16,7 +16,7 @@ export const NO_MAPS = 'none';
 export const BROKEN_MAP = 'broken';
 /** `?edit=bhop&checker=pretend` has one that plays with a script, and `none` has no check. Without it, it is that of the package. */
 export const CHECKER_QUERY = 'checker';
-export const CHECKERS = { pretend: 'pretend', none: 'none' } as const;
+export const CHECKERS = { pretend: 'pretend', slow: 'slow', none: 'none' } as const;
 /** `?edit=1000` has this many blocks, for measuring. */
 export const FIELD = { columns: 25, space: 192, size: 128, height: 16, rise: 8 } as const;
 

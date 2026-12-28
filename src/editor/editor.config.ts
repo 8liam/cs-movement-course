@@ -16,10 +16,10 @@ export const SHELL_TEXT = {
   draft: 'There is work that was not saved',
   draftOf: (time: string) => `The browser kept a copy of this map from ${time}. The file does not have it.`,
   draftOld: 'The file was changed since then. Take the copy and undo once to get back to the file.',
+  draftOldText: 'The file was changed since then. Saving the copy writes over that.',
   useDraft: 'Go on with the copy',
   dropDraft: 'Throw the copy away',
   draftStep: 'Work that was not saved',
-  draftBroken: 'The copy in this browser has errors, so it stays where it is.',
 
   changed: 'The file was changed outside the editor',
   changedLines: ['You have work here that is not in it. Only one of the two can stay.', 'Undo gets yours back if you take the file.'],

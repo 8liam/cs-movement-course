@@ -60,3 +60,5 @@ export const SMALL_KZ = {
   /** Each jump: where, and the height that is stood on after it. */
   jumps: [{ at: -100, to: 48 }, { at: -300, to: 96 }, { at: -468, to: 144 }],
 } as const;
+/** Milliseconds for the graphics to go or to come back. */
+export const GRAPHICS_WAIT = 600;

@@ -4,7 +4,11 @@ import { RAW_TEXT } from './raw-text.config';
 
 export interface RawTextOptions {
   readonly id: string;
+  /** What the file has in it. */
   readonly text: string;
+  /** What was typed here before, to go on with, or null. */
+  readonly typed: string | null;
+  readonly onTyped: () => void;
   /** The text has no errors any more. Gives back why it could not be saved, or null. */
   readonly onFixed: (text: string) => Promise<string | null>;
 }
@@ -18,12 +22,15 @@ export class RawText {
   /** What the file has in it. */
   private saved: string;
 
-  constructor({ id, text, onFixed }: RawTextOptions) {
+  constructor({ id, text, typed, onTyped, onFixed }: RawTextOptions) {
     this.saved = text;
     this.area.id = 'editor-raw';
     this.area.spellcheck = false;
-    this.area.value = text;
-    this.area.addEventListener('input', () => this.check());
+    this.area.value = typed ?? text;
+    this.area.addEventListener('input', () => {
+      this.check();
+      onTyped();
+    });
     this.message.role = 'alert';
     const label = el('label', 'ed-label', RAW_TEXT.text);
     label.htmlFor = this.area.id;
@@ -39,6 +46,11 @@ export class RawText {
     const side = el('section', '', el('h2', '', RAW_TEXT.problems), this.list, open, this.message);
     this.root = el('main', 'ed-broken', el('header', '', el('h1', '', RAW_TEXT.title(id)), el('p', '', RAW_TEXT.lead)), el('div', '', el('div', 'ed-raw-box', label, this.area), side));
     this.check();
+  }
+
+  /** What was typed here and is not in the file, or null. */
+  get ownText(): string | null {
+    return this.area.value === this.saved ? null : this.area.value;
   }
 
   /** The file is another one now. What was typed here stays. */

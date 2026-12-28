@@ -23,7 +23,7 @@ const REPLAY_REFUSALS = {
   broken: 'The run is damaged and can not be read. Copy it from the game again, and paste all of it.',
   'too-long': 'This run is too long for a board.',
   'newer-version': 'This run was made by a newer version of the game than the one that checks runs here.',
-  'other-map': 'This run belongs to another map, or to another version of this one.',
+  'other-map': 'This run belongs to another map, or to another version of this one or of the game.',
   'other-physics': 'This run was made with another version of the physics than the one that checks runs here.',
 } as const satisfies Record<Exclude<ReplayProblem, 'too-big'>, string>;
 

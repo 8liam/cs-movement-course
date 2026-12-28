@@ -1,8 +1,6 @@
 import { ask } from '../components/editor/dialog/dialog.component';
 import { buildFirstMap } from '../components/editor/first-map/first-map.component';
-import { RawText } from '../components/editor/raw-text/raw-text.component';
 import { Drafts } from '../lib/editor/drafts';
-import type { Draft } from '../lib/editor/drafts';
 import { MapShelf } from '../lib/editor/map-shelf';
 import type { ShelfResult } from '../lib/editor/map-shelf';
 import { threadsFor } from '../lib/editor/person-check';
@@ -16,15 +14,14 @@ import { button, el } from '../utils/dom';
 import { LOOK_AGAIN, SHELL_TEXT } from './editor.config';
 import type { EditorExtensions, MapDesk } from './extensions.types';
 import { EditorRuns } from './player-runs';
+import { openRepair } from './repair';
 import { Workspace } from './workspace';
 
-/** A storage of the browser that can be missing or forbidden. */
-function browserDrafts(): Drafts {
-  try {
-    return new Drafts(localStorage);
-  } catch {
-    return new Drafts({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
-  }
+/** Work that was not saved and that the person goes on with. */
+interface OwnWork {
+  readonly text: string;
+  /** Null when the text has something wrong in it. */
+  readonly map: MapFile | null;
 }
 
 function whyNot(failure: StoreFailure, id: string): string {
@@ -46,7 +43,7 @@ export class Session {
   private readonly store: MapStore;
   private readonly extensions: EditorExtensions;
   private readonly onOpen: (id: string | null) => void;
-  private readonly drafts = browserDrafts();
+  private readonly drafts = new Drafts();
   private readonly shelf: MapShelf;
   private readonly runs = new EditorRuns();
   /** What is known about any map stays while the page is open. */
@@ -118,7 +115,7 @@ export class Session {
     const made = await making;
     if (!made.ok) return made.message;
     // A copy of a map that had this id before is not of this one.
-    this.drafts.drop(made.id);
+    this.drafts.dropAll(made.id);
     return this.turnTo(made.id);
   }
 
@@ -134,7 +131,7 @@ export class Session {
     const removed = await this.shelf.remove(id);
     if (!removed.ok) return removed.message;
     if (id === this.workspace?.bench.id) await this.open();
-    this.drafts.drop(id);
+    this.drafts.dropAll(id);
     return null;
   }
 
@@ -161,10 +158,11 @@ export class Session {
 
   private async show(file: StoredMap): Promise<void> {
     const reading = readMap(file.text);
-    const draft = await this.offerDraft(file, reading.ok ? reading.map : null);
+    const own = await this.offerDrafts(file, reading.ok ? reading.map : null);
+    const draft = own?.map ?? null;
     // The file of a map that only the copy still has right: the copy becomes the map, and saving mends the file.
     const map = reading.ok ? reading.map : draft;
-    if (map === null) this.showBroken(file);
+    if (map === null) this.showBroken(file, own?.text ?? null);
     else this.showMap(file, map, draft);
   }
 
@@ -178,50 +176,36 @@ export class Session {
     this.onOpen(file.id);
   }
 
-  private async offerDraft(file: StoredMap, map: MapFile | null): Promise<MapFile | null> {
-    const draft: Draft | null = this.drafts.read(file.id);
-    if (draft === null) return null;
-    const reading = readMap(draft.text);
-    if (!reading.ok) return null;
-    if (draft.text === file.text || (map !== null && writeMap(map) === draft.text)) {
-      this.drafts.drop(file.id);
-      return null;
+  /** Asks about what was kept of this map, the newest first, until one is taken. */
+  private async offerDrafts(file: StoredMap, map: MapFile | null): Promise<OwnWork | null> {
+    const { drafts, root } = this;
+    for (const { key, ...draft } of drafts.all(file.id)) {
+      if (draft.text === file.text || (map !== null && writeMap(map) === draft.text)) {
+        drafts.forget(key);
+        continue;
+      }
+      const reading = readMap(draft.text);
+      // Text with errors is of use only on the page for a file with errors.
+      if (!reading.ok && map !== null) continue;
+      const old = reading.ok ? SHELL_TEXT.draftOld : SHELL_TEXT.draftOldText;
+      const lines = [SHELL_TEXT.draftOf(new Date(draft.at).toLocaleString()), ...(draft.base === file.revision ? [] : [old])];
+      const answer = await ask(root, SHELL_TEXT.draft, lines, [{ value: true, name: SHELL_TEXT.useDraft, isMain: true }, { value: false, name: SHELL_TEXT.dropDraft }]);
+      if (answer === false) {
+        drafts.forget(key);
+        continue;
+      }
+      // Closed without an answer: go on with it. Undo is one key away, and a lost copy is not.
+      // From here on it is the work of this page.
+      if (drafts.keep(file.id, draft)) drafts.forget(key);
+      return { text: draft.text, map: reading.ok ? reading.map : null };
     }
-    const lines = [SHELL_TEXT.draftOf(new Date(draft.at).toLocaleString()), ...(draft.base === file.revision ? [] : [SHELL_TEXT.draftOld])];
-    const answer = await ask(this.root, SHELL_TEXT.draft, lines, [{ value: true, name: SHELL_TEXT.useDraft, isMain: true }, { value: false, name: SHELL_TEXT.dropDraft }]);
-    if (answer === false) this.drafts.drop(file.id);
-    // Closed without an answer: go on with it. Undo is one key away, and a lost copy is not.
-    return answer === false ? null : reading.map;
+    return null;
   }
 
-  private showBroken(file: StoredMap): void {
-    let { revision } = file;
-    const page = new RawText({
-      id: file.id,
-      text: file.text,
-      onFixed: async (text) => {
-        const saved = await this.store.save(file.id, text, revision);
-        if (saved.ok) {
-          await this.show({ ...saved.value, text });
-          return null;
-        }
-        if (saved.reason === 'changed' && saved.current !== null) {
-          ({ revision } = saved.current);
-          page.meet(saved.current.text);
-          return null;
-        }
-        return whyNot(saved, file.id);
-      },
-    });
-    const stop = this.store.watch((id) => {
-      if (id !== file.id) return;
-      void this.store.load(id).then((loaded) => {
-        if (!loaded.ok) return;
-        ({ revision } = loaded.value);
-        page.meet(loaded.value.text);
-      });
-    });
-    this.put(page.root, stop);
+  private showBroken(file: StoredMap, typed: string | null): void {
+    const { store, drafts } = this;
+    const { root, close } = openRepair({ store, drafts, file, typed, whyNot: (failure) => whyNot(failure, file.id), onMended: (mended) => this.show(mended) });
+    this.put(root, close);
     this.onOpen(file.id);
   }
 

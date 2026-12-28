@@ -24,6 +24,9 @@ export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
 /** Files that the system or git put into a folder by themselves. A folder with only these is empty. */
 export const HARMLESS_FILES: readonly string[] = ['.git', '.DS_Store', 'Thumbs.db', 'desktop.ini'];
 
+/** Vite takes these for the end of a path, so the page of a project below such a folder stays empty. */
+export const BROKEN_PATH = /[#?]/;
+
 /** A package can not be called like something it depends on. */
 export const TAKEN_NAMES: readonly string[] = [COMMAND, 'vite', 'node_modules'];
 /** Goes behind a name that can not be used. */
@@ -74,12 +77,14 @@ export const CLI_TEXT = {
   notHere: (option: string, task: string) => `--${option} does not go with ${task}.`,
   option: (message: string) => `${message}\nSee ${COMMAND} --help.`,
   notEmpty: (folder: string) => `The folder ${folder} is not empty, so nothing was written. Use another name or an empty folder.`,
+  brokenPath: (folder: string) => `The path ${folder} has a # or a ? in it, and Vite can not work there. Use a folder without them.`,
   isFile: (folder: string) => `${folder} is a file, so nothing was written. Use another name.`,
   noWrite: (folder: string, code: string) => `The project could not be written to ${folder} (${code}).`,
   stopped: '\nStopped. Nothing was made.',
   made: (title: string, folder: string) => `\nMade "${title}" in ${folder}\n`,
   installing: (manager: string) => `Installing with ${manager}...\n`,
   installFailed: (manager: string) => `\nThe project is there, but ${manager} could not install its packages. The reason is above.\n`,
+  installStopped: '\nStopped. The project is there, but its packages are not installed.\n',
   next: 'Type this next:\n',
   noProject: (task: string) => `There is no project here. Go into the folder of your project first, then type ${COMMAND} ${task}.`,
   noBuild: `There is no built site yet. Type ${COMMAND} build first.`,

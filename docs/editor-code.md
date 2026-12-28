@@ -26,7 +26,7 @@ The picture is only drawn when something changed. `LiveMap` gives the renderer t
 
 Playing builds the room from the map and runs it with the game's own `LiveRun`, input and HUD. A run from the spawn to the finish is kept, in the same place as those of the game.
 
-`SaveKeeper` saves a moment after the last change. What is not saved is also in localStorage, by map. When the file was changed outside and there is work here, the person chooses.
+`SaveKeeper` saves a moment after the last change. What is not saved is also in localStorage, one copy for each map and open page, so two tabs never throw away each other's. The page for a broken file keeps what is typed there the same way. Opening the map offers every copy that is left, the newest first. When the file was changed outside and there is work here, the person chooses.
 
 ## Adding to it
 
@@ -156,7 +156,7 @@ The button beside the warnings, or B, says whether somebody has shown that the m
 
 `check-card.ts` turns what is known into words and buttons, without a page. `RunWatch` shows a run in the editor with the `Watch` of the game.
 
-The engine is the search from [check.md](check.md), in threads that start with a check and end with it. `startEditor` takes another `Checker` as `loadChecker`, or null for none. Without an engine there is no button until a player has finished the map. `?edit=new-bhop&checker=pretend` in the playground has one that plays with a script and makes up how hard it is.
+The engine is the search from [check.md](check.md), in threads that start with a check and end with it. `startEditor` takes another `Checker` as `loadChecker`, or null for none. Without an engine there is no button until a player has finished the map. `?edit=new-bhop&checker=pretend` in the playground has one that plays with a script and makes up how hard it is. `checker=slow` is the same one, but takes a minute for each step.
 
 ## Trying it
 

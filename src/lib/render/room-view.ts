@@ -39,8 +39,9 @@ export class RoomView {
   private geometries: BufferGeometry[] = [];
   private textures: Texture[] = [];
   private shadow: SunShadow | null = null;
-  /** The room and mesh whose shadows are still to be baked. */
-  private unshaded: { readonly room: BuiltRoom; readonly geometry: BufferGeometry } | null = null;
+  /** What throws the shadows. */
+  private caster: { readonly room: BuiltRoom; readonly geometry: BufferGeometry } | null = null;
+  private isShadowOld = false;
 
   constructor({ renderer, shared, portalMaterial }: RoomViewOptions) {
     this.renderer = renderer;
@@ -68,16 +69,23 @@ export class RoomView {
     this.add(pictures.geometryOf(room), this.portalMaterial, DRAW_ORDER.solid);
     for (const stage of room.stages) if (stage.isWarp === true) this.add(gateGeometry(stage), look.gate, DRAW_ORDER.gate);
 
-    this.unshaded = { room, geometry: solids };
+    this.caster = { room, geometry: solids };
+    this.isShadowOld = true;
     // Without old shadows there is nothing to keep.
     if (shadows === 'now' || this.shadow === null) this.bakeShadow();
   }
 
+  /** The graphics card forgot the shadows. */
+  bakeAgain(): void {
+    this.isShadowOld = true;
+    this.bakeShadow();
+  }
+
   /** Does nothing when the shadows are those of the room as it is. */
   bakeShadow(): void {
-    if (this.unshaded === null) return;
-    const { room, geometry } = this.unshaded;
-    this.unshaded = null;
+    if (this.caster === null || !this.isShadowOld) return;
+    const { room, geometry } = this.caster;
+    this.isShadowOld = false;
     this.shadow?.dispose();
     this.shadow = bakeSunShadow(this.renderer, [geometry], room.bounds);
     this.look.setShadow(this.shadow);
@@ -107,6 +115,6 @@ export class RoomView {
     for (const texture of this.textures) texture.dispose();
     this.textures = [];
     this.look.useLabels(null);
-    this.unshaded = null;
+    this.caster = null;
   }
 }

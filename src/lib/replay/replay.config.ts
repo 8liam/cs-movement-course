@@ -51,7 +51,7 @@ export const REPLAY_MESSAGES = {
   'too-big': 'This replay is too big to be one of a run here.',
   'too-long': 'This run is too long to keep as a replay.',
   'newer-version': 'This replay was made by a newer version of the game. Update to watch it.',
-  'other-map': 'This run was played on another version of this map, so it can not be played here.',
+  'other-map': 'This run was played on another version of this map or of the game, so it can not be played here.',
   'other-physics': 'This run was made with another version of the physics. It would go differently here, so it is not played.',
 } as const;
 export type ReplayProblem = keyof typeof REPLAY_MESSAGES;
@@ -59,7 +59,7 @@ export type ReplayProblem = keyof typeof REPLAY_MESSAGES;
 /** Why a run gets no place on a board. */
 export const JUDGE_MESSAGES = {
   broken: REPLAY_MESSAGES.broken,
-  'other-map': 'This run was played on another version of this map.',
+  'other-map': 'This run was played on another version of this map or of the game.',
   'other-physics': 'This run was made with another version of the physics.',
   'own-movement': 'This run was played with other movement settings than those of the map.',
   sensitivity: 'This run has a sensitivity that the game does not offer.',

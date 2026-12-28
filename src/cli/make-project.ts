@@ -3,12 +3,12 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import paths, { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { Wish } from './arguments';
 import { PlainError } from './arguments';
-import { CLI_TEXT, DEFAULTS, EXIT, HARMLESS_FILES } from './cli.config';
+import { BROKEN_PATH, CLI_TEXT, DEFAULTS, EXIT, HARMLESS_FILES } from './cli.config';
 import { placeOf, slugOf } from './names';
 import type { Place } from './names';
 import { OWN } from './own-package';
 import { install, runText, startGit } from './package-manager';
-import type { UsedManager } from './package-manager';
+import type { InstallResult, UsedManager } from './package-manager';
 import { projectFiles } from './project-files';
 import type { Questions } from './questions';
 
@@ -29,7 +29,8 @@ function codeOf(error: unknown): string {
 }
 
 /** Says no before anything is written. */
-async function refuseUsed(folder: string): Promise<void> {
+async function refuse(folder: string): Promise<void> {
+  if (BROKEN_PATH.test(folder)) throw new PlainError(CLI_TEXT.brokenPath(folder), EXIT.failed);
   if (!existsSync(folder)) return;
   if (!isFolder(folder)) throw new PlainError(CLI_TEXT.isFile(folder), EXIT.failed);
   const files = await readdir(folder);
@@ -63,7 +64,7 @@ export async function makeProject(wish: Extract<Wish, { do: 'make' }>, { cwd, ma
     target = { folder: join(cwd, slugOf(title)), title };
   }
   const { folder } = target;
-  await refuseUsed(folder);
+  await refuse(folder);
   const mode = wish.mode ?? (questions === null ? DEFAULTS.mode : await questions.mode());
   questions?.close();
 
@@ -81,15 +82,17 @@ export async function makeProject(wish: Extract<Wish, { do: 'make' }>, { cwd, ma
   startGit(folder);
   say(CLI_TEXT.made(target.title, folder));
 
-  let isInstalled = false;
+  let result: InstallResult | null = null;
   if (wish.install) {
     say(CLI_TEXT.installing(manager.name));
-    isInstalled = await install(manager.name, folder);
-    if (!isInstalled) say(CLI_TEXT.installFailed(manager.name));
+    result = await install(manager.name, folder);
+    if (result === 'failed') say(CLI_TEXT.installFailed(manager.name));
+    if (result === 'stopped') say(CLI_TEXT.installStopped);
   }
-  const steps = [cdText(cwd, folder), isInstalled ? null : `${manager.name} install`, runText(manager.name, 'dev')];
+  const steps = [cdText(cwd, folder), result === 'installed' ? null : `${manager.name} install`, runText(manager.name, 'dev')];
   say(CLI_TEXT.next);
   for (const step of steps) if (step !== null) say(`  ${step}`);
   say('');
-  return wish.install && !isInstalled ? EXIT.failed : EXIT.ok;
+  if (result === 'stopped') return EXIT.stopped;
+  return result === 'failed' ? EXIT.failed : EXIT.ok;
 }

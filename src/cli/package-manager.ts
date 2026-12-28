@@ -27,13 +27,25 @@ export function addText(manager: PackageManager, spec: string): string {
   return manager === 'npm' ? `npm install --save-exact ${spec}` : `${manager} add --exact ${spec}`;
 }
 
-/** Whether it worked. What it says goes straight to the terminal. */
-export function install(manager: PackageManager, folder: string): Promise<boolean> {
+export type InstallResult = 'installed' | 'failed' | 'stopped';
+
+/** What it says goes straight to the terminal. */
+export function install(manager: PackageManager, folder: string): Promise<InstallResult> {
   return new Promise((resolve) => {
+    let isStopped = false;
+    // Ctrl+C goes to everything in the terminal. This one stays, to say what is there and what is not.
+    const onStop = (): void => {
+      isStopped = true;
+    };
+    process.on('SIGINT', onStop);
+    const end = (result: InstallResult): void => {
+      process.off('SIGINT', onStop);
+      resolve(isStopped ? 'stopped' : result);
+    };
     // On Windows they are .cmd files, which only a shell can start. Nothing that was typed is in the command.
     const child = spawn(`${manager} install`, { cwd: folder, stdio: 'inherit', shell: true });
-    child.once('error', () => resolve(false));
-    child.once('exit', (code) => resolve(code === 0));
+    child.once('error', () => end('failed'));
+    child.once('exit', (code) => end(code === 0 ? 'installed' : 'failed'));
   });
 }
 

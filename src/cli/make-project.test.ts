@@ -66,6 +66,11 @@ describe('makeProject', () => {
     await expect(make({ folder: 'file' })).rejects.toThrow('is a file');
   });
 
+  it('refuses a place where Vite can not work', async () => {
+    await expect(make({ folder: join('C# maps', 'mine') })).rejects.toThrow('has a # or a ? in it');
+    expect(await readdir(folder.outside)).toEqual([]);
+  });
+
   it('refuses a file, also one with a name that would be changed', async () => {
     await writeFile(join(folder.outside, 'Existing File'), 'mine');
     await expect(make({ folder: 'Existing File' })).rejects.toThrow('is a file');

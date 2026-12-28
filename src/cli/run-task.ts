@@ -7,7 +7,7 @@ import { openMapFolder } from '../lib/map-folder/map-folder';
 import { MAPS_FOLDER } from '../lib/map-folder/map-folder.config';
 import { PlainError } from './arguments';
 import type { Wish } from './arguments';
-import { CLI_TEXT, EXIT, PHYSICS_PACKAGE, VITE_CONFIG_FILES } from './cli.config';
+import { BROKEN_PATH, CLI_TEXT, EXIT, PHYSICS_PACKAGE, VITE_CONFIG_FILES } from './cli.config';
 import { OWN } from './own-package';
 import { addText } from './package-manager';
 import type { UsedManager } from './package-manager';
@@ -35,6 +35,7 @@ export async function runTask({ task, port, open }: Extract<Wish, { do: 'task' }
   if (![MAPS_FOLDER, CONFIG_FILE].some((name) => existsSync(join(root, name)))) {
     throw new PlainError(CLI_TEXT.noProject(task), EXIT.failed);
   }
+  if (BROKEN_PATH.test(root)) throw new PlainError(CLI_TEXT.brokenPath(root), EXIT.failed);
   const asked = askedPhysics(root);
   if (asked !== null && asked !== OWN.physics) {
     say(CLI_TEXT.physics(asked, OWN.physics, addText(manager.name, `${PHYSICS_PACKAGE}@${OWN.physics}`)));

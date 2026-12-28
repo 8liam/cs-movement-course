@@ -54,6 +54,10 @@ describe('a pull request', () => {
     const next = await checkChange([change('maps/mapper/hops.json', writeMap(moved), { kind: 'changed' })], AUTHOR, { ...STATE, boards: [withRuns] });
     expect(changeText(next)).toMatch(/version 2 of the map[^]*3 runs on the version from before no longer count/);
 
+    const { mapVersion: _, ...old } = withRuns;
+    const fromBefore = await checkChange([change('maps/mapper/hops.json', writeMap(moved), { kind: 'changed' })], AUTHOR, { ...STATE, boards: [old] });
+    expect(changeText(fromBefore)).toContain('version 2 of the map');
+
     const second = makeBoard('mapper/hops', 2, mapHash(layMap(moved)), []);
     const both = { ...STATE, boards: [{ ...withRuns, isOpen: false }, second], maps: new Map([[second.hash, ['mapper/hops']]]) };
     const back = await checkChange([change('maps/mapper/hops.json', writeMap(HOPS), { kind: 'changed' })], AUTHOR, both);

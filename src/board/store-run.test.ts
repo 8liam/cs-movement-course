@@ -269,6 +269,20 @@ describe('making the boards', () => {
     expect(await syncBoards(repository.root)).toMatchObject({ paths: [] });
   });
 
+  it('gives an old board without a number the one before, when its map changed in the same moment', async () => {
+    await send(1, 'mapper/hops', await runText(HOPS));
+    const board = await folder.board(HASH);
+    if (board === null) throw new Error('There is no board.');
+    const { mapVersion: _, ...old } = board;
+    await folder.writeBoard(old);
+    const moved = { ...HOPS, killY: -500 };
+    await repository.putMap('mapper/hops', moved);
+    await syncBoards(repository.root);
+    expect(await folder.board(HASH)).toEqual({ ...board, isOpen: false, mapVersion: 1 });
+    expect(await folder.board(mapHash(layMap(moved)))).toMatchObject({ isOpen: true, mapVersion: 2 });
+    expect(await syncBoards(repository.root)).toMatchObject({ paths: [] });
+  });
+
   it('leaves an old board alone when its runs can not be read', async () => {
     await send(1, 'mapper/hops', await runText(HOPS));
     await writeFile(join(repository.root, 'runs', HASH, '128', '1.json'), '{');

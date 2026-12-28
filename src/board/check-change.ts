@@ -13,7 +13,7 @@ import type { BoardMap } from './board-map';
 import { readMapHashes } from './board-maps';
 import { crowdOf } from './crowd';
 import type { ChangeAuthor } from './issue-event';
-import { nextVersion, runsOn } from './map-version';
+import { nextVersion, numberBoards, runsOn } from './map-version';
 import { isSameOwner } from './sync-boards';
 
 /** One file of a pull request, as git tells it. The name and the content come from a stranger. */
@@ -91,7 +91,7 @@ function versionNotes(boards: readonly Board[], map: string, hash: string): read
   if (now !== undefined && now === then) return [CHANGE_TEXT.sameBoard];
   const left = now === undefined ? 0 : runsOn(now);
   return [
-    then === undefined ? CHANGE_TEXT.newVersion(nextVersion(boards, map)) : CHANGE_TEXT.oldVersion(runsOn(then)),
+    then === undefined ? CHANGE_TEXT.newVersion(nextVersion(numberBoards(boards), map)) : CHANGE_TEXT.oldVersion(runsOn(then)),
     ...(left === 0 ? [] : [CHANGE_TEXT.leftBehind(left)]),
   ];
 }

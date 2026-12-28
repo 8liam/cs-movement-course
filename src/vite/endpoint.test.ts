@@ -4,7 +4,7 @@ import { IncomingMessage } from 'node:http';
 import { Socket } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { LIMITS } from '../lib/map-file/map-file.config';
 import { writeMap } from '../lib/map-file/write-map';
@@ -242,7 +242,8 @@ describe('links', () => {
   it('does not go through a folder that is a link', async () => {
     const revision = await revisionOf('first');
     await rename(inMaps(), join(folder.outside, 'maps'));
-    await symlink(join(folder.outside, 'maps'), inMaps(), 'junction');
+    // On Windows the name is free only when the server has let go of the old folder.
+    await vi.waitFor(() => symlink(join(folder.outside, 'maps'), inMaps(), 'junction'), { timeout: 5000 });
     const results = [await store.list(), await store.load('first'), await store.save('first', SECOND, revision), await store.save('new', SECOND, null), await store.rename('first', 'new', revision), await store.remove('first', revision)];
     for (const result of results) expect(result).toMatchObject({ ok: false, reason: 'refused' });
     expect(await readdir(join(folder.outside, 'maps'))).toEqual(['first.json']);

@@ -57,9 +57,17 @@ function expectJumpsLikePlaying(room: BuiltRoom, replay: Replay): void {
 }
 
 describe('RunTrack', () => {
-  it.each(['bhop', 'surf-canal', 'kz-wells'])('gives the same state after a jump as after playing up to there: %s', async (id) => {
+  it.each(['bhop', 'surf-canal', 'kz-wells', 'bhop-lifts'])('gives the same state after a jump as after playing up to there: %s', async (id) => {
     const { room, replay } = await fixture(id);
     expectJumpsLikePlaying(room, replay);
+  });
+
+  it('keeps what a platform does, and never the walls around it', async () => {
+    const { room, replay } = await fixture('bhop-lifts');
+    const held = readyTrack(room, replay)['snapshots'][1];
+    const parts = new Set<unknown>([room.world.solids, ...room.world.solids, ...room.platforms, ...room.boosters]);
+    expect(held?.['kept'].filter(({ target }) => parts.has(target))).toEqual([]);
+    expect(held?.size).toBeLessThan(200);
   });
 
   describe('with a teleport to a checkpoint', () => {

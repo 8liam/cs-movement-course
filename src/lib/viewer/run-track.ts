@@ -37,8 +37,12 @@ export class RunTrack {
       },
       onScore: (...told) => this.isQuiet || events.onScore?.(...told),
     });
-    // The room stands still. The history of the physics is only for its messages, and is large.
-    this.fixed = new Set([room, room.world, replay, this.player.sandbox.player['tickHistory']]);
+    const { world, platforms, boosters } = room;
+    // The room stands still, and so does what its platforms are made from. A world with platforms shares the lists of
+    // the still one. The history of the physics is only for its messages, and is large.
+    this.fixed = new Set<unknown>([
+      room, world, world.solids, world.ladders, world.water, platforms, ...platforms, boosters, replay, this.player.sandbox.player['tickHistory'],
+    ]);
     this.snapshots.push(this.take());
   }
 

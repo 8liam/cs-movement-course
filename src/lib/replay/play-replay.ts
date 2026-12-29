@@ -13,6 +13,23 @@ export function checkBelongs({ header }: Replay, hash: string): void {
   if (header.hash !== hash) throw new ReplayError('other-map');
 }
 
+/** What came of a replay that was played to its finish or its end. */
+export function resultOf({ sandbox, ticks: played }: ReplayPlayer, checksum: RunChecksum): PlayResult {
+  const { phase, ticks, teleports, falls, splits } = sandbox.run;
+  return {
+    finished: phase === 'finished',
+    played,
+    ticks,
+    seconds: sandbox.seconds,
+    teleports,
+    falls,
+    stages: splits,
+    // Every tick since then is on the clock.
+    firstTickRunning: ticks > 0 ? played - ticks : null,
+    checksum: checksum.text(),
+  };
+}
+
 /**
  * Plays a replay to its finish or its end and says what came of it. This is how
  * a run is checked: the inputs lead to the finish by the rules, in so many
@@ -22,19 +39,6 @@ export function playReplay(room: BuiltRoom, replay: Replay, { hash, maxTicks = R
   checkBelongs(replay, hash);
   const player = new ReplayPlayer(room, replay);
   const checksum = new RunChecksum();
-  const { sandbox } = player;
-  while (player.ticks < maxTicks && player.step()) checksum.add(sandbox.player);
-  const { phase, ticks, teleports, falls, splits } = sandbox.run;
-  return {
-    finished: phase === 'finished',
-    played: player.ticks,
-    ticks,
-    seconds: sandbox.seconds,
-    teleports,
-    falls,
-    stages: splits,
-    // Every tick since then is on the clock.
-    firstTickRunning: ticks > 0 ? player.ticks - ticks : null,
-    checksum: checksum.text(),
-  };
+  while (player.ticks < maxTicks && player.step()) checksum.add(player.sandbox.player);
+  return resultOf(player, checksum);
 }

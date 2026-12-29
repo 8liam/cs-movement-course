@@ -3,7 +3,7 @@ import type { MovementSettings } from '../../lib/room/room.types';
 import type { PersonalSettings } from '../../lib/storage/storage';
 import { FOV_RANGE } from '../../lib/storage/storage.config';
 import { el } from '../../utils/dom';
-import { AIR_ACCELERATE_RANGE, GHOST, PRESETS, PRESTRAFES, RESTART_NOTE, SCORE_NOTE, TOGGLES } from './settings-panel.config';
+import { AIR_ACCELERATE_RANGE, GHOST, PRESETS, PRESTRAFES, RESTART_NOTE, SCORE_NOTE, TOGGLES, TRAINER } from './settings-panel.config';
 import type { SettingsPanelHandlers } from './settings-panel.types';
 
 interface Range {
@@ -69,6 +69,7 @@ export class SettingsPanel {
     this.changePersonal({ ...this.personal, fov: value }),
   );
   private readonly ghost = el('input');
+  private readonly trainer = el('input');
   private readonly presets = PRESETS.map(({ label, movement }) => ({
     movement,
     button: segment(label, () => this.handlers.onMovement(movement)),
@@ -98,6 +99,8 @@ export class SettingsPanel {
     this.handlers = handlers;
     this.ghost.type = 'checkbox';
     this.ghost.addEventListener('change', () => this.changePersonal({ ...this.personal, ghost: this.ghost.checked }));
+    this.trainer.type = 'checkbox';
+    this.trainer.addEventListener('change', () => this.changePersonal({ ...this.personal, trainer: this.trainer.checked }));
     this.root = el(
       'section',
       'settings',
@@ -116,6 +119,7 @@ export class SettingsPanel {
       this.sensitivity.row,
       this.fov.row,
       el('label', 'row toggle', el('span', '', GHOST.label), el('small', '', GHOST.note), this.ghost),
+      el('label', 'row toggle', el('span', '', TRAINER.label), el('small', '', TRAINER.note), this.trainer),
       el('p', 'note', RESTART_NOTE),
     );
     this.showMovement(null, movement);
@@ -141,11 +145,12 @@ export class SettingsPanel {
     this.custom.classList.toggle('on', !known);
   }
 
-  private showPersonal(personal: PersonalSettings): void {
+  showPersonal(personal: PersonalSettings): void {
     this.personal = personal;
     this.sensitivity.show(personal.sensitivity);
     this.fov.show(personal.fov);
     this.ghost.checked = personal.ghost;
+    this.trainer.checked = personal.trainer;
   }
 
   private changeMovement(movement: MovementSettings): void {

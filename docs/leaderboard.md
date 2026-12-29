@@ -19,6 +19,8 @@ It is `8liam/cs-movement-maps` when left out. `false` turns it off, and then nob
 
 The menu shows the ten best runs of the map. Watch plays one through the eyes of its player. Race puts one beside you as a ghost in the place of your own best run, also when the ghost is off in the settings. A map with checkpoints has two lists, Pro for runs without a teleport and TP for the others. Every other map has one.
 
+At each stage and at the finish the game says how far ahead or behind the player is. Whoever has no run of their own there and races nobody is compared with the record, and for that the game reads the file of that run once: see [playing.md](playing.md#the-time-at-a-stage).
+
 ### On a phone
 
 Playing needs a mouse and a keyboard. Without a mouse the same address shows the record of the map, first of Pro and then of TP. You can pull the bar to any moment, watch slower or faster, look from the eyes of the player or from behind, and pick another run of the board. The phone plays the keys of the run again, as the check does, and a run that does not give the time on the board is not shown. While nobody has finished the map, or without a network, it flies around the map.

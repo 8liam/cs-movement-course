@@ -27,6 +27,8 @@ export const RESET_KEY = 'KeyR';
 export const MENU_KEY = 'Escape';
 /** Watches the best run, and stops watching. */
 export const WATCH_KEY = 'KeyV';
+/** Shows the strafe trainer, and hides it. */
+export const TRAINER_KEY = 'KeyG';
 /** Sends the run that was just finished to the leaderboard. */
 export const SEND_KEYS: readonly string[] = ['Enter', 'NumpadEnter'];
 /** For rooms with checkpoints. */
@@ -41,6 +43,7 @@ export const GUARDED_KEYS: readonly string[] = [
   RESET_KEY,
   MENU_KEY,
   WATCH_KEY,
+  TRAINER_KEY,
   ...SEND_KEYS,
   CHECKPOINT_KEY,
   TELEPORT_KEY,

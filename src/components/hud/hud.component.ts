@@ -1,3 +1,4 @@
+import type { Split, StageTable as Table } from '../../lib/game/stage-compare.types';
 import type { BuiltRoom } from '../../lib/map/map.types';
 import type { Sandbox } from '../../lib/sandbox/sandbox';
 import type { RunPhase } from '../../lib/sandbox/sandbox.types';
@@ -7,7 +8,10 @@ import { score, seconds, signed, whole } from '../../utils/format';
 import { CheckpointPanel } from '../checkpoint-panel/checkpoint-panel.component';
 import { FinishCard } from '../finish-card/finish-card.component';
 import type { Finish } from '../finish-card/finish-card.types';
-import { BEST_NAMES, CLOCK_INTERVAL, KEY_CAPS, RESPAWN_HINT, STATS_INTERVAL, TOAST_MS, WATCH_HINT } from './hud.config';
+import { StageTable } from '../stage-table/stage-table.component';
+import { compare } from '../stage-table/stage-table.config';
+import { TrainerPanel } from '../trainer-panel/trainer-panel.component';
+import { AGAINST, BEST_NAMES, CLOCK_INTERVAL, KEY_CAPS, RESPAWN_HINT, STATS_INTERVAL, TOAST_MS, WATCH_HINT, comparedWith } from './hud.config';
 import { SpeedGraph } from './speed-graph';
 
 export interface FrameStats {
@@ -20,6 +24,8 @@ export interface FrameStats {
 export class Hud {
   readonly root: HTMLElement;
   readonly checkpoints = new CheckpointPanel();
+  readonly trainer = new TrainerPanel();
+  private readonly stages = new StageTable();
   private readonly finishCard = new FinishCard();
   private readonly title = new LiveText('card-title');
   private readonly goal = new LiveText('card-goal');
@@ -77,23 +83,28 @@ export class Hud {
         this.goal.node,
         this.hint.node,
       ),
-      this.clockBox,
+      el('div', 'corner', this.clockBox, this.stages.root),
       this.watching,
       this.checkpoints.root,
       this.toast,
       this.finishCard.root,
       el(
-        'section',
-        'plate deck',
-        el('div', 'keys', ...this.keys.map(({ flag }) => flag.node)),
+        'div',
+        'dash',
         el(
-          'div',
-          'gauge',
-          this.speed.node,
-          this.graph.node,
-          el('div', 'jump-line', this.takeoff.node, this.jump.node),
+          'section',
+          'plate deck',
+          el('div', 'keys', ...this.keys.map(({ flag }) => flag.node)),
+          el(
+            'div',
+            'gauge',
+            this.speed.node,
+            this.graph.node,
+            el('div', 'jump-line', this.takeoff.node, this.jump.node),
+          ),
+          el('div', 'states', ...Object.values(this.states).map(({ node }) => node)),
         ),
-        el('div', 'states', ...Object.values(this.states).map(({ node }) => node)),
+        this.trainer.root,
       ),
       this.tuning.node,
       this.stats.node,
@@ -140,8 +151,25 @@ export class Hud {
     this.tuning.set(text);
   }
 
-  announce(text: string): void {
-    this.toast.textContent = text;
+  /** `text` is what happened, with the time in it. After it stands how far ahead or behind that is. */
+  announceSplit(text: string, { ticks, than, tickRate, against }: Split, hasCheckpoints: boolean): void {
+    if (than === null || against === null) {
+      this.announce(text);
+      return;
+    }
+    const gap = compare(ticks, than, tickRate);
+    this.announce(text, el('span', gap.state, gap.text), el('small', '', AGAINST + comparedWith(against, hasCheckpoints)));
+  }
+
+  /** The parts of a finished run, or null for none. */
+  showStages(table: Table | null, hasCheckpoints: boolean): void {
+    if (table === null && this.stages.root.hidden) return;
+    const name = table === null || table.against === null ? null : comparedWith(table.against, hasCheckpoints);
+    this.stages.show(table, name);
+  }
+
+  announce(text: string, ...more: Node[]): void {
+    this.toast.replaceChildren(text, ...more);
     this.toast.classList.add('on');
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toast.classList.remove('on'), TOAST_MS);

@@ -14,6 +14,10 @@ export const KZ_PEOPLE = [
   { id: 111, login: 'pro-one', isPro: true },
   { id: 112, login: 'tp-one', isPro: false },
 ] as const;
+/** The first map again with a stage on its block, and one run on its board. */
+export const STAGE_BOARD_MAP = '8liam/first-stages';
+export const STAGE_SITE_MAP = 'my-stages';
+export const STAGE_PERSON = { id: 121, login: 'stage-one' } as const;
 
 /**
  * People who are on the board: ticks before their first step, and on the first block. All of them wait a little: a

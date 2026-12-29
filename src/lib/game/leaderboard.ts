@@ -6,6 +6,9 @@ import { BoardPanel } from '../../components/board-panel/board-panel.component';
 import { BOARD_TEXT, QUIET_TEXT } from '../../components/board-panel/board-panel.config';
 import type { SentRun } from '../../components/board-panel/board-panel.types';
 import type { BuiltRoom } from '../map/map.types';
+import { playInSlices } from '../replay/play-in-slices';
+import { decodeReplay } from '../replay/replay-codec';
+import type { PlayResult } from '../replay/replay.types';
 import { isSameRun } from '../replay/same-run';
 import { tickRateOf } from '../room/tick-rate';
 import { SENT_POLL_MS, SENT_WAIT_MS } from './leaderboard.config';
@@ -37,6 +40,7 @@ interface Rival {
   readonly hash: string;
   readonly list: RunKind;
   readonly person: number;
+  readonly login: string;
   readonly run: KeptRun;
 }
 
@@ -103,8 +107,31 @@ export class Leaderboard {
   }
 
   /** The run that is raced in this map. */
-  rivalIn(hash: string | undefined): KeptRun | null {
-    return this.rival !== null && this.rival.hash === hash ? this.rival.run : null;
+  rivalIn(hash: string | undefined): Pick<Rival, 'login' | 'run'> | null {
+    return this.rival !== null && this.rival.hash === hash ? this.rival : null;
+  }
+
+  /** The first one on a list of this map. Null as long as there is no board. */
+  leaderIn(hash: string, kind: RunKind): BoardEntry | null {
+    const { board, room } = this;
+    if (board === null || room === null || board.hash !== hash) return null;
+    return board.lists[listIdOf(tickRateOf(room.definition), kind)].runs[0] ?? null;
+  }
+
+  /** Plays a run of the board beside the game and says nothing when it does not work. Null then, and when the player left. */
+  async playBeside(kind: RunKind, { user }: BoardEntry): Promise<PlayResult | null> {
+    const { source, room, hash } = this;
+    if (source === null || room === null || hash === null) return null;
+    const isWanted = (): boolean => this.hash === hash && !this.isDisposed;
+    const found = await source.run(hash, listIdOf(tickRateOf(room.definition), kind), user.id);
+    if (!found.ok || !isWanted()) return null;
+    try {
+      const replay = await decodeReplay(found.value.data);
+      const result = await playInSlices(room, replay, hash, { isWanted });
+      return result !== null && isAsSaid({ replay, result }, found.value) ? result : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Where this run would stand in its list. Null while there is no board that takes runs. */
@@ -295,7 +322,7 @@ export class Leaderboard {
     } else {
       const run = await this.fetchRun(list, entry);
       if (run === null || this.hash === null) return;
-      this.rival = { hash: this.hash, list, person: id, run };
+      this.rival = { hash: this.hash, list, person: id, login, run };
       this.host.say(BOARD_TEXT.racing(login));
     }
     this.host.onRival();

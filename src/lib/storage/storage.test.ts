@@ -4,13 +4,14 @@ import { bestOf, defaultSaved, keepBest, parseSaved, settleBest } from './storag
 describe('parseSaved', () => {
   it('reads back what was stored', () => {
     const saved = {
-      personal: { sensitivity: 2.2, fov: 100, ghost: false },
+      personal: { sensitivity: 2.2, fov: 100, ghost: false, trainer: true },
       person: 42,
       login: 'some-one',
       pro: { bhop: 11.5, kz: 31 },
       tp: { kz: 28.5 },
       best: { surf: 9 },
       bestWithTeleports: {},
+      stages: { pro: { surf: [300, null, 250] }, tp: {} },
     };
     expect(parseSaved(JSON.stringify(saved))).toEqual(saved);
   });
@@ -35,6 +36,7 @@ describe('parseSaved', () => {
       tp: {},
       best: { kz: 31 },
       bestWithTeleports: {},
+      stages: { pro: {}, tp: {} },
     });
   });
 
@@ -48,6 +50,7 @@ describe('parseSaved', () => {
       tp: {},
       best: { bhop: 9.9 },
       bestWithTeleports: {},
+      stages: { pro: {}, tp: {} },
     });
   });
 });

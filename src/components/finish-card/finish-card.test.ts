@@ -5,7 +5,7 @@ import type { Finish } from './finish-card.types';
 
 const LEADER: BoardEntry = { user: { id: 1, login: 'player-one' }, ticks: 814, falls: 0, teleports: 0, issue: 1, day: '2026-12-29' };
 const FINISH: Finish = {
-  kind: 'pro', hasCheckpoints: false, ticks: 796, tickRate: 128, teleports: 0, falls: 0, before: undefined,
+  kind: 'pro', hasCheckpoints: false, ticks: 796, tickRate: 128, teleports: 0, falls: 0, before: undefined, rival: null,
   placing: { place: 1, leader: LEADER, own: null }, sending: 'possible',
 };
 
@@ -31,6 +31,14 @@ describe('the card after a best run', () => {
     const own = { place: 1, leader: LEADER, own: LEADER } as const;
     expect(wordsFor({ ...FINISH, placing: own })).toMatchObject({ word: 'New record', lines: ['0.14 s faster than your record.'] });
     expect(wordsFor({ ...FINISH, ticks: 900, placing: own, sending: 'slower' })).toMatchObject({ word: 'Your best', isRecord: false, lines: ['Your run on the leaderboard is as fast or faster.'], send: null });
+  });
+
+  it('compares with the one who is raced, once', () => {
+    const slower = { ...FINISH, before: 6.53, placing: { place: 4, leader: LEADER, own: null } };
+    expect(wordsFor({ ...slower, rival: { login: 'fast-one', ticks: 700 } }).lines).toEqual(['0.31 s faster than before.', 'Would be 4th.', '0.75 s slower than fast-one.']);
+    expect(wordsFor({ ...slower, rival: { login: 'fast-one', ticks: 796 } }).lines.at(-1)).toBe('As fast as fast-one.');
+    expect(wordsFor({ ...FINISH, rival: { login: 'player-one', ticks: 814 } }).lines).toEqual(['0.14 s faster than player-one.']);
+    expect(wordsFor({ ...FINISH, rival: { login: 'slow-one', ticks: 900 } }).lines).toEqual(['0.14 s faster than player-one.', '0.82 s faster than slow-one.']);
   });
 
   it('knows Pro and TP', () => {

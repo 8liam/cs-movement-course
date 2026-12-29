@@ -44,6 +44,14 @@ export function gap(time: number, than: number, tickRate: number): string {
   return shown > 0 ? `${(shown / 100).toFixed(2)} s` : counted(Math.round((than - time) * tickRate), 'tick');
 }
 
+/** How much later `time` is, by the numbers on the screen: `-0.32` is ahead. In ticks where those are the same. */
+export function difference(time: number, than: number, tickRate: number): string {
+  const shown = Math.ceil(time * 100) - Math.ceil(than * 100);
+  const ticks = Math.round((time - than) * tickRate);
+  if (shown === 0 && ticks !== 0) return `${ticks < 0 ? '-' : '+'}${counted(Math.abs(ticks), 'tick')}`;
+  return `${ticks === 0 ? '' : ticks < 0 ? '-' : '+'}${(Math.abs(shown) / 100).toFixed(2)}`;
+}
+
 export function signed(value: number): string {
   const rounded = Math.round(value);
   return rounded < 0 ? `${rounded}` : `+${rounded}`;

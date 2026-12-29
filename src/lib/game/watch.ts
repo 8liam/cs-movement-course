@@ -10,6 +10,9 @@ import type { KeptRun } from './run-shelf';
 export interface WatchEvents extends SandboxEvents {
   /** The run came to its finish, or to the end of its keys. */
   onEnd?: () => void;
+  /** Around every tick. */
+  beforeTick?: (sandbox: Sandbox) => void;
+  afterTick?: (sandbox: Sandbox) => void;
 }
 
 /** Someone looks at a run through the eyes of its player. The sandbox of the game stands still meanwhile. */
@@ -40,7 +43,11 @@ export class Watch {
   draw(view: View, elapsed: number, fov: number): void {
     const { player } = this;
     const between = this.loop.advance(elapsed, player.replay.header.tickRate, () => {
-      if (player.step() && player.isOver) this.events.onEnd?.();
+      if (player.isOver) return;
+      this.events.beforeTick?.(player.sandbox);
+      player.step();
+      this.events.afterTick?.(player.sandbox);
+      if (player.isOver) this.events.onEnd?.();
     });
     const alpha = player.isOver ? 1 : between;
     player.sandbox.settings.fov = fov;

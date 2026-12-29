@@ -24,6 +24,7 @@ import {
   RESET_KEY,
   SEND_KEYS,
   TELEPORT_KEY,
+  TRAINER_KEY,
   WATCH_KEY,
 } from '../input/input.config';
 import { FixedLoop } from '../loop/fixed-loop';
@@ -41,6 +42,7 @@ import { tickRateOf } from '../room/tick-rate';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { ScoreEvent } from '../sandbox/sandbox.types';
 import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
+import { StrafeTrainer } from '../trainer/strafe-trainer';
 import { bestOf, keepBest, loadSaved, settleBest, storeSaved } from '../storage/storage';
 import type { PersonalSettings, RoomBest } from '../storage/storage';
 import { aimView, startView } from './aim-view';
@@ -50,6 +52,8 @@ import { RoomPreviews } from './room-previews';
 import { describeMovement, describeScore } from './run-text';
 import { RunShelf, fastestOf, kindOf, readRun, timesOf } from './run-shelf';
 import type { KeptRun } from './run-shelf';
+import { StageTimes } from './stage-times';
+import type { StageRun } from './stage-times';
 import { Watch } from './watch';
 
 type Mode = 'menu' | 'playing' | 'watching';
@@ -122,6 +126,15 @@ export class Game {
   private readonly previews: RoomPreviews;
   private readonly saved = loadSaved();
   private readonly shelf = new RunShelf();
+  private readonly trainer = new StrafeTrainer();
+  private readonly stageTimes = new StageTimes({
+    runsOf: (hash) => this.shelf.of(hash),
+    rivalIn: (hash) => this.leaderboard.rivalIn(hash),
+    leaderIn: (hash, kind) => this.leaderboard.leaderIn(hash, kind),
+    playLeader: (kind, entry) => this.leaderboard.playBeside(kind, entry),
+    bests: () => this.saved.stages,
+    store: () => storeSaved({ ...this.saved, personal: loadSaved().personal }),
+  });
   private readonly view: View;
   /** Ends every listener on the page. */
   private readonly listeners = new AbortController();
@@ -151,7 +164,8 @@ export class Game {
       events: {
         onRoomChange: (room) => this.showRoom(room),
         onReset: () => this.hud.blink(),
-        onStage: (stage, seconds) => this.announceStage(stage, seconds),
+        onPlace: () => this.trainer.place(),
+        onStage: (stage, seconds) => this.hud.announceSplit(stageReached(stage, seconds), this.stageTimes.reach(this.stageRun), this.hasCheckpoints),
         onScore: (event) => this.keepScore(event),
         onCheckpoint: (worked) => this.showCheckpoint(worked),
         onTeleport: (worked) => this.showTeleport(worked),
@@ -201,6 +215,7 @@ export class Game {
     });
     overlay.append(this.hud.root, this.menu.root);
     this.sandbox.settings.fov = this.saved.personal.fov;
+    this.hud.trainer.turn(this.saved.personal.trainer);
     this.showRoom(this.sandbox.room);
     this.listen();
     this.openMenu();
@@ -344,8 +359,8 @@ export class Game {
     }, { signal });
     // Another tab may have set a best score in the meantime.
     window.addEventListener('storage', () => {
-      const { person, login, pro, tp, best, bestWithTeleports } = loadSaved();
-      Object.assign(this.saved, { person, login, pro, tp, best, bestWithTeleports });
+      const { person, login, pro, tp, best, bestWithTeleports, stages } = loadSaved();
+      Object.assign(this.saved, { person, login, pro, tp, best, bestWithTeleports, stages });
     }, { signal });
     // A link to a run, pasted into the address of a course that is open already.
     window.addEventListener('hashchange', () => {
@@ -445,6 +460,10 @@ export class Game {
       this.openMenu();
       return;
     }
+    if (event.code === TRAINER_KEY && !event.ctrlKey && !event.metaKey) {
+      if (!event.repeat) this.toggleTrainer();
+      return;
+    }
     if (this.mode === 'watching') {
       if (event.code === RESET_KEY && !event.ctrlKey && !event.metaKey) this.watch?.restart();
       return;
@@ -493,11 +512,27 @@ export class Game {
     this.saved.personal = personal;
     this.sandbox.settings.fov = personal.fov;
     this.live.setHands(personal);
+    this.hud.trainer.turn(personal.trainer);
     this.haunt();
     storeSaved(this.saved);
     // The pictures show the field of view.
     this.picturesDue = true;
     this.requestFrame();
+  }
+
+  /** Changes nothing else, so a run goes on. */
+  private toggleTrainer(): void {
+    const personal = { ...this.saved.personal, trainer: !this.saved.personal.trainer };
+    this.saved.personal = personal;
+    this.panel.showPersonal(personal);
+    this.hud.trainer.turn(personal.trainer);
+    storeSaved(this.saved);
+  }
+
+  /** Who plays, for the times at the stages. Times with other movement settings count for nothing. */
+  private get stageRun(): StageRun {
+    const { room, run } = this.sandbox;
+    return { room, run, hash: this.override === null ? this.hashOf(room) : undefined };
   }
 
   private keepScore(event: ScoreEvent): void {
@@ -513,12 +548,14 @@ export class Game {
     const parts = describeScore(event, room.definition);
     if (isBest) parts.push('NEW BEST');
     const text = parts.join('  ');
-    if (isBest && kind === 'time') this.newBest = { text, before: event.teleports === 0 ? pro : tp };
-    else this.hud.announce(text);
-  }
-
-  private announceStage(stage: number, seconds: number): void {
-    this.hud.announce(stageReached(stage, seconds));
+    if (kind !== 'time') {
+      this.hud.announce(text);
+      return;
+    }
+    const { split, table } = this.stageTimes.finish(this.stageRun);
+    this.hud.showStages(table, this.hasCheckpoints);
+    if (isBest) this.newBest = { text, before: event.teleports === 0 ? pro : tp };
+    else this.hud.announceSplit(text, split, this.hasCheckpoints);
   }
 
   // -- Runs -----------------------------------------------------------------
@@ -549,6 +586,7 @@ export class Game {
   /** The scores follow the runs, which another page may have changed. */
   private settleScores(room: BuiltRoom): void {
     const hash = this.hashOf(room);
+    if (hash !== undefined) this.stageTimes.learn(room, hash);
     if (hash === undefined || !settleBest(this.saved, hash, room.definition.score, timesOf(this.shelf.of(hash)))) return;
     storeSaved({ ...this.saved, personal: loadSaved().personal });
     if (room === this.sandbox.room) this.hud.showBest(room.definition, this.bestOf(room));
@@ -600,9 +638,15 @@ export class Game {
       teleports,
       falls,
       before,
+      rival: this.rivalOnCard(),
       placing,
       sending: this.sendingOf(run),
     });
+  }
+
+  private rivalOnCard(): Finish['rival'] {
+    const rival = this.leaderboard.rivalIn(this.hashOf(this.sandbox.room));
+    return rival === null ? null : { login: rival.login, ticks: rival.run.result.ticks };
   }
 
   /** Whether this run can go to the leaderboard, or why not. */
@@ -639,7 +683,7 @@ export class Game {
   private haunt(): void {
     const { room } = this.sandbox;
     const hash = this.hashOf(room);
-    const run = this.leaderboard.rivalIn(hash) ?? (this.saved.personal.ghost ? fastestOf(this.shelf.of(hash)) : null);
+    const run = this.leaderboard.rivalIn(hash)?.run ?? (this.saved.personal.ghost ? fastestOf(this.shelf.of(hash)) : null);
     const lead = run?.result.firstTickRunning ?? null;
     this.ghost = run === null || lead === null ? null : new Ghost(room, run.replay, lead);
   }
@@ -662,9 +706,13 @@ export class Game {
     const { room } = this.sandbox;
     const { finished, seconds } = run.result;
     this.stage.showGhost(null);
+    this.trainer.clear();
     this.watch = new Watch(room, run, {
       onReset: () => this.hud.blink(),
-      onStage: (stage, time) => this.announceStage(stage, time),
+      onPlace: () => this.trainer.place(),
+      beforeTick: ({ player }) => this.trainer.beforeTick(player),
+      afterTick: ({ player }) => this.trainer.afterTick(player),
+      onStage: (stage, time) => this.hud.announce(stageReached(stage, time)),
       onEnd: () => {
         if (finished) this.hud.announce(score(seconds, 'time'));
       },
@@ -678,6 +726,7 @@ export class Game {
   private stopWatching(): void {
     if (this.watch === null) return;
     this.watch = null;
+    this.trainer.clear();
     this.hud.showWatching([]);
     this.hud.showRoom(this.sandbox.room, this.bestOf(this.sandbox.room));
     this.hud.showWatchHint(fastestOf(this.shelf.of(this.hashOf(this.sandbox.room))) !== null);
@@ -747,7 +796,9 @@ export class Game {
 
   private readonly tick = (): void => {
     this.keys.apply(this.sandbox.player);
+    this.trainer.beforeTick(this.sandbox.player);
     this.live.tick();
+    this.trainer.afterTick(this.sandbox.player);
   };
 
   private readonly frame = (now: number): void => {
@@ -770,7 +821,10 @@ export class Game {
     const { sandbox } = this;
     const alpha = this.loop.advance(elapsed, sandbox.settings.tickRate, this.tick);
     if (sandbox.run.phase === 'running') this.endFinish();
+    if (sandbox.run.phase !== 'finished') this.hud.showStages(null, false);
+    this.stageTimes.prepare(this.stageRun);
     this.hud.update(sandbox, elapsed, this.stats);
+    this.hud.trainer.update(this.trainer, sandbox.settings.tickRate, elapsed);
     aimView(this.view, sandbox, alpha);
     this.drawGhost(alpha);
     this.render(started, seconds);
@@ -780,6 +834,7 @@ export class Game {
     const started = performance.now();
     watch.draw(this.view, elapsed, this.saved.personal.fov);
     this.hud.update(watch.sandbox, elapsed, this.stats);
+    this.hud.trainer.update(this.trainer, watch.sandbox.settings.tickRate, elapsed);
     this.render(started, seconds);
   }
 

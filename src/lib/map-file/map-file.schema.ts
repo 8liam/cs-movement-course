@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MODES } from '../room/room.config';
+import { MODES, TICK_RATES } from '../room/room.config';
 import { checkBox, checkHull, checkRamp, checkStairs, checkWedge, checkWindow } from './part-checks';
 import { ID_PATTERN, LIMITS, MAP_VERSION, PRESETS, RISES, SURFACES } from './map-file.config';
 
@@ -99,6 +99,7 @@ export const mapFileSchema = z.strictObject({
   mode: z.enum(MODES),
   author: text(LIMITS.author).exactOptional(),
   movement: z.union([z.enum(PRESETS), movement]),
+  tickRate: z.literal(TICK_RATES).exactOptional(),
   prespeed: between(1, LIMITS.prespeed).nullable().exactOptional(),
   checkpoints: z.boolean().exactOptional(),
   spawn,

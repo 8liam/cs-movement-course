@@ -52,9 +52,9 @@ To see the finished site on your own computer first, type `npm run build` and th
 
 ## 5. Runs and the leaderboard
 
-Every run is recorded. Press V to watch your best one, or Esc for the menu: there you can copy it as a link, save it as a file, or race it as a ghost.
+Every run is recorded. After a best run a card tells you what place it would get, and Enter sends it to the leaderboard. Press V to watch your best run, or Esc for the menu: there you can copy it as a link, save it as a file, or race it as a ghost.
 
-To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps) as a pull request, in a folder with your name on GitHub: `maps/your-name/my-map.json`, in lower case. Your map can have the same name as somebody else's. After that, "Submit best" in the menu sends a run. It needs a GitHub account. You can update the map later in the same way: if it plays in another way then, it is version 2, with an empty board. A workflow plays the run again before it gets a place, which proves that the keys lead to the finish, not that a person pressed them. More is in [docs/leaderboard.md](docs/leaderboard.md).
+To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps) as a pull request, in a folder with your name on GitHub: `maps/your-name/my-map.json`, in lower case. Your map can have the same name as somebody else's. After that, runs can be sent. That needs a GitHub account: the form is filled in, and you press "Create". You can update the map later in the same way: if it plays in another way then, it is version 2, with an empty board. A workflow plays the run again before it gets a place, which proves that the keys lead to the finish, not that a person pressed them. More is in [docs/leaderboard.md](docs/leaderboard.md).
 
 ## More to read
 

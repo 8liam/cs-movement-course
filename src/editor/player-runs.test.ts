@@ -36,5 +36,5 @@ it('shares the runs of a map with the game', async () => {
   expect(await runs().load(room, hash)).toEqual(run);
   const other = new RunShelf(new ReplayStore(() => storage));
   await other.load(room, hash);
-  expect(other.of(hash).best?.text).toBe(run?.text);
+  expect(other.of(hash).pro?.text).toBe(run?.text);
 });

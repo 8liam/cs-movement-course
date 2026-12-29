@@ -31,12 +31,26 @@ export function hopping({ wait = 0, rest = 0 } = {}): Act {
   };
 }
 
+/** Up the steps of `emptyMap('kz')`, with a checkpoint and a teleport on the first of them or without. */
+export function stepping(withTeleport: boolean): Act {
+  let done = 0;
+  return (live) => {
+    const { origin: { z }, onGround, input } = live.sandbox.player;
+    input.forward = true;
+    input.jump = onGround && ((z < -100 && z > -190) || z < -300);
+    if (!withTeleport || !onGround || z > -210) return;
+    if (done === 0) live.setCheckpoint();
+    else if (done === 1) live.teleport();
+    done++;
+  };
+}
+
 /** Plays a map from its spawn until it is finished. The hash is made from the map, as the game does it. */
-export function recordRun(room: BuiltRoom, act: Act, tickRate: 64 | 128 = 128): Replay {
+export function recordRun(room: BuiltRoom, act: Act): Replay {
   const replays: Replay[] = [];
   const live = new LiveRun({
     map: { rooms: [room] },
-    hands: { sensitivity: 1, tickRate },
+    hands: { sensitivity: 1 },
     hashOf: mapHash,
     events: { onReplay: (replay) => replays.push(replay) },
   });
@@ -49,6 +63,6 @@ export function recordRun(room: BuiltRoom, act: Act, tickRate: 64 | 128 = 128): 
   return replay;
 }
 
-export async function runText(map: MapFile, act: Act = hopping(), tickRate: 64 | 128 = 128): Promise<string> {
-  return encodeReplay(recordRun(layMap(map), act, tickRate));
+export async function runText(map: MapFile, act: Act = hopping()): Promise<string> {
+  return encodeReplay(recordRun(layMap(map), act));
 }

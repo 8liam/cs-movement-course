@@ -1,5 +1,6 @@
 import { UNIT_RANGE } from '../input/view-angles.config';
 import type { BuiltRoom } from '../map/map.types';
+import { tickRateOf } from '../room/tick-rate';
 import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
 import { CHECKPOINT_BIT, JUDGE_MESSAGES, TELEPORT_BIT } from './replay.config';
 import type { JudgeProblem } from './replay.config';
@@ -28,6 +29,7 @@ function findProblem({ definition, zones }: BuiltRoom, replay: Replay, hash: str
   if (header.physics !== PHYSICS_VERSION) return 'other-physics';
   if (header.hash !== hash) return 'other-map';
   if (header.movement !== undefined) return 'own-movement';
+  if (header.tickRate !== tickRateOf(definition)) return 'other-ticks';
   if (header.unit < UNIT_RANGE.min || header.unit > UNIT_RANGE.max) return 'sensitivity';
   if (definition.score !== 'time' || zones.start.length === 0 || zones.finish.length === 0) return 'no-clock';
   if (definition.checkpoints !== true && keys.some((held) => (held & COMMANDS) !== 0)) return 'no-checkpoints';

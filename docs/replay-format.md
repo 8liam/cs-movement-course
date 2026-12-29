@@ -8,7 +8,7 @@ It proves that the inputs lead to the finish by the rules, and how many ticks it
 
 - The view in the game is always `base + counts * unit`, in degrees. `base` is the yaw and pitch that a spawn, a stage, a gate or a teleport set, `counts` is a whole number, and `unit` is the degrees for one count of the mouse. The game plays with exactly that value. Fractions of a count that a browser reports are carried over to the next move.
 - Pitch stops at the last whole count inside 89 degrees up and down.
-- `unit` comes from the sensitivity when the run starts. Changing the sensitivity, the tick rate or the movement settings puts the player back on the spawn.
+- `unit` comes from the sensitivity when the run starts. Changing the sensitivity or the movement settings puts the player back on the spawn.
 - The game and a replay go through the same code for a tick (`RunDriver`), in the same order: the turn, the checkpoint, the teleport, then the physics with the keys. So in the game a checkpoint or teleport waits for the next tick, and each tick takes one command. Two presses take two ticks, in their order.
 - Being put on the spawn leaves nothing behind of what came before. A jump key that is still held counts as pressed again.
 - The rules that the sandbox adds to the physics have a number, `RULES_VERSION` in `src/lib/sandbox/sandbox.config.ts`: the clock, stages, gates, falls, checkpoints and the start rules. It goes up when the same keys would give another result, and it is part of the hash of a map. So a change of the rules gives every map a new hash, and old replays and boards stay with the old one.
@@ -30,7 +30,7 @@ A header, as JSON. A key that is not in this list is an error:
 | `map` | id of the map, for people, 1 to 200 characters. The hash decides |
 | `hash` | hash of the map that was played, 64 hex digits in lower case |
 | `physics` | exact version of `@unsurf/cs-movement` |
-| `tickRate` | 64 or 128 |
+| `tickRate` | 64 or 128, as the map has it |
 | `unit` | degrees for one count, more than 0 and at most 1 |
 | `ticks` | how many ticks there are |
 | `movement` | only when the player changed the movement settings, and then all five of them. Such a run can be watched, and has no place on a board |
@@ -87,6 +87,7 @@ The answer is `{ ok: true, ticks, tickRate, teleports, falls, stages, checksum }
 | `other-map` | Another hash |
 | `other-physics` | Another version of the physics |
 | `own-movement` | It has a `movement`, even if it is the one of the map |
+| `other-ticks` | Another tick rate than the one of the map |
 | `sensitivity` | A `unit` that the sensitivity setting can not make: under 0.0022 or over 0.176 |
 | `no-clock` | The map has no start or no finish, or is not scored by time |
 | `no-checkpoints` | A checkpoint or teleport in a map that has none |
@@ -96,7 +97,7 @@ The answer is `{ ok: true, ticks, tickRate, teleports, falls, stages, checksum }
 
 There is no limit on how fast the view turns. Fast flicks are legal.
 
-64 and 128 ticks have boards of their own: the physics goes differently, and ticks of one are not ticks of the other. `tickRate` says which board a run is for.
+The physics goes differently at 64 and 128 ticks, and ticks of one are not ticks of the other. So [the map decides](map-format.md), and all its runs can be compared. Before 0.5.0 players chose the rate. Such a run at another rate than the map has can still be watched, but it gets no place on a board, and the game drops it as a best run. A best time from before 0.5.0 that no kept run stands for goes too, because nobody can tell its rate.
 
 ## How long a link gets
 

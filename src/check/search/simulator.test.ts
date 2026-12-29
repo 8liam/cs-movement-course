@@ -11,7 +11,7 @@ import { legsOf, playLeg } from './legs';
 import { Joiner } from './join';
 import type { Stop } from './explore.types';
 
-const labOf = (id: string, more: Partial<MapFile> = {}): Lab => new Lab(layMap({ ...mustRead(FIXTURE_TEXTS.get(id) ?? ''), ...more }, id), 64);
+const labOf = (id: string, more: Partial<MapFile> = {}): Lab => new Lab(layMap({ ...mustRead(FIXTURE_TEXTS.get(id) ?? ''), ...more }, id));
 const never = (): boolean => false;
 
 /** Searches with a fixed number of tries, so that a slow computer finds the same. */

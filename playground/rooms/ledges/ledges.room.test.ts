@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TICK_RATES } from '../../../src/lib/storage/storage.config';
+import { TICK_RATES } from '../../../src/lib/room/room.config';
 import { canLand } from '../../../src/lib/testing/jump-attempt';
 import type { JumpAttempt } from '../../../src/lib/testing/jump-attempt';
 import { describeRoom } from '../../../src/lib/testing/room-suite';

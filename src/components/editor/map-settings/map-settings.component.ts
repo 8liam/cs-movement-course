@@ -3,10 +3,11 @@ import type { FieldValue } from '../../../lib/editor/fields.types';
 import type { MapEditor } from '../../../lib/editor/map-editor';
 import type { MapFile } from '../../../lib/map-file/map-file.types';
 import { isRecord } from '../../../lib/map-file/subject';
+import { DEFAULT_TICK_RATE } from '../../../lib/room/room.config';
 import { roomOf } from '../../../lib/map-file/lay-map';
 import { el } from '../../../utils/dom';
 import { Form } from '../field/form.component';
-import { FIRST_PRESPEED, FIRST_STAGE_FIELD, MAP_FIELDS, MOVEMENT_FIELDS, NONE, OWN, PRESET, PRESPEED, PRESPEED_CHOICE, RULE_FIELDS, SETTINGS_TEXT } from './map-settings.config';
+import { FIRST_PRESPEED, FIRST_STAGE_FIELD, MAP_FIELDS, MOVEMENT_FIELDS, NONE, OWN, PRESET, PRESPEED, PRESPEED_CHOICE, RULE_FIELDS, SETTINGS_TEXT, TICK_RATE } from './map-settings.config';
 
 const MOVEMENT = 'movement.';
 
@@ -19,6 +20,7 @@ function valueOf(map: MapFile, path: string): FieldValue {
   const { movement, prespeed } = map;
   if (path === 'movement') return typeof movement === 'string' ? movement : OWN;
   if (path === PRESPEED_CHOICE.path) return prespeed === undefined ? PRESET : prespeed === null ? NONE : OWN;
+  if (path === TICK_RATE.path) return `${map.tickRate ?? DEFAULT_TICK_RATE}`;
   const found: unknown = path.startsWith(MOVEMENT)
     ? Reflect.get(isRecord(movement) ? movement : {}, path.slice(MOVEMENT.length))
     : Reflect.get(map, path);
@@ -30,6 +32,8 @@ function valueOf(map: MapFile, path: string): FieldValue {
 function changeFor(map: MapFile, path: string, value: FieldValue): Readonly<Record<string, unknown>> {
   if (path === 'movement' && value === OWN) return { movement: roomOf('', map).settings };
   if (path === PRESPEED_CHOICE.path) return { prespeed: value === PRESET ? undefined : value === NONE ? null : FIRST_PRESPEED };
+  // Only written when it is not what every map has.
+  if (path === TICK_RATE.path) return { tickRate: value === `${DEFAULT_TICK_RATE}` ? undefined : Number(value) };
   if (!path.startsWith(MOVEMENT)) return { [path]: fromChoice(value) };
   return { movement: { ...(isRecord(map.movement) ? map.movement : {}), [path.slice(MOVEMENT.length)]: fromChoice(value) } };
 }
@@ -56,6 +60,7 @@ export class MapSettings {
       ...(typeof map.movement === 'string' ? [] : MOVEMENT_FIELDS),
       PRESPEED_CHOICE,
       ...(typeof map.prespeed === 'number' ? [PRESPEED] : []),
+      TICK_RATE,
       ...RULE_FIELDS,
       ...(map.zones.some(({ type }) => type === 'stage') || map.fallsBelow !== undefined ? [FIRST_STAGE_FIELD] : []),
     ];

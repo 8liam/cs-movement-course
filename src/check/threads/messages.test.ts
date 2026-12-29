@@ -5,7 +5,7 @@ import { RESULT_SCHEMAS, toThreadSchema } from './messages.schema';
 import type { FromThread, Setup } from './messages.schema';
 import { serve } from './serve';
 
-const setupWith = (map: string): Setup => ({ kind: 'setup', map, tickRate: 64 });
+const setupWith = (map: string): Setup => ({ kind: 'setup', map });
 
 /** Talks to the code of a thread without a thread. */
 function talk(): { readonly say: (message: unknown) => void; readonly next: () => Promise<FromThread> } {

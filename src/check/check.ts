@@ -51,7 +51,7 @@ const threadsOf = ({ threads }: CheckRequest): number => Math.max(1, Math.floor(
 export function createChecker(open: OpenThread): Checker {
   return async (request, { onProgress = () => {}, signal } = {}) => {
     if (signal?.aborted === true) throw stopped();
-    const pool = new Pool(open, threadsOf(request), { kind: 'setup', map: writeMap(request.map), tickRate: request.tickRate });
+    const pool = new Pool(open, threadsOf(request), { kind: 'setup', map: writeMap(request.map) });
     const stop = (): void => void pool.close(stopped());
     signal?.addEventListener('abort', stop, { once: true });
     try {

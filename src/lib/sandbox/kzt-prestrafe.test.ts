@@ -2,7 +2,7 @@ import { KZT_SETTINGS } from '@unsurf/cs-movement';
 import { describe, expect, it } from 'vitest';
 import { FREE_MOVEMENT, KZT_MOVEMENT } from '../room/room.config';
 import type { RoomDefinition } from '../room/room.types';
-import { TICK_RATES } from '../storage/storage.config';
+import { TICK_RATES } from '../room/room.config';
 import { PLAIN_ROOM } from '../testing/fixtures';
 import { roomSandbox } from '../testing/room-sandbox';
 import type { Sandbox } from './sandbox';

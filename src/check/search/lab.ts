@@ -14,8 +14,8 @@ export class Lab {
   readonly simulator: Simulator;
   readonly surfaces: Surfaces;
 
-  constructor(room: BuiltRoom, tickRate: number) {
-    this.simulator = new Simulator(room, tickRate);
+  constructor(room: BuiltRoom) {
+    this.simulator = new Simulator(room);
     this.surfaces = surfacesOf(room);
   }
 

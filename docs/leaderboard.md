@@ -17,7 +17,17 @@ export default defineCourse({
 
 It is `8liam/cs-movement-maps` when left out. `false` turns it off, and then nobody is asked for a board. With `startCourse` in your own code it is the option `leaderboard`, and off when left out.
 
-The menu shows the ten best runs of the map. Watch plays one through the eyes of its player. Race puts one beside you as a ghost in the place of your own best run, also when the ghost is off in the settings. "Submit best" and "Submit last" copy a run and open the form with the map filled in. The run goes through the clipboard because an address is too short for it. A run of more than 65,000 characters does not fit into an issue, and the game says so before it opens anything. By the measurements in [replay-format.md](replay-format.md#how-long-a-link-gets) that is between five and a half and nine and a half minutes of a hand that never rests.
+The menu shows the ten best runs of the map. Watch plays one through the eyes of its player. Race puts one beside you as a ghost in the place of your own best run, also when the ghost is off in the settings. A map with checkpoints has two lists, Pro for runs without a teleport and TP for the others. Every other map has one.
+
+### Sending a run
+
+After a best run a card stays over the game until the player goes on. It says how much faster the run is and what place it would get. Enter sends it, and so do "Submit best" and "Submit last" in the menu. That opens the form on GitHub with the map and the run filled in, and the player only has to press "Create" there.
+
+GitHub refuses long addresses: on 29 December 2026 it took one of 6,000 characters and answered one of 7,000 with an error. So a run that would make the address longer than 5,000 characters goes through the clipboard, and has to be pasted into the form. A run of more than 65,000 characters does not fit into an issue, and the game says so before it opens anything. By the measurements in [replay-format.md](replay-format.md#how-long-a-link-gets) that is between five and a half and nine and a half minutes of a hand that never rests.
+
+The game does not know whether the button on GitHub was pressed. It asks for the board once a minute for 20 minutes, as long as the page is open, and says when the run is there. It knows it by its keys, not by a name. From then on it also knows which runs on the boards are of this player: it keeps the number of the account in the storage of the browser, and offers no run that is not faster than the one that is there. After that it points to the issues of the player, where the answer is.
+
+### Finding a board
 
 A map belongs to a board by its hash and not by its name, so `my-map` in a project finds its board under any name. Above the runs stands whose map it is, and which [version](#versions-of-a-map) of it. Without a board, without a network or with a file that is not as it should be, there is one line in the menu and the game goes on.
 
@@ -45,7 +55,7 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 | `runs/<hash>/removed.json` | Prints of runs that a maintainer took away, so that they are not sent again |
 | `people/<person>.json` | How many runs of a person were stored on their last day |
 
-`<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: ticks go differently at 64 and 128, and KZ runs with and without teleports are separate.
+`<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: the tick rate, and whether the run has a teleport. A map has [one tick rate](map-format.md), so it only ever fills one or two of them. The others are from when players chose the rate, and stay so that older versions of the game can read a board.
 
 A board is made from the runs alone. Of two runs with as many ticks, the one that was stored first stands first. `order` in the file of a run says which that was. The number of the issue does not, because an old issue can be edited to bring a new run.
 

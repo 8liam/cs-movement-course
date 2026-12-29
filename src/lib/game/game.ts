@@ -1,5 +1,8 @@
 import { createBoardSource } from '../../board/board-source';
+import { BOARD_LIMITS } from '../../board/board-file.config';
+import { SENT_TEXT } from '../../components/board-panel/board-panel.config';
 import { CHECKPOINT_TEXT } from '../../components/checkpoint-panel/checkpoint-panel.config';
+import type { Finish } from '../../components/finish-card/finish-card.types';
 import { Hud } from '../../components/hud/hud.component';
 import type { FrameStats } from '../../components/hud/hud.component';
 import { stageReached } from '../../components/hud/hud.config';
@@ -19,6 +22,7 @@ import {
   COMMAND_KEYS,
   MENU_KEY,
   RESET_KEY,
+  SEND_KEYS,
   TELEPORT_KEY,
   WATCH_KEY,
 } from '../input/input.config';
@@ -33,17 +37,18 @@ import { decodeReplay, fromReplayFile, toReplayFile } from '../replay/replay-cod
 import { ReplayError } from '../replay/replay-error';
 import type { Replay } from '../replay/replay.types';
 import type { MovementSettings, RoomId } from '../room/room.types';
+import { tickRateOf } from '../room/tick-rate';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { ScoreEvent } from '../sandbox/sandbox.types';
 import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
-import { bestOf, keepBest, loadSaved, storeSaved } from '../storage/storage';
+import { bestOf, keepBest, loadSaved, settleBest, storeSaved } from '../storage/storage';
 import type { PersonalSettings, RoomBest } from '../storage/storage';
 import { aimView, startView } from './aim-view';
 import { REVOKE_MS, RUN_IN_ADDRESS, fileNameOf } from './game.config';
 import { Leaderboard } from './leaderboard';
 import { RoomPreviews } from './room-previews';
 import { describeMovement, describeScore } from './run-text';
-import { RunShelf, readRun } from './run-shelf';
+import { RunShelf, fastestOf, kindOf, readRun, timesOf } from './run-shelf';
 import type { KeptRun } from './run-shelf';
 import { Watch } from './watch';
 
@@ -72,6 +77,18 @@ function problemOf(error: unknown): string {
 function openPage(address: string): void {
   const page = window.open(address, '_blank');
   if (page !== null) page.opener = null;
+}
+
+/** A best run by its score alone: what it was, and what it was better than. */
+interface NewBest {
+  readonly text: string;
+  readonly before: number | undefined;
+}
+
+/** A best run that the player has not gone on from yet. */
+interface Finished {
+  readonly run: KeptRun;
+  readonly before: number | undefined;
 }
 
 export interface GameOptions {
@@ -113,6 +130,9 @@ export class Game {
   private mode: Mode = 'menu';
   private watch: Watch | null = null;
   private ghost: Ghost | null = null;
+  /** Waits for its replay, which comes right after it. */
+  private newBest: NewBest | null = null;
+  private finished: Finished | null = null;
   private lastFrame = 0;
   private frameRequest = 0;
   private picturesDue = true;
@@ -157,7 +177,14 @@ export class Game {
         if (this.mode === 'menu' && !this.isDisposed) this.startWatching(run);
       },
       onRival: () => this.haunt(),
-      tickRate: () => this.saved.personal.tickRate,
+      onBoard: () => this.showFinish(),
+      person: () => this.saved.person,
+      onArrived: (place, person) => {
+        this.saved.person = person;
+        storeSaved({ ...this.saved, personal: loadSaved().personal });
+        if (this.mode === 'playing' && !this.isDisposed) this.hud.announce(SENT_TEXT.toast(place));
+      },
+      copyLink: (run) => void this.copyLink(run),
       copy: (text) => navigator.clipboard.writeText(text),
       open: openPage,
     });
@@ -208,6 +235,7 @@ export class Game {
     this.listeners.abort();
     cancelAnimationFrame(this.frameRequest);
     this.isDisposed = true;
+    this.leaderboard.dispose();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
     this.hud.root.remove();
     this.menu.root.remove();
@@ -222,6 +250,7 @@ export class Game {
     this.keys.apply(this.sandbox.player);
     this.stopWatching();
     this.stage.showGhost(null);
+    this.showFinish();
     if (document.pointerLockElement !== null) document.exitPointerLock();
     this.hud.root.hidden = true;
     this.previews.fitStage();
@@ -231,7 +260,7 @@ export class Game {
 
   private showMenu(): void {
     this.menu.show(this.sandbox.room.definition.id, (room) => this.bestOf(room).pro);
-    this.runPanel.show(this.shelf.of(this.hashOf(this.sandbox.room)));
+    this.runPanel.show(this.shelf.of(this.hashOf(this.sandbox.room)), this.hasCheckpoints);
     void this.leaderboard.enter(this.sandbox.room, this.hashOf(this.sandbox.room));
   }
 
@@ -256,6 +285,7 @@ export class Game {
     this.keys.clear();
     this.loop.reset();
     this.lastFrame = performance.now();
+    this.showFinish();
     this.requestFrame();
   }
 
@@ -311,9 +341,8 @@ export class Game {
     }, { signal });
     // Another tab may have set a best score in the meantime.
     window.addEventListener('storage', () => {
-      const { best, bestWithTeleports } = loadSaved();
-      this.saved.best = best;
-      this.saved.bestWithTeleports = bestWithTeleports;
+      const { person, pro, tp, best, bestWithTeleports } = loadSaved();
+      Object.assign(this.saved, { person, pro, tp, best, bestWithTeleports });
     }, { signal });
     // A link to a run, pasted into the address of a course that is open already.
     window.addEventListener('hashchange', () => {
@@ -365,7 +394,7 @@ export class Game {
   /** Returns false for a key that does nothing with checkpoints here. */
   private useCheckpointKey({ code, repeat }: KeyboardEvent): boolean {
     if (code !== CHECKPOINT_KEY && code !== TELEPORT_KEY) return false;
-    if (!this.isAiming() || this.sandbox.room.definition.checkpoints !== true) return false;
+    if (!this.isAiming() || !this.hasCheckpoints) return false;
     if (repeat) return true;
     // The next tick does it, so that a replay can do it at the same moment.
     if (code === CHECKPOINT_KEY) this.live.setCheckpoint();
@@ -401,6 +430,7 @@ export class Game {
       this.toggleWatching();
       return;
     }
+    if (SEND_KEYS.includes(event.code) && this.useSendKey(event)) return;
     if (this.mode === 'menu') {
       // The guard has Esc, so the page has to do what the browser would. A press that closed the settings is spent.
       if (event.code === MENU_KEY && !event.defaultPrevented) this.guard.leave();
@@ -421,7 +451,10 @@ export class Game {
     if (this.guard.isOn && isShortcut) event.preventDefault();
     const isReload = isShortcut && !this.guard.isOn;
     if (event.code === RESET_KEY && !isReload) {
-      if (!event.repeat) this.sandbox.reset('player');
+      if (!event.repeat) {
+        this.endFinish();
+        this.sandbox.reset('player');
+      }
       return;
     }
     if (event.code === HUB_KEY && !isShortcut) {
@@ -438,6 +471,7 @@ export class Game {
   // -- Settings and scores --------------------------------------------------
 
   private showRoom(room: BuiltRoom): void {
+    this.endFinish();
     const { settings } = room.definition;
     const active = this.override ?? settings;
     this.hud.showRoom(room, this.bestOf(room));
@@ -466,6 +500,7 @@ export class Game {
   private keepScore(event: ScoreEvent): void {
     const { room } = this.sandbox;
     const { score: kind } = room.definition;
+    const { pro, tp } = this.bestOf(room);
     const isBest = this.override === null && keepBest(this.saved, this.hashOf(room), kind, event);
     if (isBest) {
       // The settings may have been changed in another tab, and this is only about the score.
@@ -474,7 +509,9 @@ export class Game {
     }
     const parts = describeScore(event, room.definition);
     if (isBest) parts.push('NEW BEST');
-    this.hud.announce(parts.join('  '));
+    const text = parts.join('  ');
+    if (isBest && kind === 'time') this.newBest = { text, before: event.teleports === 0 ? pro : tp };
+    else this.hud.announce(text);
   }
 
   private announceStage(stage: number, seconds: number): void {
@@ -487,6 +524,10 @@ export class Game {
     return this.hashes.get(definition.id);
   }
 
+  private get hasCheckpoints(): boolean {
+    return this.sandbox.room.definition.checkpoints === true;
+  }
+
   private bestOf(room: BuiltRoom): RoomBest {
     return bestOf(this.saved, this.hashOf(room));
   }
@@ -497,34 +538,105 @@ export class Game {
     const hash = this.hashOf(room);
     void this.leaderboard.enter(room, hash);
     if (hash !== undefined) await this.shelf.load(room, hash);
+    if (this.isDisposed) return;
+    this.settleScores(room);
     if (room === this.sandbox.room) this.showRuns();
+  }
+
+  /** The scores follow the runs, which another page may have changed. */
+  private settleScores(room: BuiltRoom): void {
+    const hash = this.hashOf(room);
+    if (hash === undefined || !settleBest(this.saved, hash, room.definition.score, timesOf(this.shelf.of(hash)))) return;
+    storeSaved({ ...this.saved, personal: loadSaved().personal });
+    if (room === this.sandbox.room) this.hud.showBest(room.definition, this.bestOf(room));
   }
 
   private async keepReplay(replay: Replay): Promise<void> {
     const { room } = this.sandbox;
+    const { newBest } = this;
+    this.newBest = null;
     try {
-      const { isStored } = await this.shelf.keep(room, replay);
+      const { run, isStored } = await this.shelf.keep(room, replay);
+      if (newBest !== null && room === this.sandbox.room && this.sandbox.run.phase === 'finished') {
+        this.finished = { run, before: newBest.before };
+        this.showFinish();
+        // Whoever went on already gets the short message.
+      } else if (newBest !== null) this.hud.announce(newBest.text);
       if (!isStored) this.hud.announce(RUN_TEXT.notStored);
     } catch (error) {
-      this.hud.announce(problemOf(error));
+      this.hud.announce(newBest === null ? problemOf(error) : `${newBest.text}\n${problemOf(error)}`);
     }
+    this.settleScores(room);
     if (room === this.sandbox.room) this.showRuns();
   }
 
   /** Everywhere the runs of this room are seen. */
   private showRuns(): void {
     const runs = this.shelf.of(this.hashOf(this.sandbox.room));
-    this.hud.showWatchHint(runs.best !== null);
-    this.runPanel.show(runs);
+    this.hud.showWatchHint(fastestOf(runs) !== null);
+    this.runPanel.show(runs, this.hasCheckpoints);
     this.leaderboard.showOwn(runs);
     this.haunt();
+  }
+
+  /** The card with the best run that was just finished, while the player stands behind the finish. */
+  private showFinish(): void {
+    const { finished, mode } = this;
+    if (finished === null || mode !== 'playing') {
+      this.hud.showFinish(null);
+      return;
+    }
+    const { run, before } = finished;
+    const { ticks, teleports, falls } = run.result;
+    const placing = this.leaderboard.placing(run);
+    this.hud.showFinish({
+      kind: kindOf(run.result),
+      hasCheckpoints: this.hasCheckpoints,
+      ticks,
+      tickRate: tickRateOf(this.sandbox.room.definition),
+      teleports,
+      falls,
+      before,
+      placing,
+      sending: this.sendingOf(run),
+    });
+  }
+
+  /** Whether this run can go to the leaderboard, or why not. */
+  private sendingOf(run: KeptRun): Finish['sending'] {
+    const placing = this.leaderboard.placing(run);
+    if (placing === null) return null;
+    if (placing.own !== null && placing.own.ticks <= run.result.ticks) return 'slower';
+    return run.text.length > BOARD_LIMITS.run ? 'too-long' : 'possible';
+  }
+
+  private endFinish(): void {
+    if (this.finished === null) return;
+    this.finished = null;
+    this.showFinish();
+  }
+
+  /** Sends the run on the card. The menu says what is left to do. */
+  private useSendKey(event: KeyboardEvent): boolean {
+    // The key is still down when the menu is there, and would press the button in it.
+    if (event.repeat) {
+      event.preventDefault();
+      return true;
+    }
+    const { finished, mode } = this;
+    if (mode !== 'playing' || finished === null || this.sendingOf(finished.run) !== 'possible') return false;
+    event.preventDefault();
+    this.endFinish();
+    this.openMenu();
+    void this.leaderboard.submit(finished.run);
+    return true;
   }
 
   /** The run that the player picked to race as a ghost, or else their best one, unless they want none. */
   private haunt(): void {
     const { room } = this.sandbox;
     const hash = this.hashOf(room);
-    const run = this.leaderboard.rivalIn(hash) ?? (this.saved.personal.ghost ? this.shelf.of(hash).best : null);
+    const run = this.leaderboard.rivalIn(hash) ?? (this.saved.personal.ghost ? fastestOf(this.shelf.of(hash)) : null);
     const lead = run?.result.firstTickRunning ?? null;
     this.ghost = run === null || lead === null ? null : new Ghost(room, run.replay, lead);
   }
@@ -536,7 +648,7 @@ export class Game {
       else this.openMenu();
       return;
     }
-    const { best } = this.shelf.of(this.hashOf(this.sandbox.room));
+    const best = (this.mode === 'playing' ? this.finished?.run : undefined) ?? fastestOf(this.shelf.of(this.hashOf(this.sandbox.room)));
     if (best !== null) this.startWatching(best);
     else if (this.mode === 'menu') this.menu.say(RUN_TEXT.nothingToWatch);
     else this.hud.announce(RUN_TEXT.nothingToWatch);
@@ -565,7 +677,7 @@ export class Game {
     this.watch = null;
     this.hud.showWatching([]);
     this.hud.showRoom(this.sandbox.room, this.bestOf(this.sandbox.room));
-    this.hud.showWatchHint(this.shelf.of(this.hashOf(this.sandbox.room)).best !== null);
+    this.hud.showWatchHint(fastestOf(this.shelf.of(this.hashOf(this.sandbox.room))) !== null);
   }
 
   /** Reads a run from anywhere, finds its map and plays it. Says why when it can not. */
@@ -654,6 +766,7 @@ export class Game {
     const started = performance.now();
     const { sandbox } = this;
     const alpha = this.loop.advance(elapsed, sandbox.settings.tickRate, this.tick);
+    if (sandbox.run.phase === 'running') this.endFinish();
     this.hud.update(sandbox, elapsed, this.stats);
     aimView(this.view, sandbox, alpha);
     this.drawGhost(alpha);

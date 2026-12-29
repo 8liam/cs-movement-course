@@ -1,15 +1,16 @@
-import type { ListId } from '../../board/board-file';
 import { BOARD_LIMITS } from '../../board/board-file.config';
 import type { SourceProblem } from '../../board/board-source';
-import { seconds } from '../../utils/format';
+import type { RunKind } from '../../lib/game/run-shelf.config';
+import { ordinal, seconds } from '../../utils/format';
 
 /** Runs in sight. The others are in the repository. */
 export const ROWS_SHOWN = 10;
 
 export const BOARD_TEXT = {
   title: 'Leaderboard',
+  ticks: (tickRate: number) => `${tickRate} ticks.`,
   /** Boards from before 0.4.0 have no number. */
-  by: (owner: string, version: number | undefined) => `Map by ${owner}${version === undefined ? '' : `, version ${version}`}`,
+  by: (owner: string, version: number | undefined) => ` Map by ${owner}${version === undefined ? '' : `, version ${version}`}.`,
   loading: 'Looking for the board of this map.',
   empty: 'Nobody is on this list yet.',
   watch: 'Watch',
@@ -19,10 +20,9 @@ export const BOARD_TEXT = {
   closed: 'This map has another version now. This board stays as it is and takes no more runs.',
   submitBest: 'Submit best',
   submitLast: 'Submit last',
-  form: 'Open the form',
   tooLong: `This run is too long to submit. It can have ${BOARD_LIMITS.run} characters.`,
   copyFailed: 'The browser did not allow copying, so the run could not be put into the clipboard.',
-  copied: 'The run is in the clipboard. Paste it into the form on GitHub, into the field "Run".',
+  copied: 'The run is in the clipboard.',
   racing: (login: string) => `You race ${login}. Press Play.`,
   noRun: 'This run can not be read. The board may have changed a moment ago.',
 } as const;
@@ -34,12 +34,35 @@ export const QUIET_TEXT: Readonly<Record<SourceProblem, string>> = {
   broken: 'The leaderboard can not be read.',
 };
 
-export const LIST_NAMES: Readonly<Record<ListId, string>> = {
-  '64': '64 ticks',
-  '128': '128 ticks',
-  '64-teleports': '64, teleports',
-  '128-teleports': '128, teleports',
-};
+/** In a map with checkpoints. Others have one list. */
+export const LISTS = [
+  { kind: 'pro', name: 'Pro', note: 'Runs without a teleport.' },
+  { kind: 'tp', name: 'TP', note: 'Runs with at least one teleport.' },
+] as const satisfies readonly { readonly kind: RunKind; readonly name: string; readonly note: string }[];
+
+/** For a run on its way to the board. */
+export const SENT_TEXT = {
+  waiting: 'One step left',
+  filled: 'Your run is filled in on GitHub. Press "Create" there.',
+  paste: 'Your run is in the clipboard. Paste it into the field "Run" on GitHub and press "Create" there.',
+  after: 'This page says when the run is on the board, a few minutes later.',
+  /** The page may only see it when it knows who the player is. */
+  far: `The board shows the first ${BOARD_LIMITS.shown}, and your run would be behind them. So look at your issue on GitHub for the answer.`,
+  late: 'Your run is not on the board yet',
+  lateNote: 'If you pressed "Create", your issue on GitHub says why. If not, you still can.',
+  record: 'You hold the record',
+  place: (place: number) => `You are ${ordinal(place)}`,
+  arrived: 'It worked',
+  there: 'Your run was checked and is on the board.',
+  form: 'Open GitHub again',
+  answers: 'Your runs on GitHub',
+  copy: 'Copy the run',
+  copyLink: 'Copy link to your run',
+  /** Over the game, for somebody who plays on. */
+  toast: (place: number | null) => (place === null ? 'YOUR RUN IS ON THE BOARD' : `ON THE BOARD: ${ordinal(place)}`),
+  you: 'You',
+  notYet: 'not on the board yet',
+} as const;
 
 /** Ticks divided by a tick rate are exact, and are rounded up as everywhere. */
 export function timeOf(ticks: number, tickRate: number): string {

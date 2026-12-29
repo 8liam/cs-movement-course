@@ -12,7 +12,6 @@ const { values } = parseArgs({
   options: {
     maps: { type: 'string', default: QUICK_MAPS.join() },
     seeds: { type: 'string', default: DEFAULTS.seeds },
-    ticks: { type: 'string', default: DEFAULTS.ticks },
     threads: { type: 'string', default: DEFAULTS.threads },
     patience: { type: 'string', default: DEFAULTS.patience },
     hard: { type: 'boolean', default: false },
@@ -28,10 +27,9 @@ try {
   console.log('| Map | Seed | Answer | Stages found (s) | Seconds | Time of the run | How hard |\n| --- | --- | --- | --- | --- | --- | --- |');
   for (const name of names) {
     for (const seed of values.seeds.split(',').map(Number)) {
-      const tickRate = values.ticks === '128' ? 128 : 64;
       // One after the other, or they would take the time of each other.
-      const { answer, joinedAfter, provenAfter, seconds, file } = await tries.tryMap({
-        thread: bundle.thread, name, seed, tickRate, patience: Number(values.patience), threads: Number(values.threads), measures: values.hard,
+      const { answer, tickRate, joinedAfter, provenAfter, seconds, file } = await tries.tryMap({
+        thread: bundle.thread, name, seed, patience: Number(values.patience), threads: Number(values.threads), measures: values.hard,
       });
       const words: unknown[] = [name, seed, answer.kind, joinedAfter?.toFixed(1) ?? '', (provenAfter ?? seconds).toFixed(1)];
       if (answer.kind === 'proven') {

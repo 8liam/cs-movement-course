@@ -46,7 +46,6 @@ function setUp({ answers = [], runs = new Map(), around = {} }: {
     runs: { load: async (_, hash) => runs.get(hash) ?? null },
     memory: new Map(),
     threads: 4,
-    tickRate: () => 128,
     ...around,
   };
   return { editor, checker, surroundings, check: new PersonCheck(editor, surroundings) };
@@ -80,7 +79,7 @@ it('knows nothing at first, and keeps the run of the bot', async () => {
   await rest();
   expect(check.view).toMatchObject({ bot: null, player: null, open: null, isOld: false, work: null, canSearch: true });
   await check.search();
-  expect(checker.mock.calls[0]?.[0]).toEqual({ map: MAP, tickRate: 128, seed: 1, patience: PATIENCE.first, measures: false, threads: 4 });
+  expect(checker.mock.calls[0]?.[0]).toEqual({ map: MAP, seed: 1, patience: PATIENCE.first, measures: false, threads: 4 });
   expect(check.view).toMatchObject({ bot: { text: 'bot', seconds: 2 }, work: null });
 });
 

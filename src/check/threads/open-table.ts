@@ -10,15 +10,14 @@ import type { Setup } from './messages.schema';
 export interface Table {
   readonly room: BuiltRoom;
   readonly hash: string;
-  readonly tickRate: 64 | 128;
   readonly lab: Lab;
 }
 
 /** Reads the map, or says why there is nothing to check. */
-export function openTable({ map: text, tickRate }: Omit<Setup, 'kind'>): Table | string {
+export function openTable({ map: text }: Omit<Setup, 'kind'>): Table | string {
   const reading = readMap(text);
   if (!reading.ok) return CHECK_TEXT.badMap(reading.problems.map(({ message }) => message).join(' '));
   const room = layMap(reading.map);
   if (room.definition.score !== 'time') return CHECK_TEXT.noClock;
-  return { room, hash: mapHash(room), tickRate, lab: new Lab(room, tickRate) };
+  return { room, hash: mapHash(room), lab: new Lab(room) };
 }

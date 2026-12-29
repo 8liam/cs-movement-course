@@ -4,7 +4,7 @@ import { fileText } from './board-file';
 import { BOARD_LIMITS } from './board-file.config';
 import { createBoardSource } from './board-source';
 import type { Fetch } from './board-source';
-import { SOURCE_KEEP_MS } from './board-source.config';
+import { FORM_ADDRESS_LIMIT, SOURCE_KEEP_MS } from './board-source.config';
 import { makeBoard } from './make-board';
 
 const HASH = 'a'.repeat(64);
@@ -123,9 +123,23 @@ describe('the boards on GitHub', () => {
     expect(await source.board(HASH)).toEqual({ ok: true, value: old });
   });
 
-  it('have a form with the map filled in', () => {
-    const address = new URL(createBoardSource('some/maps').formAddress('mapper/hops'));
+  it('are asked for again when that is wanted, past the cache of the browser', async () => {
+    const { ask, options } = server(() => new Response(fileText(BOARD)));
+    const source = createBoardSource('some/maps', ask);
+    await source.board(HASH);
+    await source.board(HASH, true);
+    expect(options.map(({ cache }) => cache)).toEqual(['default', 'no-cache']);
+  });
+
+  it.each([
+    ['with the run', 'a'.repeat(4000), true],
+    ['without a run that is too long for an address', 'a'.repeat(5000), false],
+  ])('have a form with the map filled in, %s', (_, run, hasRun) => {
+    const form = createBoardSource('some/maps').formFor('mapper/hops', run);
+    const address = new URL(form.address);
+    expect(form.hasRun).toBe(hasRun);
+    expect(form.address.length).toBeLessThanOrEqual(FORM_ADDRESS_LIMIT);
     expect(address.origin + address.pathname).toBe('https://github.com/some/maps/issues/new');
-    expect(Object.fromEntries(address.searchParams)).toEqual({ template: 'run.yml', title: 'Run on mapper/hops', map: 'mapper/hops' });
+    expect(Object.fromEntries(address.searchParams)).toEqual({ template: 'run.yml', title: 'Run on mapper/hops', map: 'mapper/hops', ...(hasRun ? { run } : {}) });
   });
 });

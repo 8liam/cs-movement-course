@@ -31,10 +31,10 @@ afterEach(() => folder.remove());
 
 async function proven(): Promise<CheckAnswer> {
   const replay = await encodeReplay({
-    header: { version: REPLAY_VERSION, map: 'my-map', hash: HASH, physics: PHYSICS_VERSION, tickRate: 64, unit: 0.022, ticks: 1 },
+    header: { version: REPLAY_VERSION, map: 'my-map', hash: HASH, physics: PHYSICS_VERSION, tickRate: 128, unit: 0.022, ticks: 1 },
     keys: Uint16Array.of(0), yaw: Int32Array.of(0), pitch: Int32Array.of(0),
   });
-  return { kind: 'proven', hash: HASH, proof: { replay, ticks: 640 }, measures: [{ stage: 0, hardness: 'easy', worked: 590, tries: 600 }] };
+  return { kind: 'proven', hash: HASH, proof: { replay, ticks: 1280 }, measures: [{ stage: 0, hardness: 'easy', worked: 590, tries: 600 }] };
 }
 
 /** Runs the command with a check that gives this answer. */
@@ -54,8 +54,8 @@ describe('runCheck', () => {
     expect(await run([])).toBe(0);
     expect(asked.map(({ map }) => map.title)).toEqual(['one', 'two']);
     asked = [];
-    expect(await run(['two', '--ticks', '128', '--threads', '3', '--hard'])).toBe(0);
-    expect(asked).toMatchObject([{ map: { title: 'two' }, tickRate: 128, threads: 3, measures: true }]);
+    expect(await run(['two', '--threads', '3', '--hard'])).toBe(0);
+    expect(asked).toMatchObject([{ map: { title: 'two' }, threads: 3, measures: true }]);
   });
 
   it('says that not found does not mean impossible', async () => {

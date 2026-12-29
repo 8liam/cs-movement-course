@@ -5,7 +5,7 @@ import { buildMap, buildRoom } from '../map/map';
 import type { BuiltRoom } from '../map/map.types';
 import { FREE_MOVEMENT, KZT_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../room/room.config';
 import type { MovementSettings, RoomDefinition } from '../room/room.types';
-import { TICK_RATES } from '../storage/storage.config';
+import { TICK_RATES } from '../room/room.config';
 import { DASH_ROOM, HOP_ROOM, SURF_ROOM } from '../testing/fixtures';
 import { seededRandom } from '../testing/fuzz';
 import { CourseHands, REPLAY_ROOM } from '../testing/replay-course';
@@ -62,7 +62,8 @@ interface Played {
 }
 
 /** Plays the course by hand, after a mess that must leave no trace in the run. */
-function playCourse(room: BuiltRoom, movement: MovementSettings | null, tickRate: 64 | 128, seed: number): Played {
+function playCourse(course: BuiltRoom, movement: MovementSettings | null, tickRate: 64 | 128, seed: number): Played {
+  const room: BuiltRoom = { ...course, definition: { ...course.definition, tickRate } };
   let path: number[][] = [];
   let isFresh = false;
   let clock = 0;
@@ -72,7 +73,7 @@ function playCourse(room: BuiltRoom, movement: MovementSettings | null, tickRate
   const random = seededRandom(seed);
   const live = new LiveRun({
     map: { rooms: [room] },
-    hands: { sensitivity: SENSITIVITY, tickRate },
+    hands: { sensitivity: SENSITIVITY },
     hashOf: () => HASH,
     events: {
       onPlace: ({ isSpawn }) => {
@@ -282,7 +283,7 @@ function walkTwice(hash: string | undefined): { scores: number; replays: number;
   const count = { scores: 0, replays: 0, unkept: 0 };
   const live = new LiveRun({
     map: buildMap([DASH_ROOM]),
-    hands: { sensitivity: 1, tickRate: 64 },
+    hands: { sensitivity: 1 },
     hashOf: () => hash,
     events: {
       onScore: () => count.scores++,
@@ -306,7 +307,7 @@ describe('LiveRun', () => {
   });
 
   it('starts over when the hands or the movement change', () => {
-    const live = new LiveRun({ map: buildMap([REPLAY_ROOM]), hands: { sensitivity: 1, tickRate: 64 }, hashOf: () => HASH });
+    const live = new LiveRun({ map: buildMap([REPLAY_ROOM]), hands: { sensitivity: 1 }, hashOf: () => HASH });
     const start = live.sandbox.player.origin.z;
     const walk = (): void => {
       live.sandbox.player.input.forward = true;
@@ -314,12 +315,9 @@ describe('LiveRun', () => {
       expect(live.sandbox.player.origin.z).toBeLessThan(start);
     };
     walk();
-    live.setHands({ sensitivity: 1, tickRate: 64 });
+    live.setHands({ sensitivity: 1 });
     expect(live.sandbox.player.origin.z).toBeLessThan(start);
-    live.setHands({ sensitivity: 2, tickRate: 64 });
-    expect(live.sandbox.player.origin.z).toBe(start);
-    walk();
-    live.setHands({ sensitivity: 2, tickRate: 128 });
+    live.setHands({ sensitivity: 2 });
     expect(live.sandbox.player.origin.z).toBe(start);
     walk();
     live.setMovement(STOCK_MOVEMENT);

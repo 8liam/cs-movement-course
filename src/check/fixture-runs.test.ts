@@ -9,18 +9,18 @@ import { decodeReplay } from '../lib/replay/replay-codec';
 
 /** Ticks and checksum of each run. When one of these changes, the game plays old runs in another way. */
 const PLAYED: Readonly<Record<string, readonly [ticks: number, checksum: string]>> = {
-  bhop: [712, '49784cc4'],
-  'bhop-beams': [1823, 'a397eb97'],
-  'bhop-shards': [2513, 'd831a9d6'],
-  kz: [1289, 'eb73dd3a'],
-  'kz-hard': [1925, '0716fedf'],
-  'kz-spire': [616, '8f165d45'],
-  'kz-wells': [1865, 'a03f0509'],
-  surf: [1348, '75ff8bfc'],
-  'surf-canal': [2942, '603018c2'],
-  'surf-hard': [4875, '35970ebc'],
-  'surf-needle': [3458, '5ebb3671'],
-  'surf-orbit': [6708, '485103dd'],
+  bhop: [1529, 'a6aa5845'],
+  'bhop-beams': [4334, 'a7242f33'],
+  'bhop-shards': [5193, '633a0f13'],
+  kz: [2234, '2fe629f9'],
+  'kz-hard': [2767, '7c3167a3'],
+  'kz-spire': [1324, 'c5aee592'],
+  'kz-wells': [3645, '0c0c9514'],
+  surf: [2040, '91c587ff'],
+  'surf-canal': [4540, '906b17a5'],
+  'surf-hard': [10978, '4ac99b7e'],
+  'surf-needle': [6511, 'd35f1ada'],
+  'surf-orbit': [13990, '30bf2df3'],
 };
 
 describe('the runs in fixtures/runs', () => {

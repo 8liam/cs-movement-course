@@ -69,7 +69,7 @@ export function joinParts(laid: readonly LaidParts[]): LaidParts {
 
 /** The same as `roomOf`, for parts that are laid out already. */
 export function roomWith(id: RoomId, map: MapFile, laid: LaidParts): RoomDefinition {
-  const { title, mode, movement, spawn, zones, signs } = map;
+  const { title, mode, movement, tickRate, spawn, zones, signs } = map;
   const plan: PresetPlan = typeof movement === 'string' ? PRESET_PLANS[movement] : { settings: movement };
   const prespeed = map.prespeed === undefined ? plan.prespeed : (map.prespeed ?? undefined);
   const parts = partBounds(laid);
@@ -80,6 +80,7 @@ export function roomWith(id: RoomId, map: MapFile, laid: LaidParts): RoomDefinit
     title,
     mode,
     settings: plan.settings,
+    ...(tickRate === undefined ? {} : { tickRate }),
     score: has('start') && has('finish') ? 'time' : 'none',
     ...(prespeed === undefined ? {} : { prespeed }),
     checkpoints: map.checkpoints ?? plan.checkpoints ?? false,

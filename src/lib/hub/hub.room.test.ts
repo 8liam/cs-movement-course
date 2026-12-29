@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomDefinition } from '../room/room.types';
-import { TICK_RATES } from '../storage/storage.config';
+import { TICK_RATES } from '../room/room.config';
 import { HOP_ROOM, PLAIN_ROOM, SURF_ROOM } from '../testing/fixtures';
 import { roomSandbox } from '../testing/room-sandbox';
 import { describeRoom } from '../testing/room-suite';

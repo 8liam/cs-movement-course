@@ -21,7 +21,7 @@ function record(room: BuiltRoom, sensitivity: number, handsOf: (live: LiveRun) =
   const replays: Replay[] = [];
   const live = new LiveRun({
     map: { rooms: [room] },
-    hands: { sensitivity, tickRate: 128 },
+    hands: { sensitivity },
     hashOf: () => HASH,
     events: { onReplay: (replay) => replays.push(replay) },
   });

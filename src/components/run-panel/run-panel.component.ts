@@ -26,10 +26,12 @@ export class RunPanel {
     this.root = el('section', 'runs', this.list, button('small', RUN_TEXT.open, () => picker.click()), picker);
   }
 
-  show({ best, last }: Runs): void {
+  /** `hasCheckpoints` where runs with and without teleports are different things. */
+  show({ pro, tp, last }: Runs, hasCheckpoints: boolean): void {
     this.list.replaceChildren(
-      ...(best === null ? [] : [this.row(RUN_TEXT.best, best)]),
-      ...(last === null || last === best ? [] : [this.row(RUN_TEXT.last, last)]),
+      ...(pro === null ? [] : [this.row(hasCheckpoints ? RUN_TEXT.bestPro : RUN_TEXT.best, pro)]),
+      ...(tp === null ? [] : [this.row(RUN_TEXT.bestTp, tp)]),
+      ...(last === null || last === pro || last === tp ? [] : [this.row(RUN_TEXT.last, last)]),
     );
   }
 

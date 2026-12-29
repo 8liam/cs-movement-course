@@ -4,10 +4,11 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emptyMap } from '../lib/map-file/empty-map';
 import { layMap } from '../lib/map-file/lay-map';
+import type { MapFile } from '../lib/map-file/map-file.types';
 import { mapHash } from '../lib/map-file/map-hash';
 import { crc32, fromBase64Url, toBase64Url } from '../lib/replay/replay-bytes';
-import { hopping, issueBody, makeRepository, runText } from '../lib/testing/board-repository';
-import type { Act, TestRepository } from '../lib/testing/board-repository';
+import { hopping, issueBody, makeRepository, runText, stepping } from '../lib/testing/board-repository';
+import type { TestRepository } from '../lib/testing/board-repository';
 import type { Board, ListId } from './board-file';
 import { BOARD_LIMITS } from './board-file.config';
 import { BoardFolder } from './board-folder';
@@ -59,20 +60,6 @@ async function listed(hash: string, list: ListId): Promise<readonly string[]> {
   return (board?.lists[list].runs ?? []).map(({ user, ticks }) => `${user.login} ${ticks}`);
 }
 
-/** Over two steps, with a teleport to a checkpoint on the way if wanted. */
-function stepping(withTeleport: boolean): Act {
-  let done = 0;
-  return (live) => {
-    const { origin: { z }, onGround, input } = live.sandbox.player;
-    input.forward = true;
-    input.jump = onGround && ((z < -100 && z > -190) || z < -300);
-    if (!withTeleport || !onGround || z > -210) return;
-    if (done === 0) live.setCheckpoint();
-    else if (done === 1) live.teleport();
-    done++;
-  };
-}
-
 describe('a board', () => {
   it('gets a run, with a file for it and the day of the person', async () => {
     const run = await runText(HOPS);
@@ -113,10 +100,14 @@ describe('a board', () => {
     await expect(storeRun(folder, judged, DAY)).rejects.toThrow('the board of another map');
   });
 
-  it('keeps 64 and 128 ticks apart', async () => {
-    expect(await send(1, 'mapper/hops', await runText(HOPS))).toBeNull();
-    expect(await send(1, 'mapper/hops', await runText(HOPS, hopping(), 64))).toBeNull();
-    expect([await listed(HASH, '64'), await listed(HASH, '128')]).toEqual([['person-1 87'], ['person-1 174']]);
+  it('puts the runs of a map with 64 ticks into the list for them', async () => {
+    const map: MapFile = { ...HOPS, tickRate: 64 };
+    await repository.putMap('mapper/slow', map);
+    await syncBoards(repository.root);
+    const hash = mapHash(layMap(map));
+    expect(hash).not.toBe(HASH);
+    expect(await send(1, 'mapper/slow', await runText(map))).toBeNull();
+    expect([await listed(hash, '64'), await listed(hash, '128')]).toEqual([['person-1 87'], []]);
   });
 
   it('keeps runs with and without teleports apart', async () => {

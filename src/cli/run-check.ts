@@ -11,6 +11,7 @@ import { openMapFolder } from '../lib/map-folder/map-folder';
 import { MAPS_FOLDER } from '../lib/map-folder/map-folder.config';
 import { decodeReplay, encodeReplay, toReplayFile } from '../lib/replay/replay-codec';
 import { FILE_ENDING } from '../lib/replay/replay.config';
+import { tickRateOf } from '../lib/room/tick-rate';
 import { seconds as timeText } from '../utils/format';
 import { notesText } from '../vite/project';
 import { PLUGIN_TEXT } from '../vite/vite.config';
@@ -49,7 +50,7 @@ async function save(root: string, id: string, encoded: string): Promise<string> 
 
 /** Looks for a run through maps of a project and says what came out. Gives the exit code. */
 export async function runCheck(wish: CheckWish, { root, say, check = createNodeChecker() }: CheckSurroundings): Promise<number> {
-  const { tickRate, seed, patience, measures, threads = Math.min(CHECK_DEFAULTS.mostThreads, Math.max(1, availableParallelism() - 1)) } = wish;
+  const { seed, patience, measures, threads = Math.min(CHECK_DEFAULTS.mostThreads, Math.max(1, availableParallelism() - 1)) } = wish;
   const { maps, isWhole } = await mapsFor(root, wish, say);
   const kinds = new Set<CheckAnswer['kind']>();
   for (const { id, map } of maps) {
@@ -58,12 +59,12 @@ export async function runCheck(wish: CheckWish, { root, say, check = createNodeC
     const begun = performance.now();
     const onProgress = (progress: CheckProgress): void => {
       if (progress.kind !== 'proven') return;
-      say(CHECK_WORDS.proven(timeText(progress.proof.ticks / tickRate), ((performance.now() - begun) / 1000).toFixed(1)));
+      say(CHECK_WORDS.proven(timeText(progress.proof.ticks / tickRateOf(map)), ((performance.now() - begun) / 1000).toFixed(1)));
       if (measures) say(CHECK_WORDS.measuring);
     };
     // Each check has all threads.
     // oxlint-disable-next-line no-await-in-loop
-    const answer = await check({ map, tickRate, seed, patience, measures, threads }, { onProgress });
+    const answer = await check({ map, seed, patience, measures, threads }, { onProgress });
     kinds.add(answer.kind);
     if (answer.kind === 'refused') say(CHECK_WORDS.refused(answer.message));
     if (answer.kind === 'open') {

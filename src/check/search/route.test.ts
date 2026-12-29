@@ -12,7 +12,7 @@ const TRIES = 20_000;
 describe('routeAlong', () => {
   // The run through kz touches the floor under the finish on the very tick that it ends.
   it.each(['bhop', 'kz', 'surf'])('leaves a search a way to the end: %s', async (id) => {
-    const lab = new Lab(layMap(mustRead(FIXTURE_TEXTS.get(id) ?? ''), id), 64);
+    const lab = new Lab(layMap(mustRead(FIXTURE_TEXTS.get(id) ?? ''), id));
     const taught = routeAlong(lab, await decodeReplay(FIXTURE_RUNS.get(id) ?? ''));
     const ground = lab.groundOf(0, 1);
     const explorer = new Explorer(ground, { taught });

@@ -29,6 +29,7 @@ const REPLAY_REFUSALS = {
 
 const JUDGE_REFUSALS = {
   'own-movement': 'This run was played with other movement settings than those of the map.',
+  'other-ticks': 'This run was played at another tick rate than the map has. The newest version of the game plays every map at its own rate.',
   sensitivity: 'This run has a sensitivity that the game does not offer.',
   'no-clock': 'This map has no clock, so it has no board.',
   'no-checkpoints': 'This run uses checkpoints, and this map has none.',

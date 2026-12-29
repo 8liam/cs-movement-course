@@ -62,6 +62,7 @@ export const JUDGE_MESSAGES = {
   'other-map': 'This run was played on another version of this map or of the game.',
   'other-physics': 'This run was made with another version of the physics.',
   'own-movement': 'This run was played with other movement settings than those of the map.',
+  'other-ticks': 'This run was played at another tick rate than the map has.',
   sensitivity: 'This run has a sensitivity that the game does not offer.',
   'no-clock': 'This map has no clock. It needs a start and a finish.',
   'no-checkpoints': 'This run uses checkpoints, and this map has none.',

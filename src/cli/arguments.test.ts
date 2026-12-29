@@ -16,15 +16,15 @@ describe('readArguments', () => {
   });
 
   it('reads what to check', () => {
-    expect(readArguments(['check'])).toEqual({ do: 'check', tickRate: 64, seed: 1, patience: 120, measures: false, save: false });
-    expect(readArguments(['check', 'my-map', '--ticks', '128', '--seed', '7', '--patience', '30', '--threads', '2', '--hard', '--save'])).toEqual({
-      do: 'check', map: 'my-map', tickRate: 128, seed: 7, patience: 30, threads: 2, measures: true, save: true,
+    expect(readArguments(['check'])).toEqual({ do: 'check', seed: 1, patience: 120, measures: false, save: false });
+    expect(readArguments(['check', 'my-map', '--seed', '7', '--patience', '30', '--threads', '2', '--hard', '--save'])).toEqual({
+      do: 'check', map: 'my-map', seed: 7, patience: 30, threads: 2, measures: true, save: true,
     });
   });
 
   it.each([
     [['check', 'a', 'b'], 'more than one map'],
-    [['check', '--ticks', '100'], 'Use 64 or 128'],
+    [['check', '--ticks', '128'], '--ticks'],
     [['check', '--patience', '0'], 'does not work for --patience'],
     [['check', '--threads', 'all'], 'does not work for --threads'],
     [['check', '--port', '3000'], 'does not go with check'],

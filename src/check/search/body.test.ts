@@ -1,7 +1,7 @@
 import type { PlayerController } from '@unsurf/cs-movement';
 import { describe, expect, it } from 'vitest';
 import { FREE_MOVEMENT, KZT_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../../lib/room/room.config';
-import { TICK_RATES } from '../../lib/storage/storage.config';
+import { TICK_RATES } from '../../lib/room/room.config';
 import { PLAIN_ROOM } from '../../lib/testing/fixtures';
 import { roomSandbox } from '../../lib/testing/room-sandbox';
 import { Random } from '../moves/random';

@@ -1,7 +1,7 @@
 import { SENSITIVITY_RANGE } from '../../lib/input/view-angles.config';
 import type { MovementSettings } from '../../lib/room/room.types';
 import type { PersonalSettings } from '../../lib/storage/storage';
-import { FOV_RANGE, TICK_RATES } from '../../lib/storage/storage.config';
+import { FOV_RANGE } from '../../lib/storage/storage.config';
 import { el } from '../../utils/dom';
 import { AIR_ACCELERATE_RANGE, GHOST, PRESETS, PRESTRAFES, RESTART_NOTE, SCORE_NOTE, TOGGLES } from './settings-panel.config';
 import type { SettingsPanelHandlers } from './settings-panel.types';
@@ -74,10 +74,6 @@ export class SettingsPanel {
     button: segment(label, () => this.handlers.onMovement(movement)),
   }));
   private readonly custom = el('span', 'segment custom', 'Custom');
-  private readonly tickRates = TICK_RATES.map((rate) => ({
-    rate,
-    button: segment(`${rate}`, () => this.changePersonal({ ...this.personal, tickRate: rate })),
-  }));
   private readonly prestrafes = PRESTRAFES.map(({ label, prestrafe }) => ({
     prestrafe,
     button: segment(label, () => this.changeMovement({ ...this.movement, prestrafe })),
@@ -119,12 +115,6 @@ export class SettingsPanel {
       el('h2', '', 'You'),
       this.sensitivity.row,
       this.fov.row,
-      el(
-        'div',
-        'row',
-        el('span', '', 'Tick rate'),
-        el('div', 'segments', ...this.tickRates.map(({ button }) => button)),
-      ),
       el('label', 'row toggle', el('span', '', GHOST.label), el('small', '', GHOST.note), this.ghost),
       el('p', 'note', RESTART_NOTE),
     );
@@ -156,10 +146,6 @@ export class SettingsPanel {
     this.sensitivity.show(personal.sensitivity);
     this.fov.show(personal.fov);
     this.ghost.checked = personal.ghost;
-    for (const { rate, button } of this.tickRates) {
-      button.classList.toggle('on', rate === personal.tickRate);
-      button.ariaPressed = `${rate === personal.tickRate}`;
-    }
   }
 
   private changeMovement(movement: MovementSettings): void {

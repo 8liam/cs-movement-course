@@ -34,6 +34,7 @@ export type { Cursor, Ramp, RampPiece, RampShape, Side } from './lib/room/ramp.t
 export {
   FLOOR_THICKNESS,
   FREE_MOVEMENT,
+  DEFAULT_TICK_RATE,
   HUB_ID,
   KZT_MOVEMENT,
   KZ_MOVEMENT,
@@ -41,8 +42,10 @@ export {
   SKZ_MOVEMENT,
   STOCK_MOVEMENT,
   SURF_PRESPEED,
+  TICK_RATES,
   WALL_THICKNESS,
 } from './lib/room/room.config';
+export { tickRateOf } from './lib/room/tick-rate';
 export { buildShell } from './lib/room/room-shell';
 export type { ShellOptions } from './lib/room/room-shell';
 export type {
@@ -66,6 +69,7 @@ export type {
   Spawn,
   Stage,
   Surface,
+  TickRate,
   Zone,
   ZoneKind,
 } from './lib/room/room.types';

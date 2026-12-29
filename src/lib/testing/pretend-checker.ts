@@ -22,7 +22,7 @@ function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
 }
 
 /** Holds W and hops, which is enough for a straight row of blocks. Gives the last place it stood on when it falls. */
-async function tryIt(room: BuiltRoom, tickRate: 64 | 128): Promise<Proof | Point> {
+async function tryIt(room: BuiltRoom): Promise<Proof | Point> {
   let last: Point = room.spawn.at;
   const hop = hopping();
   try {
@@ -30,7 +30,7 @@ async function tryIt(room: BuiltRoom, tickRate: 64 | 128): Promise<Proof | Point
       const { player } = live.sandbox;
       if (player.onGround && player.origin.z < last[2]) last = [player.origin.x, player.origin.y, player.origin.z];
       hop(live, tick);
-    }, tickRate);
+    });
     return { replay: await encodeReplay(replay), ticks: replay.header.ticks };
   } catch {
     return last;
@@ -48,7 +48,7 @@ async function proofOf(room: BuiltRoom, hash: string, text: string): Promise<Pro
  * stage is, it makes up.
  */
 export function pretendChecker(step: number = PRETEND_STEP): Checker {
-  return async ({ map, tickRate, measures, run }: CheckRequest, { onProgress, signal }: CheckOptions = {}): Promise<CheckAnswer> => {
+  return async ({ map, measures, run }: CheckRequest, { onProgress, signal }: CheckOptions = {}): Promise<CheckAnswer> => {
     const room = layMap(map);
     const hash = mapHash(room);
     const [finish] = room.zones.finish;
@@ -61,7 +61,7 @@ export function pretendChecker(step: number = PRETEND_STEP): Checker {
       }
     };
     if (run === undefined) await go('searching');
-    const tried = run === undefined ? await tryIt(room, tickRate) : null;
+    const tried = run === undefined ? await tryIt(room) : null;
     if (tried !== null && !('replay' in tried)) {
       const [x, , z] = middleOf(finish);
       return { kind: 'open', hash, stuck: [{ stage: stages - 1, from: tried, to: [x, finish.min[1], z] }], seconds: (step * stages) / 1000 };

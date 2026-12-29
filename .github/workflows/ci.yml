@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand on a branch, to have macOS in it too.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,14 +15,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Node ${{ matrix.node }}
+  code:
+    name: Types and lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # Builds the package too.
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+
+  unit:
+    name: Unit tests, ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        include:
+          - { name: Node 22, os: ubuntu-latest, node: 22 }
+          - { name: Node 24, os: ubuntu-latest, node: 24 }
+          # People make maps on Windows too. The commands, the files and the server that saves differ there.
+          # Its machines are the slowest, so two of them share the tests.
+          - { name: Windows 1 of 2, os: windows-latest, node: 24, only: --shard=1/2 }
+          - { name: Windows 2 of 2, os: windows-latest, node: 24, only: --shard=2/2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,12 +54,40 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      # Builds the package too.
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
+      - run: npm test -- ${{ matrix.only }}
+
+  project:
+    name: Project, ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Node 22, os: ubuntu-latest, node: 22 }
+          - { name: Node 24, os: ubuntu-latest, node: 24 }
+          - { name: Windows, os: windows-latest, node: 24 }
+    steps:
+      - name: Work on the faster disk
+        if: runner.os == 'Windows'
+        shell: bash
+        # The usual folders are on a slow one, and this installs a project twice. setup-node asks npm where its cache is.
+        run: |
+          mkdir "$RUNNER_TEMP/temp"
+          printf '%s\n' "TEMP=$RUNNER_TEMP\\temp" "TMP=$RUNNER_TEMP\\temp" "npm_config_cache=$RUNNER_TEMP\\npm" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      # Builds the package too.
+      - run: npm ci
       - name: Install the packed package in an empty folder and import it
+        if: runner.os != 'Windows'
         run: |
           mkdir "$RUNNER_TEMP/smoke"
           npm pack --pack-destination "$RUNNER_TEMP"
@@ -52,15 +105,12 @@ jobs:
       - name: Make a project with the packed package, build it, open it and save a map
         run: npm run e2e:project
 
-  # People make maps on these too. The commands, the files and the server that saves differ there.
-  systems:
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+  # GitHub has few Macs, and a job can wait ten minutes for one. So a pull request does without, and main does not.
+  mac:
+    name: macOS
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,8 +119,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Builds the package too.
       - run: npm ci
       - run: npm test
+      # Uses the Chrome that is on the machine.
       - name: Make a project with the packed package, build it, open it and save a map
         run: npm run e2e:project
 
@@ -87,20 +139,22 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Builds the package too.
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium firefox webkit
       - run: npm run browsers
       - run: npm run e2e:board
 
-  # One browser on each machine. They draw with the processor here, and three at once leave no time for the bot.
+  # One browser on each machine, and one half of the tour. They draw with the processor here, and three at once leave no time for the bot.
   editor:
-    name: Editor in ${{ matrix.browser }}
+    name: Editor in ${{ matrix.browser }}, ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+        part: [maps, checks]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -109,7 +163,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Builds the package too.
       - run: npm ci
-      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      # The machine has what Chromium and Firefox need.
+      - run: npx playwright-core install ${{ matrix.browser == 'webkit' && '--with-deps' || '' }} ${{ matrix.browser }}
       # Firefox has no WebGL on Linux without a screen.
-      - run: xvfb-run --auto-servernum npm run e2e:editor -- --browsers ${{ matrix.browser }}
+      - run: xvfb-run --auto-servernum npm run e2e:editor -- --browsers ${{ matrix.browser }} --part ${{ matrix.part }}

@@ -20,7 +20,7 @@ You need Node 22.18 or newer. Clone the repository and type `npm install`. `npm 
 | `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes, random play and the runs in `fixtures/runs`. It uses the browsers that Playwright has installed. One that is missing is an error. `npm run browsers -- --browsers chromium,firefox` runs only those |
 | `npm run build` | The package, in `dist/`. `npm install` does this too |
 | `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, saves a map, and checks three maps with the command and in the page. Takes about 20 seconds |
-| `npm run e2e:editor` | Uses the editor with mouse and keyboard in three browsers, down to a checked map. Takes about a minute and a half |
+| `npm run e2e:editor` | Uses the editor with mouse and keyboard in three browsers, down to a checked map. Takes about a minute and a half. `-- --part maps` or `-- --part checks` does one half |
 | `npm run e2e:check` | Searches runs through six fixture maps with real threads. Takes less than a minute, and more with `-- --maps all --hard` |
 | `npm run e2e:board` | Builds a site with a leaderboard, and watches, races, plays and submits a run in Chromium. GitHub is never asked. Takes about 20 seconds |
 
@@ -44,7 +44,7 @@ Some changes cost more than they look:
 3. Add a test that fails without your change.
 4. Give the pull request a title like `fix(editor): keep the grid after an undo`. It ends up in the release notes.
 
-If this is your first one here, the checks wait until the owner starts them. They run on Linux, Windows and macOS.
+If this is your first one here, the checks wait until the owner starts them. They run on Linux and Windows, and on macOS after the merge.
 
 The code has TypeScript in strict mode, without `any`. Texts and numbers that somebody may want to change are in a `*.config.ts` beside the code. The words that people read are short and plain, because many of them do not speak English at home.
 

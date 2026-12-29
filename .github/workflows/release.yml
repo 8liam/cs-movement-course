@@ -99,11 +99,16 @@ jobs:
           name: package
       - env:
           VERSION: ${{ needs.look.outputs.version }}
+        # Said out loud, it also stops when the first command of a pipe fails.
+        shell: bash
         run: |
           # A version like 1.0.0-beta.1 must not become the one that npx takes.
           tag=latest
           if [[ $VERSION == *-* ]]; then tag=next; fi
-          npm stage publish "./cs-movement-course-$VERSION.tgz" --ignore-scripts --access public --tag "$tag"
+          # Started by hand, this can come a second time for a version that waits already. npm refuses it then.
+          if ! npm stage publish "./cs-movement-course-$VERSION.tgz" --ignore-scripts --access public --tag "$tag" 2>&1 | tee stage.log; then
+            grep --quiet "Cannot stage previously published version \"$VERSION\"" stage.log || exit 1
+          fi
           echo "$VERSION waits on npm. Approve it at https://www.npmjs.com/package/cs-movement-course or with \`npm stage approve\`." >> "$GITHUB_STEP_SUMMARY"
 
   draft:

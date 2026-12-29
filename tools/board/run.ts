@@ -169,6 +169,8 @@ try {
   await board.getByRole('button', { name: 'Stop racing' }).waitFor();
   await page.locator('.play').click();
   await page.locator('.hud').waitFor();
+  // One click is enough for the mouse and for fullscreen, also where the browser has no raw mouse.
+  await page.waitForFunction('document.pointerLockElement !== null && document.fullscreenElement !== null');
   await letGhostPass(page);
   await playRun(page);
   const card = page.locator('.finish');

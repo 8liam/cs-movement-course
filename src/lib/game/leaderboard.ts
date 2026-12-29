@@ -48,7 +48,10 @@ interface Sent extends SentRun {
 }
 
 /** Does playing it give the run that the file is about? */
-function isAsSaid({ replay: { header }, result }: KeptRun, { tickRate, ticks, falls, teleports }: RunFile): boolean {
+export function isAsSaid(
+  { replay: { header }, result }: { readonly replay: KeptRun['replay']; readonly result: Pick<KeptRun['result'], 'finished' | 'ticks' | 'falls' | 'teleports'> },
+  { tickRate, ticks, falls, teleports }: RunFile,
+): boolean {
   return (
     result.finished &&
     header.movement === undefined &&

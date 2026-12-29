@@ -35,6 +35,8 @@ export const FOLLOW = {
   pitch: -14,
   pitchShare: 0.35,
   pitchRange: [-60, 30],
+  /** Looks lower still, so that the player is over the controls and not behind them. */
+  tilt: -8,
   turnRate: 5,
   /** Half of the box that must fit between the player and the camera. */
   hull: 8,

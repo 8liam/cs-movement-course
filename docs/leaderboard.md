@@ -19,6 +19,12 @@ It is `8liam/cs-movement-maps` when left out. `false` turns it off, and then nob
 
 The menu shows the ten best runs of the map. Watch plays one through the eyes of its player. Race puts one beside you as a ghost in the place of your own best run, also when the ghost is off in the settings. A map with checkpoints has two lists, Pro for runs without a teleport and TP for the others. Every other map has one.
 
+### On a phone
+
+Playing needs a mouse and a keyboard. Without a mouse the same address shows the record of the map, first of Pro and then of TP. You can pull the bar to any moment, watch slower or faster, look from the eyes of the player or from behind, and pick another run of the board. The phone plays the keys of the run again, as the check does, and a run that does not give the time on the board is not shown. While nobody has finished the map, or without a network, it flies around the map.
+
+An address with `#run=` shows that run, also when it is not on the board.
+
 ### Sending a run
 
 After a best run a card stays over the game until the player goes on. It says how much faster the run is and what place it would get. Enter sends it, and so do "Submit best" and "Submit last" in the menu. That opens the form on GitHub with the map and the run filled in, and the player only has to press "Create" there.

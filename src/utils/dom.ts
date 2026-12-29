@@ -17,6 +17,14 @@ export function button(className: string, text: string, onClick: () => void): HT
   return node;
 }
 
+/** Puts new children into a list and leaves the focus on the button that stands where the one was that had it. */
+export function redraw(root: HTMLElement, children: readonly (Node | string)[]): void {
+  const buttons = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('button, a')];
+  const at = buttons().findIndex((node) => node === document.activeElement);
+  root.replaceChildren(...children);
+  if (at >= 0) buttons()[at]?.focus({ preventScroll: true });
+}
+
 /** Text that is written every frame but touches the page only when it changes. */
 export class LiveText {
   readonly node: HTMLElement;

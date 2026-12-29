@@ -2,8 +2,9 @@ import { SENSITIVITY_RANGE } from '../../lib/input/view-angles.config';
 import type { MovementSettings } from '../../lib/room/room.types';
 import type { PersonalSettings } from '../../lib/storage/storage';
 import { FOV_RANGE } from '../../lib/storage/storage.config';
-import { el } from '../../utils/dom';
-import { AIR_ACCELERATE_RANGE, GHOST, PRESETS, PRESTRAFES, RESTART_NOTE, SCORE_NOTE, TOGGLES, TRAINER } from './settings-panel.config';
+import { button, el } from '../../utils/dom';
+import { AIR_ACCELERATE_RANGE, GHOST, PRESETS, PRESTRAFES, SENSITIVITY_NOTE, SETTINGS_TEXT, TOGGLES, TRAINER } from './settings-panel.config';
+import type { KeyGroup } from './settings-panel.config';
 import type { SettingsPanelHandlers } from './settings-panel.types';
 
 interface Range {
@@ -28,7 +29,7 @@ function sameMovement(a: MovementSettings | null, b: MovementSettings | null): b
   );
 }
 
-function slider(label: string, range: Range, onChange: (value: number) => void): Slider {
+function slider(label: string, range: Range, onChange: (value: number) => void, note?: string): Slider {
   const input = el('input');
   input.type = 'range';
   input.min = `${range.min}`;
@@ -43,14 +44,27 @@ function slider(label: string, range: Range, onChange: (value: number) => void):
     show(input.valueAsNumber);
     onChange(input.valueAsNumber);
   });
-  return { row: el('label', 'row', el('span', '', label), input, value), show };
+  return { row: el('label', 'row', el('span', '', label), input, value, ...(note === undefined ? [] : [el('small', '', note)])), show };
 }
 
-function segment(label: string, onClick: () => void): HTMLButtonElement {
-  const button = el('button', 'segment', label);
-  button.type = 'button';
-  button.addEventListener('click', onClick);
-  return button;
+function choices(label: string, buttons: readonly HTMLElement[], ...more: HTMLElement[]): HTMLElement {
+  const group = el('div', 'segments', ...buttons);
+  group.role = 'group';
+  group.ariaLabel = label;
+  return el('div', 'row', el('span', '', label), group, ...more);
+}
+
+function toggleRow({ label, note }: { readonly label: string; readonly note: string }, input: HTMLInputElement): HTMLElement {
+  return el('label', 'row toggle', el('span', '', label), el('small', '', note), input);
+}
+
+function keyGroup({ name, keys }: KeyGroup): HTMLElement {
+  return el(
+    'section',
+    '',
+    el('h4', '', name),
+    el('dl', '', ...keys.flatMap(([caps, does]) => [el('dt', '', ...caps.map((cap) => el('kbd', 'cap', cap))), el('dd', '', does)])),
+  );
 }
 
 /** Live settings. Movement can follow the rooms or stay fixed everywhere; the rest is personal. */
@@ -59,25 +73,26 @@ export class SettingsPanel {
   private readonly handlers: SettingsPanelHandlers;
   private movement: MovementSettings;
   private personal: PersonalSettings;
-  private readonly airAccelerate = slider('Air accelerate', AIR_ACCELERATE_RANGE, (value) =>
+  private readonly airAccelerate = slider(SETTINGS_TEXT.airAccelerate, AIR_ACCELERATE_RANGE, (value) =>
     this.changeMovement({ ...this.movement, airAccelerate: value }),
   );
-  private readonly sensitivity = slider('Sensitivity', SENSITIVITY_RANGE, (value) =>
+  private readonly sensitivity = slider(SETTINGS_TEXT.sensitivity, SENSITIVITY_RANGE, (value) =>
     this.changePersonal({ ...this.personal, sensitivity: value }),
+    SENSITIVITY_NOTE,
   );
-  private readonly fov = slider('Field of view', FOV_RANGE, (value) =>
+  private readonly fov = slider(SETTINGS_TEXT.fov, FOV_RANGE, (value) =>
     this.changePersonal({ ...this.personal, fov: value }),
   );
   private readonly ghost = el('input');
   private readonly trainer = el('input');
   private readonly presets = PRESETS.map(({ label, movement }) => ({
     movement,
-    button: segment(label, () => this.handlers.onMovement(movement)),
+    button: button('segment', label, () => this.handlers.onMovement(movement)),
   }));
-  private readonly custom = el('span', 'segment custom', 'Custom');
+  private readonly custom = el('small', '', SETTINGS_TEXT.custom);
   private readonly prestrafes = PRESTRAFES.map(({ label, prestrafe }) => ({
     prestrafe,
-    button: segment(label, () => this.changeMovement({ ...this.movement, prestrafe })),
+    button: button('segment', label, () => this.changeMovement({ ...this.movement, prestrafe })),
   }));
   private readonly toggles = TOGGLES.map(({ key, label, note }) => {
     const input = el('input');
@@ -85,13 +100,13 @@ export class SettingsPanel {
     input.addEventListener('change', () =>
       this.changeMovement({ ...this.movement, [key]: input.checked }),
     );
-    const row = el('label', 'row toggle', el('span', '', label), el('small', '', note), input);
-    return { key, input, row };
+    return { key, input, row: toggleRow({ label, note }, input) };
   });
 
   constructor(
     movement: MovementSettings,
     personal: PersonalSettings,
+    keys: readonly KeyGroup[],
     handlers: SettingsPanelHandlers,
   ) {
     this.movement = movement;
@@ -102,25 +117,28 @@ export class SettingsPanel {
     this.trainer.type = 'checkbox';
     this.trainer.addEventListener('change', () => this.changePersonal({ ...this.personal, trainer: this.trainer.checked }));
     this.root = el(
-      'section',
+      'div',
       'settings',
-      el('h2', '', 'Movement'),
-      el('div', 'segments', ...this.presets.map(({ button }) => button), this.custom),
-      this.airAccelerate.row,
       el(
-        'div',
-        'row',
-        el('span', '', 'Prestrafe'),
-        el('div', 'segments', ...this.prestrafes.map(({ button }) => button)),
+        'section',
+        'settings-group',
+        el('h3', '', SETTINGS_TEXT.you),
+        this.sensitivity.row,
+        this.fov.row,
+        toggleRow(GHOST, this.ghost),
+        toggleRow(TRAINER, this.trainer),
       ),
-      ...this.toggles.map(({ row }) => row),
-      el('p', 'note', SCORE_NOTE),
-      el('h2', '', 'You'),
-      this.sensitivity.row,
-      this.fov.row,
-      el('label', 'row toggle', el('span', '', GHOST.label), el('small', '', GHOST.note), this.ghost),
-      el('label', 'row toggle', el('span', '', TRAINER.label), el('small', '', TRAINER.note), this.trainer),
-      el('p', 'note', RESTART_NOTE),
+      el('section', 'settings-group', el('h3', '', SETTINGS_TEXT.keys), el('div', 'key-groups', ...keys.map(keyGroup))),
+      el(
+        'section',
+        'settings-group',
+        el('h3', '', SETTINGS_TEXT.movement),
+        el('p', 'note', SETTINGS_TEXT.movementNote),
+        choices(SETTINGS_TEXT.preset, this.presets.map(({ button: node }) => node), this.custom),
+        this.airAccelerate.row,
+        choices(SETTINGS_TEXT.prestrafe, this.prestrafes.map(({ button: node }) => node)),
+        ...this.toggles.map(({ row }) => row),
+      ),
     );
     this.showMovement(null, movement);
     this.showPersonal(personal);
@@ -131,18 +149,14 @@ export class SettingsPanel {
     this.movement = active;
     this.airAccelerate.show(active.airAccelerate);
     for (const { key, input } of this.toggles) input.checked = active[key];
-    for (const { prestrafe, button } of this.prestrafes) {
-      button.classList.toggle('on', prestrafe === active.prestrafe);
-      button.ariaPressed = `${prestrafe === active.prestrafe}`;
-    }
+    for (const { prestrafe, button: node } of this.prestrafes) node.ariaPressed = `${prestrafe === active.prestrafe}`;
     let known = false;
-    for (const { movement, button } of this.presets) {
+    for (const { movement, button: node } of this.presets) {
       const isOn = sameMovement(movement, override);
       known ||= isOn;
-      button.classList.toggle('on', isOn);
-      button.ariaPressed = `${isOn}`;
+      node.ariaPressed = `${isOn}`;
     }
-    this.custom.classList.toggle('on', !known);
+    this.custom.hidden = known;
   }
 
   showPersonal(personal: PersonalSettings): void {

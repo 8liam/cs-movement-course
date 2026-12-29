@@ -64,7 +64,7 @@ Every run is recorded. After a best run a card tells you what place it would get
 
 On a phone the same address shows the record being played, because playing needs a mouse and a keyboard.
 
-At every stage the game says how far ahead or behind you are, against the run you race, your best one or the record. Press G for the strafe trainer: it shows how good the strafes of each jump were and says what to do better. [Playing](docs/playing.md) says what the numbers mean.
+At every stage the game says how far ahead or behind you are, against the run you race, your best one or the record. Press G for the strafe trainer: it shows the sync of your last jump, and a tip when the jump was bad. [Playing](docs/playing.md) says what that means.
 
 To send a run you need a GitHub account: the form is filled in, and you press "Create". A workflow plays the run again before it gets a place, which proves that the keys lead to the finish, not that a person pressed them. More is in [docs/leaderboard.md](docs/leaderboard.md).
 

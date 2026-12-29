@@ -29,7 +29,7 @@ An address with `#run=` shows that run, also when it is not on the board.
 
 ### Sending a run
 
-After a best run a card stays over the game until the player goes on. It says how much faster the run is and what place it would get. Enter sends it, and so do "Submit best" and "Submit last" in the menu. That opens the form on GitHub with the map and the run filled in, and the player only has to press "Create" there.
+After a best run a card stays over the game until the player goes on. It says how much faster the run is and what place it would get. Enter sends it, and so does "Submit" beside the run in the menu. That opens the form on GitHub with the map and the run filled in, and the player only has to press "Create" there.
 
 GitHub refuses long addresses: on 29 December 2026 it took one of 6,000 characters and answered one of 7,000 with an error. So a run that would make the address longer than 5,000 characters goes through the clipboard, and has to be pasted into the form. A run of more than 65,000 characters does not fit into an issue, and the game says so before it opens anything. By the measurements in [replay-format.md](replay-format.md#how-long-a-link-gets) that is between five and a half and nine and a half minutes of a hand that never rests.
 

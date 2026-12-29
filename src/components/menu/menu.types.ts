@@ -12,8 +12,11 @@ export interface MenuOptions {
   readonly rooms: readonly BuiltRoom[];
   readonly pictureOf: (id: RoomId) => HTMLCanvasElement;
   readonly settingsPanel: HTMLElement;
+  /** What is left to do for a run that was sent. */
+  readonly sentPanel: HTMLElement;
   readonly runPanel: HTMLElement;
   readonly boardPanel: HTMLElement;
+  readonly runOpener: HTMLElement;
   readonly handlers: MenuHandlers;
 }
 

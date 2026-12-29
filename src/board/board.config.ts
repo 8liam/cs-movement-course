@@ -84,6 +84,7 @@ export const CHANGE_TEXT = {
   crowd: (count: number, most: number) => `There are ${count} solids in one place, and ${most} is the most. With more of them it takes too long to check a run.`,
   takenBoard: (id: string) => `This is the same map as ${id} was, down to the last number, and its board belongs to somebody else. A maintainer has to look at this.`,
   brokenBoard: 'The board of this map can not be read, so nobody can say whose it is. A maintainer has to look at it first.',
+  lostBoard: 'Another board of this account can not be read, and the number of this version may depend on it. A maintainer has to take it back from the history first.',
   sameMap: (id: string) => `This is the same map as ${id}, down to the last number, so both would share a board.`,
   more: (count: number) => `And ${count} more.`,
   newMap: 'A new map.',
@@ -106,6 +107,7 @@ export const SYNC_TEXT = {
   taken: (id: string, other: string) => `${id} is the same map as ${other} was, and that board belongs to somebody else. It gets no board until a maintainer writes the new name into it.`,
   copies: (ids: readonly string[], owner: string) => `${ids.join(' and ')} are the same map from different people. The board went to ${owner}. Look at who was first, and write that name into it.`,
   broken: (path: string) => `${path} can not be read. Take it back from the history.`,
+  waits: (id: string, path: string) => `${id} gets its board when ${path} can be read again, because its number may depend on that.`,
   brokenRuns: (id: string) => `The runs of ${id} can not be read, so its board was left alone.`,
   shared: (id: string, other: string) => `${id} is the same map as ${other}, so they share a board.`,
 } as const;

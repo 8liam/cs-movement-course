@@ -3,7 +3,7 @@ import type { Board } from './board-file';
 import { BoardFolder } from './board-folder';
 import { readMapHashes } from './board-maps';
 import { makeBoard } from './make-board';
-import { isSameMap, isSameOwner, nextVersion, numberBoards } from './map-version';
+import { isSameMap, isSameOwner, nameToday, nextVersion, numberBoards } from './map-version';
 
 export interface Sync {
   /** What changed, from the root of the repository. */
@@ -26,14 +26,25 @@ async function hasNoRuns(folder: BoardFolder, hash: string): Promise<boolean> {
  */
 export async function syncBoards(root: string): Promise<Sync> {
   const folder = new BoardFolder(root);
-  const { names, read, notes, problems } = await readMapHashes(root);
+  const { names, read, unread, folders, notes, problems } = await readMapHashes(root);
   const { boards: found, broken } = await folder.boards();
   const accounts = await folder.owners();
   const paths: string[] = [];
   const allNotes = [...notes];
   const allProblems = [...problems];
+  /** What the runs say about the boards that can not be read, and have runs. */
+  const lost = new Map<string, readonly string[]>();
+  for (const hash of broken) {
+    const maps = await folder.namesOnRuns(hash);
+    if (maps.length > 0) lost.set(hash, maps);
+  }
+  const isOneOf = (maps: Iterable<string>, { map }: Board): boolean => [...maps].some((name) => isSameMap(name, map, accounts));
+  const open = new Set(found.flatMap(({ isOpen, map }) => (isOpen ? [map] : [])));
+  /** These have no board under their own name, so theirs can have the name that the folder had before. */
+  const moved = [...unread].filter((name) => !open.has(name));
+  const isUnread = (board: Board): boolean => unread.has(board.map) || (!read.has(board.map) && isOneOf(moved, board));
   /** A map that can not be read may still have its board. One that was read says for itself which it has. */
-  const isKnown = ({ map }: Board): boolean => problems.length === 0 || read.has(map);
+  const isKnown = (board: Board): boolean => !isUnread(board) && (problems.length === 0 || isOneOf([...read, ...unread], board));
 
   const kept: Board[] = [];
   const empty: Board[] = [];
@@ -48,11 +59,17 @@ export async function syncBoards(root: string): Promise<Sync> {
   const add = async (hash: string, ids: readonly string[]): Promise<void> => {
     const runs = await folder.runs(hash);
     // With runs on it a lost board is more than its runs: whose it is, and its number. Those are in the history.
-    if (runs.length > 0 && broken.includes(folder.boardPath(hash))) return;
-    const old = runs[0]?.map;
-    const owner = old === undefined ? ids[0] : ids.find((id) => isSameOwner(old, id, accounts));
+    if (runs.length > 0 && broken.includes(hash)) return;
+    const strangers = (id: string): readonly string[] => runs.flatMap(({ map }) => (isSameOwner(map, id, accounts) ? [] : [map]));
+    const owner = ids.find((id) => strangers(id).length === 0);
     if (owner === undefined) {
-      allProblems.push(...ids.map((id) => SYNC_TEXT.taken(id, old ?? '')));
+      allProblems.push(...ids.map((id) => SYNC_TEXT.taken(id, strangers(id)[0] ?? '')));
+      return;
+    }
+    // A map can have had another name when the runs came in, so this goes by the account.
+    const [lostOne] = [...lost].find(([, maps]) => maps.some((map) => isSameOwner(map, owner, accounts))) ?? [];
+    if (lostOne !== undefined) {
+      allProblems.push(SYNC_TEXT.waits(owner, folder.boardPath(lostOne)));
       return;
     }
     if (!ids.every((id) => isSameOwner(owner, id, accounts))) allProblems.push(SYNC_TEXT.copies(ids, owner));
@@ -64,6 +81,11 @@ export async function syncBoards(root: string): Promise<Sync> {
   };
 
   const keep = (board: Board, ids: readonly string[]): void => {
+    if (board.isOpen && isUnread(board)) {
+      // Its own map may be the same as before. Nobody else gets the board until that can be read.
+      for (const id of ids) if (id !== board.map) allNotes.push(SYNC_TEXT.shared(id, board.map));
+      return;
+    }
     // A board keeps its map while that map is still the same one.
     const owner = ids.includes(board.map) ? board.map : ids.find((id) => isSameOwner(board.map, id, accounts));
     if (owner === undefined) {
@@ -78,15 +100,18 @@ export async function syncBoards(root: string): Promise<Sync> {
     placed.add(board.hash);
   };
 
+  // First those that are there: one can go to another map of the same person, and then the numbers do not count it.
+  const added: (readonly [string, readonly string[]])[] = [];
   for (const [hash, ids] of names) {
     const board = boards.get(hash);
-    if (board !== undefined) keep(board, ids);
-    else {
-      try {
-        await add(hash, ids);
-      } catch {
-        allProblems.push(SYNC_TEXT.brokenRuns(ids.join(', ')));
-      }
+    if (board === undefined) added.push([hash, ids]);
+    else keep(board, ids);
+  }
+  for (const [hash, ids] of added) {
+    try {
+      await add(hash, ids);
+    } catch {
+      allProblems.push(SYNC_TEXT.brokenRuns(ids.join(', ')));
     }
   }
   for (const { hash } of empty) {
@@ -94,11 +119,12 @@ export async function syncBoards(root: string): Promise<Sync> {
     paths.push(await folder.deleteBoard(hash));
   }
   for (const board of boards.values()) {
-    const now = placed.has(board.hash) || !isKnown(board) ? board : { ...board, isOpen: false };
+    const isOpen = board.isOpen && (placed.has(board.hash) || !isKnown(board));
+    const now = { ...board, isOpen, map: placed.has(board.hash) ? board.map : nameToday(board.map, folders, accounts) };
     const was = before.get(board.hash);
     if (was !== undefined && (was.isOpen !== now.isOpen || was.map !== now.map || was.mapVersion !== now.mapVersion)) paths.push(await folder.writeBoard(now));
   }
   paths.push(...healed);
-  allProblems.push(...broken.filter((path) => !healed.has(path)).map((path) => SYNC_TEXT.broken(path)));
+  allProblems.push(...broken.map((hash) => folder.boardPath(hash)).filter((path) => !healed.has(path)).map((path) => SYNC_TEXT.broken(path)));
   return { paths: paths.toSorted(), notes: allNotes, problems: allProblems };
 }

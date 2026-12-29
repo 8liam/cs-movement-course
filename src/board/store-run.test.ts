@@ -374,7 +374,10 @@ describe('making the boards', () => {
     await writeFile(join(repository.root, 'boards', `${HASH}.json`), '{');
     expect(await syncBoards(repository.root)).toEqual({ paths: [], notes: [], problems: [expect.stringContaining(HASH)] });
     const state = await readBoardState(repository.root);
-    expect([...state.broken]).toEqual([HASH]);
+    expect([...state.broken]).toEqual([[HASH, ['mapper/hops']]]);
+    // Also when no map has that board now.
+    await repository.putMap('mapper/hops', { ...HOPS, killY: -500 });
+    expect([...(await readBoardState(repository.root)).broken.keys()]).toEqual([HASH]);
   });
 
   it('gives a board that is gone back to the owner of its runs, and to nobody else', async () => {
@@ -422,6 +425,98 @@ describe('making the boards', () => {
     await repository.putMap('new-name/hops', second);
     await syncBoards(repository.root);
     expect(await folder.board(mapHash(layMap(second)))).toMatchObject({ map: 'new-name/hops', mapVersion: 2, isOpen: true, lists: { '128': { count: 1 } } });
+  });
+
+  it('takes closed boards along to the new folder, so that the old name is free for a stranger', async () => {
+    const second = { ...HOPS, killY: -500 };
+    await folder.writeOwner('mapper', 9);
+    await send(1, 'mapper/hops', await runText(HOPS));
+    await repository.putMap('mapper/hops', second);
+    await syncBoards(repository.root);
+    await rename(join(repository.root, 'maps', 'mapper'), join(repository.root, 'maps', 'new-name'));
+    await folder.writeOwner('new-name', 9);
+    await syncBoards(repository.root);
+    expect(await folder.board(HASH)).toMatchObject({ map: 'new-name/hops', mapVersion: 1, isOpen: false, lists: { '128': { count: 1 } } });
+
+    await folder.writeOwner('mapper', 10);
+    await repository.putMap('mapper/hops', HOPS);
+    expect(await syncBoards(repository.root)).toMatchObject({ paths: [], problems: [expect.stringMatching(/^mapper\/hops is the same map as new-name\/hops was/)] });
+  });
+
+  it('leaves the board of a map that can not be read where it is, also when a copy of that map comes', async () => {
+    await send(1, 'mapper/hops', await runText(HOPS));
+    await repository.putMap('mapper/hops', { ...HOPS, title: '' });
+    await repository.putMap('mapper/copy', HOPS);
+    expect(await syncBoards(repository.root)).toMatchObject({ paths: [], notes: [expect.stringContaining('mapper/copy is the same map as mapper/hops')] });
+    expect(await folder.board(HASH)).toMatchObject({ map: 'mapper/hops', mapVersion: 1, isOpen: true });
+  });
+
+  it('closes the board of a map that was changed and moved while another one can not be read', async () => {
+    const second = { ...HOPS, killY: -500 };
+    await folder.writeOwner('mapper', 9);
+    await send(1, 'mapper/hops', await runText(HOPS));
+    await rename(join(repository.root, 'maps', 'mapper'), join(repository.root, 'maps', 'new-name'));
+    await folder.writeOwner('new-name', 9);
+    await repository.putMap('new-name/hops', second);
+    await repository.putMap('new-name/bad', { ...HOPS, title: '' });
+    await syncBoards(repository.root);
+    expect(await folder.board(HASH)).toMatchObject({ isOpen: false });
+    expect(await folder.board(mapHash(layMap(second)))).toMatchObject({ map: 'new-name/hops', mapVersion: 2, isOpen: true });
+  });
+
+  it('gives no number while a board with runs of that person can not be read, and the right one after that', async () => {
+    const second = { ...HOPS, killY: -500 };
+    const hash = mapHash(layMap(second));
+    await folder.writeOwner('mapper', 9);
+    await folder.writeOwner('other', 10);
+    await send(1, 'mapper/hops', await runText(HOPS));
+    const file = join(repository.root, 'boards', `${HASH}.json`);
+    const text = await readFile(file, 'utf8');
+    await writeFile(file, '{');
+    await repository.putMap('mapper/hops', second);
+    await repository.putMap('other/map', { ...HOPS, killY: -600 });
+    expect(await syncBoards(repository.root)).toMatchObject({
+      paths: [`boards/${mapHash(layMap({ ...HOPS, killY: -600 }))}.json`],
+      problems: [expect.stringContaining(`mapper/hops gets its board when boards/${HASH}.json can be read again`), expect.stringContaining(`${HASH}.json can not be read`)],
+    });
+    expect(await folder.board(hash)).toBeNull();
+    await writeFile(file, text);
+    expect(await syncBoards(repository.root)).toMatchObject({ problems: [] });
+    expect(await folder.board(hash)).toMatchObject({ mapVersion: 2, isOpen: true });
+    expect(await folder.board(HASH)).toMatchObject({ mapVersion: 1, isOpen: false, lists: { '128': { count: 1 } } });
+  });
+
+  it('gives another number to a closed board when the open one has it too', async () => {
+    const second = { ...HOPS, killY: -500 };
+    await send(1, 'mapper/hops', await runText(HOPS));
+    await repository.putMap('mapper/hops', second);
+    await syncBoards(repository.root);
+    await folder.writeBoard({ ...(await boardOf(HASH)), mapVersion: 2 });
+    await syncBoards(repository.root);
+    expect([(await boardOf(HASH)).mapVersion, (await boardOf(mapHash(layMap(second)))).mapVersion]).toEqual([3, 2]);
+    expect(await syncBoards(repository.root)).toMatchObject({ paths: [] });
+  });
+
+  it('looks at all runs of a lost board to say whose it is', async () => {
+    await folder.writeOwner('mapper', 9);
+    await folder.writeOwner('thief', 10);
+    await send(1, 'mapper/hops', await runText(HOPS));
+    const [run] = await folder.runs(HASH);
+    if (run === undefined) throw new Error('There is no run.');
+    // From before maps had owners, and the first one that is found.
+    await folder.writeRun({ ...run, map: 'hops', print: 'a'.repeat(64) });
+    await folder.writeRun({ ...run, user: { id: 2, login: 'b' }, print: 'b'.repeat(64) });
+    await folder.deleteBoard(HASH);
+    await repository.putMap('mapper/hops', { ...HOPS, killY: -500 });
+    await repository.putMap('thief/hops', HOPS);
+    expect(await syncBoards(repository.root)).toMatchObject({ problems: [expect.stringMatching(/^thief\/hops is the same map as mapper\/hops was/)] });
+    expect(await folder.board(HASH)).toBeNull();
+  });
+
+  it('stops at a broken file of an owner, and says which', async () => {
+    await folder.writeOwner('mapper', 9);
+    await writeFile(join(repository.root, 'owners', 'mapper.json'), '{');
+    await expect(syncBoards(repository.root)).rejects.toThrow(/owners\/mapper\.json can not be read/);
   });
 
   it('settles at once when a map is in the old and in the new folder of a person', async () => {

@@ -58,7 +58,8 @@ function mapOf(path: string): BoardMap | null {
   return folder === MAPS_FOLDER && ownerOf(owner) === owner && id !== null && deeper.length === 0 ? { owner, id } : null;
 }
 
-async function checkFile({ path, kind, mode, size, read }: FileChange, names: Map<string, string>, { boards, broken, owners }: BoardState, author: string): Promise<FileReport> {
+async function checkFile({ path, kind, mode, size, read }: FileChange, names: Map<string, string>, state: BoardState, author: string): Promise<FileReport> {
+  const { boards, broken, owners } = state;
   const map = mapOf(path);
   if (map === null) return report(path, [CHANGE_TEXT.notMap(author)]);
   if (map.owner !== author) return report(path, [CHANGE_TEXT.otherOwner(author)]);
@@ -82,22 +83,28 @@ async function checkFile({ path, kind, mode, size, read }: FileChange, names: Ma
   // The board of a map that is gone or was changed may be closed, but it has runs on it.
   const before = boards.find((board) => board.hash === hash)?.map;
   if (before !== undefined && !isSameOwner(before, id, owners)) return report(path, [CHANGE_TEXT.takenBoard(before)]);
+  if (before === undefined && [...broken.values()].flat().some((lost) => isSameOwner(lost, id, owners))) return report(path, [CHANGE_TEXT.lostBoard]);
   names.set(hash, id);
-  return report(path, [], [...versionNotes(boards, owners, id, hash, kind === 'added'), ...reading.warnings.map(({ message }) => message)]);
+  return report(path, [], [...versionNotes(state, id, hash, kind === 'added'), ...reading.warnings.map(({ message }) => message)]);
 }
 
 /** What a change does to the board of a map that is here already. */
-function versionNotes(boards: readonly Board[], owners: Accounts, map: string, hash: string, isNew: boolean): readonly string[] {
+function versionNotes({ boards: all, owners, maps }: BoardState, map: string, hash: string, isNew: boolean): readonly string[] {
+  // A board that another map of the same person has too goes to that one, with its runs and its number.
+  const goes = (board: Board): boolean => board.map === map && (maps.get(board.hash) ?? []).some((name) => name !== map && isSameOwner(name, map, owners));
+  const boards = all.filter((board) => board.hash === hash || !goes(board));
   // Such a board can have another name, but not another owner: that was looked at before.
   const then = boards.find((board) => board.hash === hash);
-  if (isNew && then === undefined) return [CHANGE_TEXT.newMap];
   const now = boards.find((board) => board.isOpen && isSameMap(board.map, map, owners));
   if (now !== undefined && now === then) return [CHANGE_TEXT.sameBoard];
   // Those without a number and without a run are gone by the time that the others get theirs.
   const counted = numberBoards(boards.filter((board) => board.mapVersion !== undefined || runsOn(board) > 0), owners);
-  const left = now === undefined ? 0 : runsOn(now);
+  const version = nextVersion(counted, map, owners);
+  // A map can be new and still have versions: it was taken away before, or its owner had another name.
+  if (isNew && then === undefined && version === 1) return [CHANGE_TEXT.newMap];
+  const left = isNew || now === undefined ? 0 : runsOn(now);
   return [
-    then === undefined ? CHANGE_TEXT.newVersion(nextVersion(counted, map, owners)) : CHANGE_TEXT.oldVersion(runsOn(then)),
+    then === undefined ? CHANGE_TEXT.newVersion(version) : CHANGE_TEXT.oldVersion(runsOn(then)),
     ...(left === 0 ? [] : [CHANGE_TEXT.leftBehind(left)]),
   ];
 }
@@ -108,16 +115,16 @@ function notTheirs(folder: string, id: number, { boards, owners, maps }: BoardSt
   if (owner !== undefined) return owner === id ? null : CHANGE_TEXT.otherAccount(folder);
   const [before] = [...owners].find(([, account]) => account === id) ?? [];
   if (before !== undefined) return CHANGE_TEXT.newName(before, folder);
-  // There are maps, and nobody has written down whose they are. A name alone does not prove it.
-  const names = [...[...maps.values()].flat(), ...boards.filter(({ isOpen }) => isOpen).map(({ map }) => map)];
+  // There are maps or boards, and nobody has written down whose they are. A name alone does not prove it.
+  const names = [...[...maps.values()].flat(), ...boards.map(({ map }) => map)];
   return names.some((name) => readName(name)?.owner === folder) ? CHANGE_TEXT.noAccount(folder) : null;
 }
 
 /** What is on the branch that a pull request goes to. */
 export interface BoardState {
   readonly boards: readonly Board[];
-  /** The hashes of the boards that can not be read. */
-  readonly broken: ReadonlySet<string>;
+  /** The hashes of the boards that can not be read, each with the names of the maps on its runs. */
+  readonly broken: ReadonlyMap<string, readonly string[]>;
   readonly owners: Accounts;
   /** The names of the maps, for each hash. They count before their boards are made. */
   readonly maps: ReadonlyMap<string, readonly string[]>;
@@ -125,8 +132,11 @@ export interface BoardState {
 
 export async function readBoardState(root: string): Promise<BoardState> {
   const folder = new BoardFolder(root);
-  const [{ boards, broken }, { names: maps }] = [await folder.boards(), await readMapHashes(root)];
-  return { boards, broken: new Set([...maps.keys()].filter((hash) => broken.includes(folder.boardPath(hash)))), owners: await folder.owners(), maps };
+  const { boards, broken } = await folder.boards();
+  const { names: maps } = await readMapHashes(root);
+  const lost = new Map<string, readonly string[]>();
+  for (const hash of broken) lost.set(hash, await folder.namesOnRuns(hash));
+  return { boards, broken: lost, owners: await folder.owners(), maps };
 }
 
 /** Says whether a pull request brings maps of its author and nothing else. */

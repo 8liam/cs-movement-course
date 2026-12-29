@@ -13,11 +13,16 @@ const HOPS = emptyMap('bhop');
 const STEPS = emptyMap('kz');
 const BOARDS = [makeBoard('mapper/hops', 1, mapHash(layMap(HOPS)), [])];
 const AUTHOR = { id: 42, login: 'Mapper' };
-const STATE: BoardState = { boards: BOARDS, broken: new Set(), owners: new Map([['mapper', 42]]), maps: new Map([[mapHash(layMap(HOPS)), ['mapper/hops']]]) };
+const STATE: BoardState = { boards: BOARDS, broken: new Map(), owners: new Map([['mapper', 42]]), maps: new Map([[mapHash(layMap(HOPS)), ['mapper/hops']]]) };
 
 function change(path: string, content: string | Uint8Array = writeMap(STEPS), more: Partial<FileChange> = {}): FileChange {
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
   return { path, kind: 'added', mode: '100644', size: bytes.length, read: () => Promise.resolve(bytes), ...more };
+}
+
+/** One more board can not be read, and the runs on it are from this map. */
+function lost(name: string): BoardState {
+  return { ...STATE, broken: new Map([['b'.repeat(64), [name]]]), owners: new Map([['mapper', 42], ['before', 42], ['other', 10]]) };
 }
 
 function steps(folder: string): FileChange[] {
@@ -74,9 +79,36 @@ describe('a pull request', () => {
 
   it('can not bring a map whose board can not be read', async () => {
     const hash = mapHash(layMap(STEPS));
-    const report = await checkChange([change('maps/mapper/steps.json')], AUTHOR, { ...STATE, broken: new Set([hash]) });
+    const report = await checkChange([change('maps/mapper/steps.json')], AUTHOR, { ...STATE, broken: new Map([[hash, []]]) });
     expect(report.ok).toBe(false);
     expect(changeText(report)).toContain('nobody can say whose it is');
+  });
+
+  it('waits while another board with runs of the same person can not be read', async () => {
+    for (const name of ['mapper/hops', 'mapper/other', 'before/hops']) {
+      expect(changeText(await checkChange([change('maps/mapper/steps.json')], AUTHOR, lost(name)))).toContain('Another board of this account can not be read');
+    }
+    expect(await checkChange([change('maps/mapper/steps.json')], AUTHOR, lost('other/hops'))).toMatchObject({ ok: true });
+    // One that has a board needs no number.
+    expect(await checkChange([change('maps/mapper/hops.json', writeMap(HOPS), { kind: 'changed' })], AUTHOR, lost('mapper/hops'))).toMatchObject({ ok: true });
+  });
+
+  it('counts on when a map comes back that was taken away', async () => {
+    const [first] = BOARDS;
+    if (first === undefined) throw new Error('There is no board.');
+    const gone = { ...STATE, boards: [{ ...first, isOpen: false }], maps: new Map() };
+    expect(changeText(await checkChange([change('maps/mapper/hops.json')], AUTHOR, gone))).toContain('version 2 of the map');
+  });
+
+  it('counts no board that goes to a copy of the map', async () => {
+    const both = { ...STATE, maps: new Map([[mapHash(layMap(HOPS)), ['mapper/copy', 'mapper/hops']]]) };
+    expect(changeText(await checkChange([change('maps/mapper/hops.json', writeMap(STEPS), { kind: 'changed' })], AUTHOR, both))).toContain('version 1 of the map');
+  });
+
+  it('turns a stranger away while there are boards under a name that nobody is written down for', async () => {
+    const closed = BOARDS.map((board) => ({ ...board, isOpen: false }));
+    const report = await checkChange([change('maps/mapper/steps.json')], { id: 77, login: 'mapper' }, { ...STATE, boards: closed, maps: new Map(), owners: new Map() });
+    expect(changeText(report)).toContain('Nobody has written down yet');
   });
 
   it('counts no old board that has neither a number nor a run', async () => {

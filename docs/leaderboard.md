@@ -56,7 +56,9 @@ A map can be changed as often as its maker likes. It keeps its name, and the ver
 - A new version is any change that gives the map another [hash](map-format.md#the-hash), such as a wall that moved by one unit. It starts with an empty board. The runs from before do not count on it, because the same keys may lead somewhere else now.
 - A new title, the text of a sign or another colour is no new version. The board stays as it is.
 - Only the board of the newest version is open. An older board that has a run on it stays as a file, with `"isOpen": false`, and so do its runs. An older board that nobody has a run on is deleted, so trying things out leaves nothing behind.
-- Putting an older version back opens its board again, with its number and its runs.
+- Putting an older version back opens its board again, with its number and its runs. When nobody had a run on it, there is no such board any more, and it counts as a new version.
+- A folder with another name does not start the numbers again, as long as it belongs to the same account.
+- A board that can not be read is made again when nobody has a run on it. One with runs is left to a maintainer, because its number and its owner are only in that file: take it back from the history.
 - An update of the game that changes the physics or the rules is a new version of every map too.
 
 The check of a pull request says which version it makes, and how many runs stop counting with it. The number is `mapVersion` in the file of the board. Boards made before 0.4.0 of this package get theirs the next time that "Boards" runs. The game has no list of the old versions yet. A site that still has an old version of the map shows its board if there is one, and can not submit to it.
@@ -114,7 +116,7 @@ Then a second job stores it, looks at 4 to 6 once more, and closes the issue. Ev
 - **A map that somebody else made.** The check knows who sends a map, and whether the same one is there already. It can not know who made it, and a copy with one block moved is another map. Look at it before you merge.
 - **A map that changes at that moment.** A run that was judged just before its map was changed goes to the board of the version it was made in, if that board is still open. It is closed right after, with the run on it.
 - **A map that is slow.** The time for a tick grows with the square of the solids in one place. The check takes at most 1,000 of them. With 961 the longest run took about 22 seconds on a laptop, and the maps in `fixtures/maps` have 30 or fewer. A map that a maintainer merges in spite of the check can still use up the 2 minutes, and then the issue stays open.
-- **An old green mark.** The check looks at a pull request when it changes, and not again when `main` does. Of two pull requests with the same map, both can be green. When both are merged, "Boards" says so and fails.
+- **An old green mark.** The check looks at what `main` would be after the merge, but only when a pull request changes, and not again when `main` does. Of two pull requests with the same map, both can be green. When both are merged before "Boards" runs, it says so and fails. If it ran in between, the second map shares the board of the first.
 
 ## Updating the game
 

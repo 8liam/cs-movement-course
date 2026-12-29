@@ -33,6 +33,8 @@ export interface SessionOptions {
   readonly store: MapStore;
   readonly extensions: EditorExtensions;
   readonly loadChecker: LoadChecker | null;
+  /** Where maps are published, or null for nowhere. */
+  readonly repository: string | null;
   readonly onOpen?: (id: string | null) => void;
 }
 
@@ -42,6 +44,7 @@ export class Session {
   private readonly store: MapStore;
   private readonly extensions: EditorExtensions;
   private readonly onOpen: (id: string | null) => void;
+  private readonly repository: string | null;
   private readonly drafts = new Drafts();
   private readonly shelf: MapShelf;
   private readonly runs = new EditorRuns();
@@ -55,10 +58,11 @@ export class Session {
   private isDisposed = false;
   workspace: Workspace | null = null;
 
-  constructor({ root, store, extensions, loadChecker, onOpen = () => undefined }: SessionOptions) {
+  constructor({ root, store, extensions, loadChecker, repository, onOpen = () => undefined }: SessionOptions) {
     this.root = root;
     this.store = store;
     this.extensions = extensions;
+    this.repository = repository;
     this.onOpen = onOpen;
     this.around = { loadChecker, runs: this.runs, memory: new Map(), threads: threadsFor(navigator.hardwareConcurrency) };
     this.shelf = new MapShelf(store);
@@ -168,8 +172,8 @@ export class Session {
   private showMap(file: StoredMap, map: MapFile, draft: MapFile | null): void {
     this.clear();
     if (this.isDisposed) return;
-    const { root, store, drafts, extensions, around, runs } = this;
-    const workspace = new Workspace({ root, store, maps: this.desk, drafts, file, map, draft: draft === map ? { ...map } : draft, extensions, around, runs });
+    const { root, store, drafts, extensions, around, runs, repository } = this;
+    const workspace = new Workspace({ root, store, maps: this.desk, drafts, file, map, draft: draft === map ? { ...map } : draft, extensions, around, runs, repository });
     this.workspace = workspace;
     this.close = () => workspace.dispose();
     this.onOpen(file.id);

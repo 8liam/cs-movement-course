@@ -9,7 +9,7 @@ import { isOnCanvas, nameSpot } from '../lib/editor-view/base-layers';
 import { boxOfStuck, stuckPlaces } from '../lib/editor-view/stuck-layer';
 import { STUCK_PITCH } from '../lib/editor-view/stuck-layer.config';
 import { ZONE_TOOL } from '../lib/editor-view/view.config';
-import { CHECK_PANEL } from './editor.config';
+import { CHECK_PANEL, WARNINGS_PANEL } from './editor.config';
 import type { PanelSource, Workbench } from './extensions.types';
 
 /** Selects a thing and turns the camera to it. */
@@ -31,12 +31,12 @@ const mapList: PanelSource = {
 };
 
 const warningList: PanelSource = {
-  id: 'warnings',
+  id: WARNINGS_PANEL,
   place: 'top',
   make: (bench) => {
     const { context } = bench;
     const list = new WarningList(bench.editor, { onLook: lookAt(bench), onDraw: (zone) => context.useTool(ZONE_TOOL + zone), onFound: context.redraw });
-    return { root: list.root, dispose: () => list.dispose() };
+    return { root: list.root, open: () => list.open(), dispose: () => list.dispose() };
   },
 };
 

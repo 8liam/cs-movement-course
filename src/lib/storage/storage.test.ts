@@ -6,6 +6,7 @@ describe('parseSaved', () => {
     const saved = {
       personal: { sensitivity: 2.2, fov: 100, ghost: false, trainer: true },
       person: 42,
+      login: 'some-one',
       pro: { bhop: 11.5, kz: 31 },
       tp: { kz: 28.5 },
       best: { surf: 9 },
@@ -30,6 +31,7 @@ describe('parseSaved', () => {
     expect(parseSaved(JSON.stringify({ personal, best: { kz: 31 } }))).toEqual({
       personal,
       person: null,
+      login: null,
       pro: {},
       tp: {},
       best: { kz: 31 },
@@ -43,6 +45,7 @@ describe('parseSaved', () => {
     expect(parseSaved(raw)).toEqual({
       personal: { ...defaultSaved().personal, fov: 100 },
       person: null,
+      login: null,
       pro: {},
       tp: {},
       best: { bhop: 9.9 },

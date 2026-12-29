@@ -10,6 +10,8 @@ export interface TopBarOptions {
   readonly tools: ToolBox;
   /** Does a command, by its id. */
   readonly run: (command: string) => void;
+  /** Is there a repository for maps? Without one there is no button for it. */
+  readonly canPublish: boolean;
   readonly onTool: (id: string) => void;
   /** The state of saving was clicked. */
   readonly onSaveState: () => void;
@@ -40,7 +42,7 @@ export class TopBar {
   private readonly zones: HTMLButtonElement;
   private readonly tools: ReadonlyMap<string, HTMLButtonElement>;
 
-  constructor({ id, tools, run, onTool, onSaveState }: TopBarOptions) {
+  constructor({ id, tools, run, canPublish, onTool, onSaveState }: TopBarOptions) {
     this.undo = button('ed-button', TOP_TEXT.undo, () => run('undo'));
     this.redo = button('ed-button', TOP_TEXT.redo, () => run('redo'));
     this.save = button('ed-button ed-save', '', onSaveState);
@@ -50,6 +52,8 @@ export class TopBar {
     play.title = TOP_TEXT.playNote;
     const playHere = button('ed-button', TOP_TEXT.playHere, () => run('play-here'));
     playHere.title = TOP_TEXT.playHereNote;
+    const publish = button('ed-button', TOP_TEXT.publish, () => run('publish'));
+    publish.title = TOP_TEXT.publishNote;
     this.zones = button('ed-button', TOP_TEXT.zones, () => run('zones'));
     this.zones.title = TOP_TEXT.zonesNote;
     this.root = el(
@@ -64,6 +68,7 @@ export class TopBar {
       el('span', 'ed-space'),
       this.save,
       button('ed-button', TOP_TEXT.help, () => run('help')),
+      ...(canPublish ? [publish] : []),
       playHere,
       play,
     );

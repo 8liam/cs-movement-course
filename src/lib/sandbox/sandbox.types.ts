@@ -1,5 +1,6 @@
 import type { Point } from '../geometry/geometry.types';
 import type { BuiltRoom } from '../map/map.types';
+import type { Footing } from '../movers/movers';
 import type { RoomId } from '../room/room.types';
 
 /**
@@ -36,6 +37,8 @@ export interface Checkpoint {
   readonly ducked: boolean;
   /** Set inside the start zone, so it belongs to the run that starts there. */
   readonly inStart: boolean;
+  /** On a platform it goes where that goes. */
+  readonly footing: Footing | null;
 }
 
 /** The last completed jump. Updated in place. */

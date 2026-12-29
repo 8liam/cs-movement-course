@@ -21,7 +21,7 @@ You need Node 22.18 or newer. Clone the repository and type `npm install`. `npm 
 | `npm run build` | The package, in `dist/`. `npm install` does this too |
 | `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, saves a map, and checks three maps with the command and in the page. Takes about 20 seconds |
 | `npm run e2e:editor` | Uses the editor with mouse and keyboard in three browsers, down to a checked map. Takes about a minute and a half. `-- --part maps` or `-- --part checks` does one half |
-| `npm run e2e:check` | Searches runs through six fixture maps with real threads. Takes less than a minute, and more with `-- --maps all --hard` |
+| `npm run e2e:check` | Searches runs through seven fixture maps with real threads. Takes less than a minute, and more with `-- --maps all --hard` |
 | `npm run e2e:board` | Builds a site with a leaderboard, and watches, races, plays and submits a run in Chromium. GitHub is never asked. Takes about 20 seconds |
 | `npm run e2e:viewer` | Opens a site on a phone in Chromium and WebKit: watches the record, pulls the bar, turns the phone, and does without a record and a network. Takes about 20 seconds. `-- webkit` runs only that one |
 | `npm run pictures -- fixtures/maps pictures` | Draws a JPEG of each map in the first folder for cards and shared links, into the second one. `PICTURE_BROWSER=chrome` takes the Chrome that is installed |

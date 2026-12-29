@@ -4,6 +4,7 @@ export const CHECKPOINT_TEXT = {
   restart: { key: 'R', does: 'Restart' },
   needsGround: 'Stand on the ground first',
   needsCheckpoint: 'No checkpoint yet',
+  blocked: 'A platform is in the way',
 } as const;
 
 /** How long a row stays lit after it was used. */

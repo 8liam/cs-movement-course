@@ -1,3 +1,4 @@
+import { canMeasure } from '../../../check/can-measure';
 import type { CheckProgress, StageMeasure } from '../../../check/check.types';
 import { isNotJoined } from '../../../check/not-joined';
 import { THING_NAMES } from '../../../lib/editor/editor.config';
@@ -62,7 +63,7 @@ function openBlock({ map, open, player }: CheckView, isFree: boolean): readonly 
     if (stagesOf(map).length === 0) return isSomewhere ? [block(null, [CHECK_TEXT.stuckInMap], [look])] : [];
     return [block(null, [CHECK_TEXT.stuck(name)], isSomewhere ? [look] : [])];
   });
-  return [block(CHECK_TEXT.short.open, [CHECK_TEXT.gaveUp(spent)]), ...places, block(null, [CHECK_TEXT.note], [...longer, press('play', CHECK_TEXT.tryIt)])];
+  return [block(CHECK_TEXT.short.open, [CHECK_TEXT.gaveUp(spent), ...(canMeasure(map) ? [] : [CHECK_TEXT.platforms])]), ...places, block(null, [CHECK_TEXT.note], [...longer, press('play', CHECK_TEXT.tryIt)])];
 }
 
 /** Who finished it, and how to see that. */
@@ -78,6 +79,7 @@ function hardnessBlock({ map, player, bot, measures, canSearch }: CheckView, isF
   if (measures !== null) {
     return [block(CHECK_TEXT.hardness, [CHECK_TEXT.rough], isFree ? [press('measure', CHECK_TEXT.measureAgain)] : [], measures.map((measure) => measureLine(map, measure)))];
   }
+  if ((player ?? bot) !== null && canSearch && !canMeasure(map)) return [block(null, [CHECK_TEXT.platformsNotMeasured])];
   return (player ?? bot) !== null && canSearch && isFree ? [block(null, [CHECK_TEXT.howHardNote], [press('measure', CHECK_TEXT.howHard)])] : [];
 }
 

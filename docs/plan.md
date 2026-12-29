@@ -73,6 +73,16 @@ Text in an issue or pull request comes from strangers. It never becomes part of 
 - **The check, 28 December 2026.** It proved all 12 fixture maps, 10 of them with each of three seeds, and the three rooms for beginners in about a second. The numbers are in [check.md](check.md#what-was-measured).
 - **Moments that did not repeat.** `possible` warned of them in three rooms. A plan kept the planned length of a move that was refused, so it was cut at the wrong tick. The fix is in [a pull request](https://github.com/8liam/possible/pull/3). The check in this package has a search of its own and does not use `possible`.
 
+## Things that move
+
+Platforms and boosters came with 0.6.0. The rules are in [map-format.md](map-format.md#platforms). This is why they are so:
+
+- **Where a platform is follows from the ticks since the spawn.** No state means nothing to record, nothing for the bot to copy, and no way for a replay to go another way than the run. The price is that a teleport does not bring back the moment.
+- **A jump takes the speed of the platform along.** Counter-Strike players know it so from trains and lifts, and it is what makes jumping from one platform to the next worth learning.
+- **A push gives no speed.** Else a platform against a wall would be a cannon, and the best way through a map would be to stand in the wrong place.
+- **A booster fills up and never adds.** Boosters in game servers often add speed in each tick, so what they do depends on how long somebody touches them, and on the tick rate. Here it is one number that a map maker can rely on.
+- **A platform is one box on one straight line.** Turning ones, ways with corners, and doors that open for a touch were left out. The last would need state in every copy of a player.
+
 ## Build order
 
 Each step ends with something that can be checked.

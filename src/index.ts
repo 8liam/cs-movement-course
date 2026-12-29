@@ -49,6 +49,8 @@ export { tickRateOf } from './lib/room/tick-rate';
 export { buildShell } from './lib/room/room-shell';
 export type { ShellOptions } from './lib/room/room-shell';
 export type {
+  BuiltBooster,
+  BuiltPlatform,
   BuiltSolid,
   BuiltVolume,
   Label,

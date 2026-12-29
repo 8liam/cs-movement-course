@@ -5,7 +5,7 @@ import { turnPoint } from '../geometry/turn';
 import { cross, dot, subtract } from '../geometry/vector';
 import { mapWith } from '../testing/map-files';
 import { layMap, partBounds } from './lay-map';
-import { countSolids, layPart, rampRidge } from './lay-part';
+import { countSolids, layPart, pushOf, rampRidge } from './lay-part';
 import type { MapPart, RampPart, Rise } from './map-file.types';
 
 const BOX = { min: [0, 0, 0], max: [100, 50, 200] } as const;
@@ -25,8 +25,8 @@ function volumeOf({ faces }: Convex): number {
 }
 
 function solidsOf(part: MapPart): readonly Convex[] {
-  const { solids, ladders, water } = layPart(part);
-  return [...solids, ...ladders, ...water];
+  const { solids, ladders, water, platforms, boosters } = layPart(part);
+  return [...solids, ...ladders, ...water, ...platforms, ...boosters];
 }
 
 function volume(part: MapPart): number {
@@ -70,6 +70,9 @@ const PARTS: readonly (readonly [name: string, part: MapPart, volume: number, bo
   ['window without a sill', { id: 'part', type: 'window', min: [0, 0, 0], max: [10, 80, 100], hole: { min: [20, 0], max: [60, 50] } }, 80_000 - 20_000, { min: [0, 0, 0], max: [10, 80, 100] }, 3],
   ['ladder', { id: 'part', type: 'ladder', ...BOX }, 1_000_000, BOX, 0],
   ['water', { id: 'part', type: 'water', ...BOX }, 1_000_000, BOX, 0],
+  ['booster', { id: 'part', type: 'booster', ...BOX, speed: 500 }, 1_000_000, BOX, 0],
+  // It is a solid as well, and its bounds hold all of its way. This one goes nowhere.
+  ['platform', { id: 'part', type: 'platform', ...BOX, travel: [0, 0, 0], seconds: 1 }, 1_000_000, BOX, 1],
   // A triangle 240 wide and 250 high, the same all along.
   ['ramp', RAMP, 0.5 * 240 * 250 * 1000, { min: [-30, -430, -970], max: [210, 20, 30] }, 1],
 ];
@@ -81,7 +84,8 @@ describe.each(PARTS)('a %s', (_name, part, size, bounds, solids) => {
   });
 
   it('is made of as many solids as were counted', () => {
-    expect(layPart(part).solids.length).toBe(solids);
+    const laid = layPart(part);
+    expect(laid.solids.length + laid.platforms.length).toBe(solids);
     expect(countSolids(part)).toBe(solids);
   });
 
@@ -96,9 +100,10 @@ describe.each(PARTS)('a %s', (_name, part, size, bounds, solids) => {
 
   it('is told which part it came from, and is the same in a map', () => {
     const laid = layPart(part);
-    for (const { partId } of [...laid.solids, ...laid.ladders, ...laid.water]) expect(partId).toBe('part');
+    for (const { partId } of [...laid.solids, ...laid.ladders, ...laid.water, ...laid.platforms, ...laid.boosters]) expect(partId).toBe('part');
     const room = layMap(mapWith({ parts: [part] }));
-    expect({ solids: ofPart(room.solids), ladders: ofPart(room.ladders), water: ofPart(room.water) }).toEqual(laid);
+    const { solids: others, ladders, water, platforms, boosters } = room;
+    expect({ solids: ofPart(others), ladders: ofPart(ladders), water: ofPart(water), platforms: ofPart(platforms), boosters: ofPart(boosters) }).toEqual(laid);
   });
 });
 
@@ -128,6 +133,20 @@ describe('which way things go', () => {
     const column = { id: 'part', type: 'column', at: [0, 0, 0], radius: 32, height: 10, sides: 6 } as const;
     expect(holds(column, [0, 5, -30])).toBe(false);
     expect(holds({ ...column, yaw: 30 }, [0, 5, -30])).toBe(true);
+  });
+});
+
+describe('platforms and boosters', () => {
+  it('reach as far as the way of a platform goes, which no yaw turns', () => {
+    const lift = { id: 'part', type: 'platform', ...BOX, travel: [-300, 40, 0], seconds: 2 } as const;
+    expect(boundsOf(lift)).toEqual({ min: [-300, 0, 0], max: [100, 90, 200] });
+    expect(boundsOf({ ...lift, yaw: 180 })).toEqual({ min: [-300, 0, 0], max: [100, 90, 200] });
+  });
+
+  it('push the way they look: ahead at first, then to the left and up', () => {
+    const pushes = [{}, { yaw: 90 }, { yaw: 180 }, { pitch: 90 }, { yaw: 90, pitch: -90 }, { pitch: 30 }].map(pushOf);
+    const wanted: readonly Point[] = [[0, 0, -1], [-1, 0, 0], [0, 0, 1], [0, 1, 0], [0, -1, 0], [0, 0.5, -Math.sqrt(0.75)]];
+    for (const [index, push] of pushes.entries()) for (const axis of [0, 1, 2] as const) expect(push[axis]).toBeCloseTo(wanted[index]?.[axis] ?? NaN, 12);
   });
 });
 

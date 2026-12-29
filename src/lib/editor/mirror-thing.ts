@@ -45,11 +45,14 @@ function mirrorPart(part: MapPart, axis: MirrorAxis, at: number): MapPart {
       } as const;
       return withYaw(mirrored, mirrorLook(part.yaw ?? 0, axis));
     }
+    case 'booster':
+      return withYaw({ ...part, ...mirrorBox(part, axis, at) }, mirrorLook(part.yaw ?? 0, axis));
     case 'hull':
       return withYaw({ ...part, points: part.points.map((point) => mirrorPoint(point, axis, at)) }, plainYaw(-(part.yaw ?? 0)));
     default: {
       const box = withYaw({ ...part, ...mirrorBox(part, axis, at) }, plainYaw(-(part.yaw ?? 0)));
       if (box.type === 'wedge' || box.type === 'stairs') return { ...box, rise: FLIPPED[axis][box.rise] };
+      if (box.type === 'platform') return { ...box, travel: mirrorPoint(box.travel, axis, 0) };
       if (box.type !== 'window') return box;
       const { isAlongX, size: [width] } = wallSize(box);
       return isAlongX === (axis === 0) ? { ...box, hole: flipHole(box.hole, width) } : box;

@@ -1,4 +1,5 @@
 import { writeMap } from '../lib/map-file/write-map';
+import { canMeasure } from './can-measure';
 import type { CheckAnswer, CheckOptions, CheckRequest, Checker, StageMeasure } from './check.types';
 import { CHECK_TEXT } from './check.config';
 import { Hunt, range } from './hunt';
@@ -36,7 +37,7 @@ async function answer(pool: Pool, request: CheckRequest, tell: NonNullable<Check
   tell({ kind: 'proven', proof });
 
   const measures: StageMeasure[] = [];
-  for (const [stage, way] of isMeasured ? found.entries() : []) {
+  for (const [stage, way] of isMeasured && canMeasure(request.map) ? found.entries() : []) {
     tell({ kind: 'measuring', stage, stages });
     // One stage has all threads.
     // oxlint-disable-next-line no-await-in-loop

@@ -1,21 +1,25 @@
 import { courseRooms } from '../src/lib/hub/course-rooms';
+import { layPart } from '../src/lib/map-file/lay-part';
 import { buildMap, buildRoom } from '../src/lib/map/map';
 import { startView } from '../src/lib/game/aim-view';
 import { Stage } from '../src/lib/render/stage';
 import type { StageMemory } from '../src/lib/render/stage.types';
 import type { RoomDefinition } from '../src/lib/room/room.types';
 import { Sandbox } from '../src/lib/sandbox/sandbox';
+import { booster, platform } from '../src/lib/testing/mover-rooms';
 import { LEAK_CHECK } from './playground.config';
 import { LEDGES_ROOM } from './rooms/ledges/ledges.room';
 import { SAMPLE_ROOM } from './rooms/sample/sample.room';
 
-/** The sample with one more block, a bit further on each time, as if someone dragged it. */
+/** The sample with one more block, a platform and a booster, a bit further on each time, as if someone dragged it. */
 function dragged(step: number): RoomDefinition {
   return {
     ...SAMPLE_ROOM,
     build: (builder) => {
       SAMPLE_ROOM.build(builder);
       builder.box([200, 0, -200 - step], [264, 64, -136 - step]);
+      builder.add(layPart(platform({ travel: [0, 128 + step, 0] })));
+      builder.add(layPart(booster({ min: [100, 0, -200 - step], max: [164, 64, -136 - step] })));
       builder.floorText(`${step}`, { at: [232, 64, -168 - step] });
     },
   };

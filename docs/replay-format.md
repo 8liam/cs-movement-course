@@ -11,6 +11,7 @@ It proves that the inputs lead to the finish by the rules, and how many ticks it
 - `unit` comes from the sensitivity when the run starts. Changing the sensitivity or the movement settings puts the player back on the spawn.
 - The game and a replay go through the same code for a tick (`RunDriver`), in the same order: the turn, the checkpoint, the teleport, then the physics with the keys. So in the game a checkpoint or teleport waits for the next tick, and each tick takes one command. Two presses take two ticks, in their order.
 - Being put on the spawn leaves nothing behind of what came before. A jump key that is still held counts as pressed again.
+- Moving platforms have no line in a replay. Where they are follows from the ticks since the player was put on the spawn, and from nothing else, and a recording begins there. How they and the boosters move a player has a number too, `MOVERS_VERSION` in `src/lib/movers/movers.config.ts`. It is in the hash of the maps that have any.
 - The rules that the sandbox adds to the physics have a number, `RULES_VERSION` in `src/lib/sandbox/sandbox.config.ts`: the clock, stages, gates, falls, checkpoints and the start rules. It goes up when the same keys would give another result, and it is part of the hash of a map. So a change of the rules gives every map a new hash, and old replays and boards stay with the old one.
 - A map is a physics world of its own at its own origin, and is laid out without the functions that differ between browsers. See [map-format.md](map-format.md).
 

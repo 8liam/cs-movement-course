@@ -1,4 +1,4 @@
-import { FACE_KIND, GLASS, GREY, WATER } from './render.config';
+import { ACCENT, FACE_KIND, GLASS, GREY, WATER } from './render.config';
 import { MIST_GLSL, vec3 } from './common.glsl';
 
 const kind = (value: number): string => (value + 0.5).toFixed(1);
@@ -13,6 +13,13 @@ uniform mat4 uSunMatrix;
 varying vec3 vWorld;
 varying vec4 vEdges;
 varying vec3 vSun;
+#ifdef MOVERS
+uniform mat4 uMoverMatrix;
+varying vec3 vMoverSun;
+#endif
+#ifdef MOVING
+varying vec3 vPaint;
+#endif
 flat varying vec3 vNormal;
 flat varying vec4 vLines;
 flat varying vec4 vCorners;
@@ -21,6 +28,11 @@ varying vec2 vRuling;
 
 void main() {
   vWorld = position;
+#ifdef MOVING
+  // The paint goes along.
+  vPaint = position;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+#endif
   vNormal = normal;
   vEdges = edges;
   vLines = lines;
@@ -28,8 +40,11 @@ void main() {
   vKind = kind;
   vRuling = ruling;
   // Off the surface before projecting, so a face never shades itself.
-  vSun = (uSunMatrix * vec4(position + normal * 3.0, 1.0)).xyz;
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  vSun = (uSunMatrix * vec4(vWorld + normal * 3.0, 1.0)).xyz;
+#ifdef MOVERS
+  vMoverSun = (uMoverMatrix * vec4(vWorld + normal * 3.0, 1.0)).xyz;
+#endif
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }
 `;
 
@@ -41,6 +56,18 @@ uniform vec3 uSunDirection;
 varying vec3 vWorld;
 varying vec4 vEdges;
 varying vec3 vSun;
+#ifdef MOVERS
+// Of the platforms alone. What lies under their box has a depth of 1 and more, and is in their shadow as well.
+uniform sampler2DShadow uMoverDepth;
+uniform vec2 uMoverTexel;
+varying vec3 vMoverSun;
+#endif
+#ifdef MOVING
+varying vec3 vPaint;
+#define PAINTED vPaint
+#else
+#define PAINTED vWorld
+#endif
 flat varying vec3 vNormal;
 flat varying vec4 vLines;
 flat varying vec4 vCorners;
@@ -56,6 +83,15 @@ float sunlight() {
       lit += texture(uSunDepth, vec3(vSun.xy + vec2(x, y) * 1.6 * uSunTexel, vSun.z - 0.0006));
     }
   }
+#ifdef MOVERS
+  float free = 0.0;
+  for (int x = -1; x <= 1; x++) {
+    for (int y = -1; y <= 1; y++) {
+      free += texture(uMoverDepth, vec3(vMoverSun.xy + vec2(x, y) * 1.6 * uMoverTexel, vMoverSun.z - 0.0006));
+    }
+  }
+  lit = min(lit, free);
+#endif
   return lit / 9.0;
 }
 
@@ -83,7 +119,7 @@ void main() {
   light *= 1.0 - 0.3 * (1.0 - (1.0 - near.x) * (1.0 - near.y) * (1.0 - near.z) * (1.0 - near.w));
 
   bool flatTop = n.y >= 0.7;
-  vec3 side = abs(n.x) > abs(n.z) ? vWorld.zyx : vWorld.xyz;
+  vec3 side = abs(n.x) > abs(n.z) ? PAINTED.zyx : PAINTED.xyz;
   float paint = 1.0;
   float marks = 0.0;
 
@@ -91,7 +127,7 @@ void main() {
     // Walls, floors, blocks and start pads: pale, ruled every 64 units.
     if (flatTop) {
       paint = vKind > ${kind(FACE_KIND.block)} ? 0.86 : 1.0;
-      marks = max(0.1 * grid(vWorld.xz, 64.0, 0.8), 0.2 * grid(vWorld.xz, 256.0, 1.6));
+      marks = max(0.1 * grid(PAINTED.xz, 64.0, 0.8), 0.2 * grid(PAINTED.xz, 256.0, 1.6));
     } else {
       paint = vKind < ${kind(FACE_KIND.wall)} ? 1.0 : 0.94;
       marks = max(0.05 * grid(side.xy, 64.0, 0.8), 0.12 * ruled(side.x, 256.0, 1.6));
@@ -100,7 +136,7 @@ void main() {
     // Finish pad: dark with pale diagonal stripes.
     paint = 0.27;
     if (flatTop) {
-      float stripe = ruled((vWorld.x + vWorld.z) * 0.7071, 64.0, 22.0);
+      float stripe = ruled((PAINTED.x + PAINTED.z) * 0.7071, 64.0, 22.0);
       paint = mix(paint, 0.98, stripe);
     }
   } else if (vKind < ${kind(FACE_KIND.surf)}) {
@@ -126,7 +162,9 @@ void main() {
   vec4 line = (1.0 - smoothstep(drawn * 0.6, drawn * 0.6 + pixel, vEdges)) * vLines;
   float edge = max(max(line.x, line.y), max(line.z, line.w));
   float strength = vKind > ${kind(FACE_KIND.goal)} ? 0.35 : 0.72;
+#ifndef MOVING
   value = mix(value, ${GREY.ink}, edge * strength);
+#endif
 
   float cover = 1.0;
 #ifdef GLASS
@@ -138,7 +176,14 @@ void main() {
   cover = mix(mix(${GLASS.pane}, ${GLASS.line}, pane), ${GLASS.edge}, edge);
   cover *= mix(1.0, ${GLASS.rest}, away) * (1.0 - mistAmount(vWorld));
 #endif
-  vec3 color = value * mix(vec3(1.0), ${vec3(WATER.tint)}, uSubmerged);
+  vec3 color = vec3(value);
+#ifdef MOVING
+  // A blue rim says that it takes a player along.
+  float rim = min(min(vEdges.x, vEdges.y), min(vEdges.z, vEdges.w));
+  float band = 1.0 - smoothstep(2.5, 2.5 + max(fwidth(rim), 0.0001), rim);
+  color = mix(color, ${vec3(ACCENT)} * (0.55 + 0.45 * light), max(band * 0.9, edge));
+#endif
+  color *= mix(vec3(1.0), ${vec3(WATER.tint)}, uSubmerged);
   color = mix(color, uFog, mistAmount(vWorld));
   gl_FragColor = vec4(color + dither(gl_FragCoord.xy), cover);
 }

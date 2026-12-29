@@ -26,11 +26,33 @@ export interface BuiltSolid extends BuiltVolume {
   readonly surface: Surface;
 }
 
+/** A solid that goes to another place and back, for as long as the map is played. It is laid out where its way begins. */
+export interface BuiltPlatform extends BuiltVolume {
+  readonly surface: Surface;
+  /** From one end of its way to the other. */
+  readonly travel: Point;
+  /** From one end to the other. */
+  readonly seconds: number;
+  /** At each end. */
+  readonly wait: number;
+  /** How far ahead of its beginning it is when a player spawns, in seconds. */
+  readonly offset: number;
+}
+
+/** A volume that gives whoever is in it at least this speed in its direction. Nothing solid. */
+export interface BuiltBooster extends BuiltVolume {
+  /** One unit long. */
+  readonly push: Point;
+  readonly speed: number;
+}
+
 /** All that takes up space. */
 export interface LaidParts {
   readonly solids: readonly BuiltSolid[];
   readonly ladders: readonly BuiltVolume[];
   readonly water: readonly BuiltVolume[];
+  readonly platforms: readonly BuiltPlatform[];
+  readonly boosters: readonly BuiltBooster[];
 }
 
 /**

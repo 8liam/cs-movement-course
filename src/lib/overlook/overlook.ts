@@ -77,7 +77,7 @@ export function cornersOf({ min, max }: Pick<Brush, 'min' | 'max'>): readonly Po
   return [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Point => [x, y, z])));
 }
 
-/** The boxes around all there is, as far as they stick out of the mist. */
-export function boxesOf({ solids, ladders, water, definition: { mist } }: BuiltRoom): readonly Pick<Brush, 'min' | 'max'>[] {
-  return [...solids, ...ladders, ...water].map(({ brush: { min, max } }) => ({ min: { ...min, y: Math.min(max.y, Math.max(min.y, mist.top)) }, max }));
+/** The boxes around all there is, as far as they stick out of the mist. Platforms are where their way begins. */
+export function boxesOf({ solids, ladders, water, platforms, definition: { mist } }: BuiltRoom): readonly Pick<Brush, 'min' | 'max'>[] {
+  return [...solids, ...ladders, ...water, ...platforms].map(({ brush: { min, max } }) => ({ min: { ...min, y: Math.min(max.y, Math.max(min.y, mist.top)) }, max }));
 }

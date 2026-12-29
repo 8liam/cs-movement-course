@@ -3,6 +3,8 @@ import { boundsOf, boxCorners, convexFromPoints } from '../geometry/convex';
 import type { Box, Point } from '../geometry/geometry.types';
 import { LABEL_LIFT, LABEL_SIZE } from './room.config';
 import type {
+  BuiltBooster,
+  BuiltPlatform,
   BuiltSolid,
   BuiltVolume,
   Label,
@@ -35,6 +37,8 @@ export function layOutRoom(definition: RoomDefinition): RoomGeometry {
   const solids: BuiltSolid[] = [];
   const ladders: BuiltVolume[] = [];
   const water: BuiltVolume[] = [];
+  const platforms: BuiltPlatform[] = [];
+  const boosters: BuiltBooster[] = [];
   const zones: Zone[] = [];
   const stages: Stage[] = [];
   const portals: Portal[] = [];
@@ -72,6 +76,8 @@ export function layOutRoom(definition: RoomDefinition): RoomGeometry {
       solids.push(...parts.solids);
       ladders.push(...parts.ladders);
       water.push(...parts.water);
+      platforms.push(...parts.platforms);
+      boosters.push(...parts.boosters);
     },
     zone: (kind: ZoneKind, min, max) => {
       zones.push({ kind, ...toBox(min, max) });
@@ -96,5 +102,5 @@ export function layOutRoom(definition: RoomDefinition): RoomGeometry {
   };
 
   definition.build(builder);
-  return { solids, ladders, water, zones, stages, portals, labels };
+  return { solids, ladders, water, platforms, boosters, zones, stages, portals, labels };
 }

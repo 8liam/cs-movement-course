@@ -3,7 +3,8 @@ import type { View } from '../render/stage.types';
 import type { Sandbox } from '../sandbox/sandbox';
 
 /** Between the last two ticks for position, but always the newest view angles. */
-export function aimView(view: View, { player, settings, room }: Sandbox, alpha: number): void {
+export function aimView(view: View, sandbox: Sandbox, alpha: number): void {
+  const { player, settings, room } = sandbox;
   const { prevPos, currPos, prevEye, currEye } = player;
   view.x = prevPos.x + (currPos.x - prevPos.x) * alpha;
   view.y = prevPos.y + (currPos.y - prevPos.y) * alpha + prevEye + (currEye - prevEye) * alpha;
@@ -12,6 +13,8 @@ export function aimView(view: View, { player, settings, room }: Sandbox, alpha: 
   view.pitch = player.pitch;
   view.fov = settings.fov;
   view.room = room.definition.id;
+  view.ticks = Math.max(0, sandbox.ticksSinceSpawn - 1 + alpha);
+  view.tickRate = settings.tickRate;
   view.submerged = player.waterLevel >= WATER_LEVEL.Waist && room.world.isPointInWater(view);
 }
 

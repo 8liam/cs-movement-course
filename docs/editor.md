@@ -33,6 +33,23 @@ From above you do not see how high something is. When you drop a part over nothi
 
 A curved surf ramp should bend around the side that nobody rides. "Bend left" and "Bend right" do that, and the editor tells you when you bend a ramp the other way.
 
+## Moving platforms
+
+A platform goes to the end of its way and back, all the time. Its way is a line with dashes. Drag the dot at the end of it to where the platform should go. On the right you set how many seconds that takes, and how long it waits at each end. "Is ahead by" lets it begin somewhere else on its round, so that two platforms do not go together.
+
+**O** lets all platforms move, and O again puts them back. When a platform is selected, a slider on the right shows them at any moment.
+
+- Players are carried, and a jump takes the speed of the platform along.
+- A platform pushes players out of its way. Whoever has no room left is crushed, and that is a fall.
+- After a fall in a stage, and after a teleport, the platforms go on. Only R begins them again.
+- Blocks do not stop a platform. The editor warns when its way ends inside one.
+
+## Boosters
+
+Touching a booster makes a player fast in the direction of its arrows. Turn it like any part, and drag the dot with the arrow to aim it up. Straight up it is a jump pad. "Speed" is what a player has after it. Who is faster already stays as fast, and two touches never add up.
+
+Put one flat on the ground for a boost, on a surf ramp, or in the air to fly through. In a KZ map the ground slows runners down at once, so aim it up a little there.
+
 ## Zones
 
 Click a zone on the left, then drag over the floor. It gets its height by itself.
@@ -56,6 +73,7 @@ The button at the top says what is odd about the map, such as a spawn inside a b
 
 - **Done by the bot:** press "Watch the bot". It takes the easiest way it finds, so you also see a skip that you did not mean.
 - **Not shown yet:** the map shows how far the bot got, and "Look at the place" takes you there. A person may still do it. "Search longer" tries other ways.
+- **Moving platforms:** the bot can use them, but it is weak where the moment counts, and it can not say how hard such a map is.
 - **How hard is it?** The bot plays the map many times with the mistakes of a person. Easy, medium or hard is a hint, and on hard maps it is often wrong. If you finished the map yourself, it measures along your run.
 
 ## Publish it

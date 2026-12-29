@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 /** Everything that decides how a run goes. It also has to run in Node. */
-const SOURCES = import.meta.glob<string>(['../{geometry,hub,map,map-file,replay,room,sandbox}/**/*.ts', '../input/view-angles*.ts', '!../**/*.test.ts'], {
+const SOURCES = import.meta.glob<string>(['../{geometry,hub,map,map-file,movers,replay,room,sandbox}/**/*.ts', '../input/view-angles*.ts', '!../**/*.test.ts'], {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -12,7 +12,7 @@ const SOURCES = import.meta.glob<string>(['../{geometry,hub,map,map-file,replay,
  */
 const ENGINE_DEPENDENT = /Math\.(a?sinh?|a?cosh?|a?tanh?|atan2|exp|expm1|log\w*|pow|cbrt|hypot)\(/;
 const LEAST_FILES = 30;
-const ALLOWED_IMPORT = /^(@unsurf\/cs-movement|zod(\/mini)?|@noble\/hashes\/[\w.-]+|\.\/[\w.-]+|\.\.\/(geometry|hub|map|map-file|replay|room|sandbox)\/[\w.-]+|\.\.\/input\/view-angles(\.config)?)$/;
+const ALLOWED_IMPORT = /^(@unsurf\/cs-movement|zod(\/mini)?|@noble\/hashes\/[\w.-]+|\.\/[\w.-]+|\.\.\/(geometry|hub|map|map-file|movers|replay|room|sandbox)\/[\w.-]+|\.\.\/input\/view-angles(\.config)?)$/;
 
 const files = Object.entries(SOURCES);
 

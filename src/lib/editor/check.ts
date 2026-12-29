@@ -1,8 +1,10 @@
+import { partBounds } from '../map-file/lay-map';
 import { LIMITS, LIST_KEYS } from '../map-file/map-file.config';
 import { countSolids } from '../map-file/lay-part';
 import { mapFileSchema } from '../map-file/map-file.schema';
 import type { MapFile, MapPart, MapSign, MapSpawn, MapZone, Problem } from '../map-file/map-file.types';
 import { problemsOf } from '../map-file/problems';
+import { crowdOf } from '../map-file/read-map';
 import type { ListKey } from '../map-file/subject';
 import { laidPart } from './bounds';
 import { EDITOR_TEXT } from './editor.config';
@@ -28,7 +30,8 @@ function complain(list: ListKey, raw: unknown, issues: Issues): { readonly ok: f
 
 /** Also for what is not a number, which is not close to anything. */
 function isTooFar(part: MapPart): boolean {
-  const { min, max } = laidPart(part).bounds;
+  const { laid, bounds } = laidPart(part);
+  const { min, max } = partBounds(laid) ?? bounds;
   return [...min, ...max].some((value) => !(Math.abs(value) <= LIMITS.coordinate));
 }
 
@@ -113,6 +116,8 @@ export function findProblem(before: MapFile, map: MapFile): string | null {
   if (map.parts !== before.parts) {
     const solids = map.parts.reduce((sum, part) => sum + countSolids(part), 0);
     if (solids > LIMITS.solids) return EDITOR_TEXT.tooManySolids(LIMITS.solids);
+    const crowd = crowdOf(map);
+    if (crowd !== null) return EDITOR_TEXT.tooMany(crowd.list, LIMITS[crowd.list]);
   }
   return null;
 }

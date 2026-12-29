@@ -4,6 +4,7 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { Box } from '../geometry/geometry.types';
 import type { BuiltRoom } from '../map/map.types';
 import { DEFAULT_TICK_RATE } from '../room/room.config';
+import { MOVERS_VERSION } from '../movers/movers.config';
 import type { Spawn } from '../room/room.types';
 import { tickRateOf } from '../room/tick-rate';
 import { PHYSICS_VERSION, RULES_VERSION } from '../sandbox/sandbox.config';
@@ -44,7 +45,7 @@ function zoneLines(name: string, zones: readonly Box[]): string[] {
 }
 
 /** The text that is hashed: everything that decides how a run goes, one thing on a line, and nothing else. */
-export function hashInput({ definition, spawn, solids, ladders, water, zones, stages, bounds }: BuiltRoom, { physics, rules }: Versions = INSTALLED): string {
+export function hashInput({ definition, spawn, solids, ladders, water, platforms, boosters, zones, stages, bounds }: BuiltRoom, { physics, rules }: Versions = INSTALLED): string {
   const { settings, score, prespeed, checkpoints = false, killY, lowest = killY } = definition;
   const tickRate = tickRateOf(definition);
   const { airAccelerate, autobhop, bhopSpeedClamp, prestrafe, stamina } = settings;
@@ -65,6 +66,10 @@ export function hashInput({ definition, spawn, solids, ladders, water, zones, st
     ...solids.map(({ brush }) => brushLine('solid', brush)),
     ...ladders.map(({ brush }) => brushLine('ladder', brush)),
     ...water.map(({ brush }) => brushLine('water', brush)),
+    // Nothing for a map without them, so that all maps from before 0.6.0 keep their hash.
+    ...(platforms.length + boosters.length === 0 ? [] : [line('movers', MOVERS_VERSION)]),
+    ...platforms.map(({ brush, travel, seconds, wait, offset }) => `${brushLine('platform', brush)} ${line('by', ...travel, seconds, wait, offset)}`),
+    ...boosters.map(({ brush, push, speed }) => `${brushLine('booster', brush)} ${line('by', ...push, speed)}`),
     ...zoneLines('start', zones.start),
     ...stages.map(({ zone, spawn: back, lowest: low, isWarp = false }) =>
       line('stage', ...boxWords(zone), ...spawnWords(back), low, isWarp),

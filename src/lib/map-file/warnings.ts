@@ -2,11 +2,14 @@ import { HULL_DUCK_HEIGHT, HULL_HALF_WIDTH, HULL_STAND_HEIGHT, STANDABLE_NORMAL,
 import type { Brush, Vec3, World } from '@unsurf/cs-movement';
 import type { Box, Convex, Point } from '../geometry/geometry.types';
 import type { BuiltRoom } from '../map/map.types';
+import { MoverWorld } from '../movers/mover-world';
 import { rampTurn } from '../room/ramp';
 import type { BuiltVolume } from '../room/room.types';
+import { tickRateOf } from '../room/tick-rate';
 import { SPAWN_LIFT } from '../sandbox/sandbox.config';
 import { WARNING_LIMITS } from './map-file.config';
 import type { MapFile, MapPart, MapSpawn, MapZone, Problem } from './map-file.types';
+import { boosterTrouble, isInWayOf, platformTroubles } from './mover-warnings';
 import { problemAt } from './problems';
 import { WARNING_TEXT } from './problems.config';
 import { subjectOf } from './subject';
@@ -55,8 +58,8 @@ class Lookout {
   }
 }
 
-/** What is wrong with a spawn, or null. */
-function spawnTrouble({ world }: BuiltRoom, lookout: Lookout, { at: [x, y, z] }: MapSpawn, fallsBelow: number): string | null {
+/** What is wrong with a spawn, or null. `world` has the platforms in it that are always there when a player comes. */
+function spawnTrouble(world: World, lookout: Lookout, { at: [x, y, z] }: MapSpawn, fallsBelow: number): string | null {
   const feet = vec3(x, y + SPAWN_LIFT, z);
   if (y < fallsBelow) return WARNING_TEXT.spawnTooLow;
   if (!lookout.canTry(1)) return null;
@@ -141,18 +144,31 @@ function groupBy<Item>(items: Iterable<Item>, keyOf: (item: Item) => string): It
 }
 
 /** Groups of parts that take up exactly the same space. Most parts differ in their bounds, which is quick to tell. */
-function samePlaces({ solids, ladders, water }: BuiltRoom): string[][] {
+function samePlaces({ solids, ladders, water, platforms, boosters }: BuiltRoom): string[][] {
   const pieces = new Map<string, BuiltVolume[]>();
-  for (const piece of [...solids, ...ladders, ...water]) {
+  for (const piece of [...solids, ...ladders, ...water, ...platforms, ...boosters]) {
     const { partId = '' } = piece;
     const known = pieces.get(partId);
     if (known === undefined) pieces.set(partId, [piece]);
     else known.push(piece);
   }
-  return groupBy(pieces, ([, own]) => partText(own, boundsText))
+  // Two of these in one place are fine when they do not do the same.
+  const movers = new Map([
+    ...platforms.map(({ partId = '', travel, seconds, wait, offset }) => [partId, [...travel, seconds, wait, offset].join(' ')] as const),
+    ...boosters.map(({ partId = '', push, speed }) => [partId, [...push, speed].join(' ')] as const),
+  ]);
+  return groupBy(pieces, ([id, own]) => `${movers.get(id) ?? ''} ${partText(own, boundsText)}`)
     .flatMap((group) => (group.length < 2 ? [] : groupBy(group, ([, own]) => partText(own, cornersText))))
     .filter((group) => group.length > 1)
     .map((group) => group.map(([partId]) => partId));
+}
+
+/** Every run begins with the platforms in the same place. A fall in a stage may come at any time. */
+function worldAtSpawn({ definition, world, platforms }: BuiltRoom): World {
+  if (platforms.length === 0) return world;
+  const moving = new MoverWorld(world, platforms);
+  moving.place(0, tickRateOf(definition));
+  return moving;
 }
 
 /** What is worth a look in a map that can be played. `room` is that map, laid out. */
@@ -163,15 +179,21 @@ export function warningsOf(map: MapFile, room: BuiltRoom): Problem[] {
   };
   const { killY, lowest = killY } = room.definition;
   const lookout = new Lookout(room.world);
-  const checkSpawn = (path: readonly PropertyKey[], spawn: MapSpawn, fallsBelow: number): void => {
-    const text = spawnTrouble(room, lookout, spawn, fallsBelow);
+  const checkSpawn = (path: readonly PropertyKey[], world: World, spawn: MapSpawn, fallsBelow: number): void => {
+    const text = spawnTrouble(world, lookout, spawn, fallsBelow) ?? (isInWayOf(room, spawn.at) ? WARNING_TEXT.platformInWay : null);
     if (text !== null) warn(path, text);
   };
 
-  checkSpawn(['spawn'], map.spawn, room.stages.length > 0 ? Math.max(killY, lowest) : killY);
+  checkSpawn(['spawn'], worldAtSpawn(room), map.spawn, room.stages.length > 0 ? Math.max(killY, lowest) : killY);
   const doubtful = new Set(room.solids.filter(isDoubtful).map(({ partId }) => partId));
   const copies = new Map(samePlaces(room).flatMap(([first = '', ...others]) => others.map((id) => [id, first] as const)));
+  const lowestFall = Math.min(killY, lowest, ...room.stages.map((each) => each.lowest));
+  const [platforms, boosters] = [new Map(room.platforms.map((platform) => [platform.partId, platform])), new Map(room.boosters.map((booster) => [booster.partId, booster]))];
   for (const [index, part] of map.parts.entries()) {
+    const [platform, booster] = [platforms.get(part.id), boosters.get(part.id)];
+    if (platform !== undefined) for (const text of platformTroubles(room, platform)) warn(['parts', index], text);
+    const trouble = booster && boosterTrouble(room, booster, (box) => isBlocked(room.world, lookout, box, lowestFall));
+    if (typeof trouble === 'string') warn(['parts', index], trouble);
     if (bendsWrong(part)) warn(['parts', index, 'turn'], WARNING_TEXT.bend(part.type === 'ramp' ? part.face : ''));
     if (doubtful.has(part.id)) warn(['parts', index], WARNING_TEXT.steepness);
     const first = copies.get(part.id);
@@ -184,7 +206,7 @@ export function warningsOf(map: MapFile, room: BuiltRoom): Problem[] {
     if (isBlocked(room.world, lookout, zone, fallBefore(room, zone, stage))) warn(['zones', index], WARNING_TEXT.zoneBlocked);
     if (zone.type !== 'stage') continue;
     stage++;
-    checkSpawn(['zones', index, 'spawn'], zone.spawn, zone.fallsBelow ?? killY);
+    checkSpawn(['zones', index, 'spawn'], room.world, zone.spawn, zone.fallsBelow ?? killY);
   }
   if (lookout.missed > 0) warnings.push({ path: 'zones', message: WARNING_TEXT.unchecked(lookout.missed) });
   if (!map.zones.some(({ type }) => type === 'start')) warnings.push({ path: 'zones', message: WARNING_TEXT.noStart });

@@ -37,6 +37,14 @@ export const SUN_DIRECTION = [0.42, 0.8, 0.3] as const;
 export const SHADOW_UNITS_PER_TEXEL = 1.5;
 export const SHADOW_MAX_SIZE = 4096;
 export const SHADOW_MIN_SIZE = 256;
+/** That of the platforms is drawn in every frame, so it is smaller. `room` is what it has free around them, in units. */
+export const MOVER_SHADOW = { most: 2048, room: 16 } as const;
+
+/**
+ * Arrows run over a booster the way it pushes. A face that the push goes through, or all but, has rings
+ * instead: `leastRun` is how much of the push has to go along a face for arrows. The others are for the shader.
+ */
+export const BOOSTER_LOOK = { leastRun: 0.35, period: '64.0', lane: '96.0', speed: '160.0', pane: '0.16', arrow: '0.62', edge: '0.9' } as const;
 
 /** Lowest first. The sky comes after the solid things: by then most of it is covered and costs nothing. */
 export const DRAW_ORDER = { solid: 0, sky: 0.5, label: 1, water: 2, glass: 3, gate: 4 } as const;

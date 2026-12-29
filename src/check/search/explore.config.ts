@@ -1,6 +1,6 @@
 export const EXPLORE = {
-  /** Moments closer to each other than this are one: units, height, radians of heading, speed. */
-  bin: { side: 24, height: 30, heading: 0.5, speed: 40 },
+  /** Moments closer to each other than this are one: units, height, radians of heading, speed, and in how many parts the round of a platform is cut. */
+  bin: { side: 24, height: 30, heading: 0.5, speed: 40, phases: 8 },
   /** Most different moments kept for each place. */
   most: 300,
   /** Tries in a row for one way out of a place. */

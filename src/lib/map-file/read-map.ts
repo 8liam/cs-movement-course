@@ -84,16 +84,27 @@ function tryPart(part: MapPart): LaidParts | string {
     return PROBLEM_TEXT.notSolid;
   }
   const bounds = partBounds(laid);
-  const pieces = [...laid.solids, ...laid.ladders, ...laid.water];
+  const pieces = [...laid.solids, ...laid.ladders, ...laid.water, ...laid.platforms, ...laid.boosters];
   const isFinite = bounds !== null && numbersOf(bounds).every(Number.isFinite) && pieces.every(({ brush }) => brush.planes.every(isFinitePlane));
   if (!isFinite) return PROBLEM_TEXT.notFinite;
   return numbersOf(bounds).some((value) => Math.abs(value) > LIMITS.coordinate) ? PROBLEM_TEXT.tooFar : laid;
+}
+
+/** More platforms or boosters than a tick has time for, or null. */
+export function crowdOf({ parts }: Pick<MapFile, 'parts'>): { readonly list: 'platforms' | 'boosters'; readonly count: number } | null {
+  for (const [list, type] of [['platforms', 'platform'], ['boosters', 'booster']] as const) {
+    const count = parts.filter((part) => part.type === type).length;
+    if (count > LIMITS[list]) return { list, count };
+  }
+  return null;
 }
 
 /** Lays out the parts and finds what only shows then. */
 function layParts(map: MapFile): { readonly laid: readonly LaidParts[]; readonly problems: readonly Problem[] } {
   const count = map.parts.reduce((sum, part) => sum + countSolids(part), 0);
   if (count > LIMITS.solids) return { laid: [], problems: [{ path: 'parts', message: PROBLEM_TEXT.solids(count) }] };
+  const crowd = crowdOf(map);
+  if (crowd !== null) return { laid: [], problems: [{ path: 'parts', message: PROBLEM_TEXT.movers(crowd.list, crowd.count) }] };
   const laid: LaidParts[] = [];
   const problems: Problem[] = [];
   for (const [index, part] of map.parts.entries()) {

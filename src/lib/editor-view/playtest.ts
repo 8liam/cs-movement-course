@@ -106,7 +106,7 @@ export class Playtest {
         },
         onTeleport: (worked) => {
           if (worked) this.hud.checkpoints.lightTeleport();
-          else this.hud.announce(CHECKPOINT_TEXT.needsCheckpoint);
+          else this.hud.announce(sandbox.hasCheckpoint ? CHECKPOINT_TEXT.blocked : CHECKPOINT_TEXT.needsCheckpoint);
         },
       },
     });

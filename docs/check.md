@@ -35,8 +35,8 @@ The view moves in sweeps like an arm does, and it trembles a little. The jump ke
 
 ## How it works
 
-1. **Surfaces.** It reads floors, ramps, ladders, water and zones from the solids.
-2. **Stages.** For each stage it starts where a fall goes back to. It keeps many moments of a player and tries whole moves from them: a run-up and a jump with some strafes, a ride along a ramp, a climb, a swim. Moves that work or come close are changed a little and tried again. Places where nobody has been get more turns.
+1. **Surfaces.** It reads floors, ramps, ladders, water, boosters, platforms and zones from the map. Where a platform is depends on the tick, and it knows that.
+2. **Stages.** For each stage it starts where a fall goes back to. It keeps many moments of a player and tries whole moves from them: a run-up and a jump with some strafes, a ride along a ramp, a climb, a swim, a jump into a booster, a wait for a platform. Moves that work or come close are changed a little and tried again. Places where nobody has been get more turns.
 3. **Joining.** Whoever comes in from the stage before is faster and stands somewhere else, so the moves are fitted again, one after the other, from the spawn to the finish.
 4. **Proof.** As above.
 
@@ -53,6 +53,8 @@ With `--hard` it goes on after the proof. For each stage it looks for the easies
 | easy | 80% or more | An easy way through this stage exists |
 | medium | Between the two | No easy way was found |
 | hard | Less than 2% | Every way that was found almost never works |
+
+A map with a moving platform gets no label. The tries play the same moves again with small errors, and each move has its moment. A person who is late waits for the next round of the platform, and those moves can not. So the share would say nothing, and the check says that it was not measured.
 
 Read `easy` like "proven" and the other two like "not found":
 
@@ -99,4 +101,6 @@ The labels are from the day before, at 64 ticks, with the same command and `--ha
 - It finds a way, not your way. Give it a run in the request (`run`) and it measures along the surfaces that this run touched. The command has no option for that yet.
 - A spawn outside of the start zone is searched badly.
 - It does not know tricks that its moves can not say, such as jumping off the side of a ladder onto a ramp at a chosen tick.
+- **Moving platforms: it is weak where the moment counts.** It aims at where a platform will be, rides it, waits on it and jumps off. It proved `bhop-lifts`, which has a booster and two platforms, with each of the seeds 1 to 5, in 4 to 38 seconds at 2 to 4 threads. Nothing harder was tried. Three or more platforms that have to be taken at one moment are likely to end in "not found", and so is a map with several stages and long rounds: the stages are searched apart, and a run arrives at the next one at another moment of the round. Before it aims at a platform it does not look whether there is room on it all along the way. What it does prove is a run like any other: it was played in the game, with the platforms, and judged.
+- It uses boosters as a way to get somewhere. Nobody measured how well it does with many of them in a row.
 - `movement` settings that are far from the presets were not tried.

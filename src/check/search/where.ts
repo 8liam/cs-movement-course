@@ -1,11 +1,15 @@
 import { HULL_HALF_WIDTH, HULL_STAND_HEIGHT, WATER_LEVEL } from '@unsurf/cs-movement';
+import type { Point } from '../../lib/geometry/geometry.types';
 import type { Flight } from '../hand/pro-bot.types';
 import { DEGREES_TO_RADIANS } from '../hand/steering';
 import { feetOf } from './simulator';
 import type { Moment, Simulator } from './simulator';
 import { feetOn, isOver } from '../surfaces/flat';
-import type { Surface, Surfaces } from '../surfaces/surfaces.types';
+import { shiftOf } from '../surfaces/lifts';
+import type { Boost, Surface, Surfaces, Tile } from '../surfaces/surfaces.types';
 import { ON } from './where.config';
+
+const STILL: Point = [0, 0, 0];
 
 /** Being on a surface, or in the air right after leaving it. */
 export interface Place {
@@ -20,7 +24,14 @@ function awayFrom(value: number, min: number, max: number): number {
   return Math.max(0, min - value, value - max);
 }
 
-/** The surface that a player is on, or null in the air. */
+/** Is the player in a booster, or just out of it and as fast as it makes them? */
+function isBoosted({ onGround, origin: { x, y, z }, velocity }: Moment['body'], { min, max, push, speed }: Boost): boolean {
+  const away = awayFrom(x, min[0] - HULL_HALF_WIDTH, max[0] + HULL_HALF_WIDTH) + awayFrom(z, min[2] - HULL_HALF_WIDTH, max[2] + HULL_HALF_WIDTH) + awayFrom(y, min[1] - HULL_STAND_HEIGHT, max[1]);
+  const fast = velocity.x * push[0] + velocity.y * push[1] + velocity.z * push[2];
+  return away <= (onGround ? 0 : ON.booster.away) && fast > speed - ON.booster.slower;
+}
+
+/** The surface that a player is on, or null in the air. A booster counts for whoever it just pushed. */
 export function surfaceUnder({ all, slopes }: Surfaces, moment: Pick<Moment, 'body'>): Surface | null {
   const { onGround, onLadder, surfing, waterLevel } = moment.body;
   const [x, y, z] = feetOf(moment);
@@ -38,11 +49,18 @@ export function surfaceUnder({ all, slopes }: Surfaces, moment: Pick<Moment, 'bo
   if (waterLevel >= WATER_LEVEL.Waist) {
     return nearest((surface) => (surface.kind === 'water' ? awayFrom(x, surface.min[0], surface.max[0]) + awayFrom(z, surface.min[2], surface.max[2]) + awayFrom(y, surface.min[1], surface.max[1]) : Infinity), ON.water);
   }
+  if (!surfing) {
+    const booster = all.find((surface) => surface.kind === 'booster' && isBoosted(moment.body, surface));
+    if (booster !== undefined) return booster;
+  }
   if (onGround) {
+    const awayOver = (tiles: readonly Tile[], [byX, byY, byZ]: Point): number => {
+      const tile = tiles.find(({ corners }) => isOver(corners, x - byX, z - byZ, HULL_HALF_WIDTH));
+      return tile === undefined ? Infinity : Math.abs(feetOn(tile, x - byX, z - byZ, HULL_HALF_WIDTH) + byY - y);
+    };
     return nearest((surface) => {
-      if (surface.kind !== 'floor') return Infinity;
-      const tile = surface.tiles.find(({ corners }) => isOver(corners, x, z, HULL_HALF_WIDTH));
-      return tile === undefined ? Infinity : Math.abs(feetOn(tile, x, z, HULL_HALF_WIDTH) - y);
+      if (surface.kind === 'platform') return awayOver(surface.tiles, shiftOf(surface, moment.body.time));
+      return surface.kind === 'floor' ? awayOver(surface.tiles, STILL) : Infinity;
     }, ON.floor);
   }
   if (!surfing) return null;
@@ -64,7 +82,7 @@ export const placeKey = (surface: Surface | null, isAir: boolean): string => `${
 export function placeOf(surfaces: Surfaces, moment: Moment, left: Surface | null, isLanding = false): Place {
   const surface = surfaceUnder(surfaces, moment);
   const isSame = surface?.kind === 'slope' && left?.kind === 'slope' && surface.ways[0] === left.ways[0];
-  const isAir = surface === null || (isSame && !isLanding) || (surface.kind === 'ladder' && surface === left);
+  const isAir = surface === null || (surface.kind === 'booster' && !moment.body.onGround) || (isSame && !isLanding) || (surface.kind === 'ladder' && surface === left);
   const at = surface ?? left;
   const way = isAir ? 'off' : 'on';
   return { key: placeKey(at, isAir), group: `${way} ${at?.kind === 'slope' ? `slope ${at.ways[0]}` : (at?.id ?? '')}`, surface: at, isAir };
@@ -85,6 +103,7 @@ export function settleAt({ body: { origin, yaw } }: Moment): Flight {
 export function lowestFor({ slopes }: Surfaces, moment: Moment, to: Surface | null): number {
   if (to === null) return -Infinity;
   if (to.kind === 'floor') return to.middle[1] - (to.middle[1] < feetOf(moment)[1] ? ON.under : 1);
+  if (to.kind === 'platform') return to.middle[1] + Math.min(0, to.way.travel[1]) - ON.under;
   if (to.kind === 'slope') {
     const slope = slopes[to.ways[0]];
     return slope === undefined ? -Infinity : Math.min(...slope.ridge.map(([, y]) => y)) - to.width * slope.steepness - HULL_HALF_WIDTH;

@@ -15,6 +15,7 @@ export const CHECK_WORDS = {
     from === null || to === null ? `  ${stageOf(stage, stages)}: it found no way on.` : `  ${stageOf(stage, stages)}: it got no further than from ${spot(from)} toward ${spot(to)}.`,
   notJoined: '  Each stage can be done by itself, but no run was found that does them in one go.',
   measuring: '  Measuring how hard it is. This takes minutes...',
+  notMeasured: '  How hard it is can not be said for a map with moving platforms.',
   measured: ({ stage, hardness, worked, tries }: StageMeasure, stages: number) =>
     hardness === null ? `  ${stageOf(stage, stages)}: could not be measured.` : `  ${stageOf(stage, stages)}: ${HARD_WORDS[hardness]}. ${worked} of ${tries} tries with the errors of a person got through.`,
   refused: (message: string) => `  ${message}`,

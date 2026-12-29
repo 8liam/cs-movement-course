@@ -1,7 +1,7 @@
 import type { Convex, Box, Point } from '../geometry/geometry.types';
 import { add, cross, dot, length, scale, subtract } from '../geometry/vector';
 import type { MapFile } from '../map-file/map-file.types';
-import { laidPart, signCorners, thingBounds } from './bounds';
+import { laidPart, shapesOf, signCorners, thingBounds } from './bounds';
 import type { Thing, ThingKey } from './editor.types';
 import { thingsOf } from './things';
 
@@ -98,8 +98,7 @@ function meetThing(ray: Ray, thing: Thing): Meeting | null {
   const bounds = thingBounds(thing);
   if (!mayMeet(ray, bounds)) return null;
   if (thing.kind === 'part') {
-    const { laid: { solids, ladders, water } } = laidPart(thing.item);
-    return closest([...solids, ...ladders, ...water].map((piece) => enter(ray, convexPlanes(piece))));
+    return closest(shapesOf(laidPart(thing.item).laid).map((piece) => enter(ray, convexPlanes(piece))));
   }
   if (thing.kind === 'sign') {
     // The box around a turned sign is much larger than the sign.
@@ -141,7 +140,7 @@ export function isCovered(map: MapFile, from: Point, to: Point, isOff: (key: Thi
   if (far <= COVER_ROOM) return false;
   const ray = { from, along: scale(way, 1 / far) };
   return map.parts.some((item) => {
-    if (item.type === 'water' || ('surface' in item && item.surface === 'glass') || isOff(item.id)) return false;
+    if (item.type === 'water' || item.type === 'booster' || ('surface' in item && item.surface === 'glass') || isOff(item.id)) return false;
     const meeting = meetThing(ray, { kind: 'part', item });
     return meeting !== null && meeting.distance < far - COVER_ROOM;
   });

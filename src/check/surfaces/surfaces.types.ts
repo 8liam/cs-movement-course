@@ -1,4 +1,5 @@
 import type { Point } from '../../lib/geometry/geometry.types';
+import type { BuiltPlatform, TickRate } from '../../lib/room/room.types';
 import type { Slope } from '../hand/pro-bot.types';
 import type { RiddenSlope } from '../hand/slope-line';
 
@@ -65,7 +66,27 @@ export interface Goal extends Named {
   readonly stage: number;
 }
 
-export type Surface = Floor | Face | Ladder | Pool | Goal;
+/** A box that speeds up whoever touches it. */
+export interface Boost extends Named {
+  readonly kind: 'booster';
+  readonly min: Point;
+  readonly max: Point;
+  /** One unit long. */
+  readonly push: Point;
+  readonly speed: number;
+}
+
+/** The top of a platform. Where that is depends on the time. */
+export interface Lift extends Named {
+  readonly kind: 'platform';
+  /** Where its way begins, like all numbers here. */
+  readonly tiles: readonly Tile[];
+  readonly spots: readonly Point[];
+  readonly way: BuiltPlatform;
+  readonly tickRate: TickRate;
+}
+
+export type Surface = Floor | Face | Ladder | Pool | Goal | Boost | Lift;
 
 export interface Surfaces {
   readonly all: readonly Surface[];

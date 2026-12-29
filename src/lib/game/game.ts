@@ -427,7 +427,7 @@ export class Game {
 
   private showTeleport(worked: boolean): void {
     if (!worked) {
-      this.hud.announce(CHECKPOINT_TEXT.needsCheckpoint);
+      this.hud.announce(this.sandbox.hasCheckpoint ? CHECKPOINT_TEXT.blocked : CHECKPOINT_TEXT.needsCheckpoint);
       return;
     }
     this.hud.checkpoints.lightTeleport();

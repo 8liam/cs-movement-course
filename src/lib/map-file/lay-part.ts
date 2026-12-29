@@ -2,7 +2,7 @@ import { cos, sin } from '@unsurf/cs-movement';
 import { boundsOf, boxCorners, convexFromPoints, convexFromSides, sortCorners } from '../geometry/convex';
 import { FULL_TURN } from '../geometry/geometry.config';
 import type { Box, Convex, Point, QuarterTurns } from '../geometry/geometry.types';
-import { turnPoint, turnerOf } from '../geometry/turn';
+import { turnOf, turnPoint, turnerOf } from '../geometry/turn';
 import { countPieces, layRamp, rampPieces } from '../room/ramp';
 import type { BuiltSolid, LaidParts } from '../room/room.types';
 import { DEFAULTS } from './map-file.config';
@@ -87,6 +87,12 @@ function columnConvex({ at: [x, y, z], radius, height, sides, yaw = 0 }: PartOf<
   return convexFromSides([...foot, ...top], [top, foot.toReversed(), ...walls]);
 }
 
+/** Where a booster pushes: the way it looks, one unit long. */
+export function pushOf({ yaw = 0, pitch = 0 }: Pick<PartOf<'booster'>, 'yaw' | 'pitch'>): Point {
+  const [level, up] = turnOf(pitch);
+  return turnerOf(yaw)([0, up, -level]);
+}
+
 function ridgeOf(part: RampPart): ReturnType<typeof layRamp>['ramp'] {
   return layRamp({ at: part.at, yaw: part.yaw ?? 0 }, part).ramp;
 }
@@ -107,6 +113,7 @@ export function countSolids(part: MapPart): number {
       return windowBoxes(part).length;
     case 'ladder':
     case 'water':
+    case 'booster':
       return 0;
     default:
       return 1;
@@ -134,13 +141,21 @@ function piecesOf(part: Exclude<MapPart, RampPart | PartOf<'column'>>): readonly
 /** Lays out one part on its own. It comes out the same as in the whole map. */
 export function layPart(part: MapPart): LaidParts {
   const partId = part.id;
-  const nothing: LaidParts = { solids: [], ladders: [], water: [] };
+  const nothing: LaidParts = { solids: [], ladders: [], water: [], platforms: [], boosters: [] };
   if (part.type === 'ladder') return { ...nothing, ladders: piecesOf(part).map((piece) => ({ ...piece, partId })) };
   if (part.type === 'water') return { ...nothing, water: piecesOf(part).map((piece) => ({ ...piece, partId })) };
+  if (part.type === 'booster') {
+    const push = pushOf(part);
+    return { ...nothing, boosters: piecesOf(part).map((piece) => ({ ...piece, partId, push, speed: part.speed })) };
+  }
   const look = { surface: part.surface ?? DEFAULTS.surface, partId };
   if (part.type === 'ramp') {
     const solids = rampPieces(ridgeOf(part)).map(({ points, ruling }): BuiltSolid => ({ ...convexFromPoints(points), ruling, ...look }));
     return { ...nothing, solids };
+  }
+  if (part.type === 'platform') {
+    const { travel, seconds, wait = 0, offset = 0 } = part;
+    return { ...nothing, platforms: piecesOf(part).map((piece) => ({ ...piece, ...look, travel, seconds, wait, offset })) };
   }
   const pieces = part.type === 'column' ? [columnConvex(part)] : piecesOf(part);
   return { ...nothing, solids: pieces.map((piece): BuiltSolid => ({ ...piece, ...look })) };

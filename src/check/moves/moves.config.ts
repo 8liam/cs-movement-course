@@ -51,6 +51,9 @@ export const TRIES = {
   over: { chance: 0.15, from: 120, to: 700, past: 160 },
   /** Units around a line that something is meant to go through in water. How often it stays near the surface, takes a detour at the start, and holds jump to rise. */
   swim: { spread: 16, above: 12, deepest: 100, under: 20, part: [0.3, 0.95], shallow: 0.5, detour: 0.3, rise: 0.7, turn: [0.1, 0.3] },
+  /** How often a player who stands waits for a platform, and how long. How far ahead one looks for the place of a platform. In seconds. */
+  wait: { chance: 0.6, seconds: [0.1, 6] },
+  ahead: [0.4, 1.8],
   /** How often jump stays down over water. */
   glide: 0.5,
 } as const;

@@ -1,6 +1,7 @@
 import { copyDesk } from '../../lib/editor/copy-plan';
 import { cornerChoice } from '../../lib/editor/corner-choice';
 import { asHull, mainWay } from '../../lib/editor/hull-shape';
+import { platformClock } from '../../lib/editor/platform-clock';
 import { chainRamp } from '../../lib/editor/ramp-numbers';
 import { withThings } from '../../lib/editor/things';
 import { CORNER_TOOL } from '../../lib/editor-view/corner-tool.config';
@@ -54,6 +55,12 @@ export function buildCommands({ editor, viewport, context, say }: Workbench): re
     if (result.ok) context.useTool();
     else say(result.message);
   };
+  const platforms = (): void => {
+    const clock = platformClock(editor);
+    if (clock.seconds > 0 || clock.isPlaying) clock.stopAt(0);
+    else if (editor.map.parts.some(({ type }) => type === 'platform')) clock.play();
+    else say(COMMAND_TEXT.noPlatform);
+  };
   return [
     { id: 'chain', group: 'Change', does: 'Next ramp, right where this one ends', keys: [{ code: 'KeyN', shift: false }], run: chain(false) },
     { id: 'chain-bend', group: 'Change', does: 'The same with the same bend', keys: [{ code: 'KeyN', shift: true }], run: chain(true) },
@@ -61,6 +68,7 @@ export function buildCommands({ editor, viewport, context, say }: Workbench): re
     { id: 'corners', group: 'Change', does: 'Move the corners of a block, a wedge or a free shape, or stop', keys: [{ code: 'KeyC' }], run: tool(CORNER_TOOL) },
     { id: 'corner-new', group: 'Change', does: 'New corner on it', keys: [{ code: 'KeyV' }], run: newCorner },
     { id: 'free-shape', group: 'Change', does: 'Turn a block or a wedge into a free shape, the same solid', run: freeShape },
+    { id: 'platforms', group: 'Look around', does: 'Let the platforms move, or stop them', keys: [{ code: 'KeyO' }], run: platforms },
     { id: 'measure', group: 'Look around', does: 'Measure from one point to another, or stop', keys: [{ code: 'KeyG' }], run: tool(MEASURE_TOOL) },
   ];
 }

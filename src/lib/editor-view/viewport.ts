@@ -4,12 +4,14 @@ import { boundsOfAll, middleOf } from '../editor/bounds';
 import type { Thing, ThingKey } from '../editor/editor.types';
 import { snap } from '../editor/exact';
 import type { MapEditor } from '../editor/map-editor';
+import { platformClock } from '../editor/platform-clock';
 import type { Landing } from '../editor/new-items';
 import { hitsAlong, pointOn } from '../editor/pick';
 import type { Hit, Ray } from '../editor/pick';
 import { nameOf, thingsOf } from '../editor/things';
 import { Stage } from '../render/stage';
 import type { View } from '../render/stage.types';
+import { DEFAULT_TICK_RATE } from '../room/room.config';
 import { el } from '../../utils/dom';
 import { clamp } from '../../utils/clamp';
 import { EditorCamera } from './camera';
@@ -401,20 +403,25 @@ export class Viewport {
   private frame(now: number): void {
     const start = performance.now();
     this.request = 0;
-    const isFlying = this.controls.fly(Math.min(Math.max(0, now - this.lastFrame) / 1000, LONGEST_FRAME));
+    const elapsed = Math.min(Math.max(0, now - this.lastFrame) / 1000, LONGEST_FRAME);
+    const isFlying = this.controls.fly(elapsed);
     this.lastFrame = now;
     const { editor, camera } = this;
+    const clock = platformClock(editor);
+    clock.advance(elapsed);
     if (this.isMapOld) {
       this.isMapOld = false;
       this.live.show(editor);
       this.markers.show(editor, this.showsZones);
     }
     camera.toView(this.view);
-    this.stage.render(this.view, 0);
+    this.view.tickRate = editor.map.tickRate ?? DEFAULT_TICK_RATE;
+    this.view.ticks = clock.seconds * this.view.tickRate;
+    this.stage.render(this.view, clock.seconds);
     this.drawSheet();
     this.workMs = performance.now() - start;
     this.events.onFrame(this.status());
-    if (isFlying) this.redraw();
+    if (isFlying || clock.isPlaying) this.redraw();
   }
 
   private drawSheet(): void {

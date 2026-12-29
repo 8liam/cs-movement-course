@@ -5,6 +5,9 @@ import type { Box } from '../geometry/geometry.types';
 import type { Label, LaidParts } from '../room/room.types';
 import { buildLabels } from './label-atlas';
 import { CHUNK_PARTS, NEIGHBOUR_REACH } from './live-room.config';
+import { boosterData } from './mover-mesh';
+import type { BoosterData } from './mover-mesh';
+import { MoverView } from './mover-view';
 import { toGeometry } from './mesh-data';
 import type { MeshData } from './mesh-data';
 import { DRAW_ORDER, NO_MIST } from './render.config';
@@ -33,6 +36,7 @@ interface Cell {
   glass: MeshData | null;
   /** The water of a part has a mesh of its own. */
   water: BufferGeometry | null;
+  boosters: BoosterData | null;
 }
 
 /** Asked for every pair of parts, so it makes nothing. */
@@ -54,6 +58,7 @@ export class LiveRoom {
   readonly group = new Group();
   private readonly renderer: WebGLRenderer;
   private readonly look: RoomLook;
+  private readonly movers: MoverView;
   private readonly cells = new Map<string, Cell>();
   private readonly chunks = new Set<Chunk>();
   private labels: readonly Label[] = [];
@@ -66,6 +71,8 @@ export class LiveRoom {
     this.renderer = renderer;
     this.look = new RoomLook(shared);
     this.look.setMist(NO_MIST);
+    this.movers = new MoverView(renderer, this.look);
+    this.group.add(this.movers.group);
   }
 
   /** Shows these parts and no others. `later` leaves the shadows for `bakeShadow`, for each step of a drag. */
@@ -99,6 +106,8 @@ export class LiveRoom {
       dirty.add(cell.chunk);
     }
     for (const chunk of dirty) this.join(chunk);
+    const cells = [...this.cells.values()];
+    this.movers.set(cells.flatMap(({ part }) => part.laid.platforms), cells.flatMap(({ boosters }) => boosters ?? []));
     this.isShadowOld = true;
     if (shadows === 'now') this.bakeShadow();
   }
@@ -122,12 +131,19 @@ export class LiveRoom {
   bakeAgain(): void {
     this.isShadowOld = true;
     this.bakeShadow();
+    this.movers.bakeAgain();
+  }
+
+  /** Call it before the picture, with the ticks since the start. */
+  placeMovers(ticks: number, tickRate: number): void {
+    this.movers.place(ticks, tickRate);
   }
 
   /** Does nothing when no part changed since the last time. */
   bakeShadow(): void {
     if (!this.isShadowOld) return;
     this.isShadowOld = false;
+    this.movers.bakeShadow();
     const solids = [...this.chunks].flatMap(({ meshes }) => meshes.filter(({ material }) => material === this.look.solid));
     const bounds = [...this.cells.values()].map(({ part }) => part.bounds);
     const [first] = bounds;
@@ -150,6 +166,7 @@ export class LiveRoom {
     for (const { water } of this.cells.values()) water?.dispose();
     this.chunks.clear();
     this.cells.clear();
+    this.movers.dispose();
     this.shadow?.dispose();
     this.look.dispose();
     this.group.removeFromParent();
@@ -161,7 +178,7 @@ export class LiveRoom {
       chunk = { cells: new Set(), meshes: [] };
       this.chunks.add(chunk);
     }
-    const cell: Cell = { part, chunk, solid: null, glass: null, water: null };
+    const cell: Cell = { part, chunk, solid: null, glass: null, water: null, boosters: null };
     chunk.cells.add(cell);
     this.cells.set(part.id, cell);
     return cell;
@@ -179,6 +196,7 @@ export class LiveRoom {
     }
     cell.solid = solidData({ ...laid, world });
     cell.glass = glassData({ ...laid, world });
+    cell.boosters = laid.boosters.length === 0 ? null : boosterData(laid.boosters, world);
     cell.water?.dispose();
     cell.water = laid.water.length === 0 ? null : buildWaterGeometry({ ...laid, world });
   }

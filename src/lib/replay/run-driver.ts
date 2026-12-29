@@ -10,7 +10,7 @@ import { CHECKPOINT_BIT, KEY_BITS, TELEPORT_BIT } from './replay.config';
 export interface DriverEvents extends SandboxEvents {
   /** The checkpoint key was used. False when none could be set. */
   onCheckpoint?: (worked: boolean) => void;
-  /** The teleport key was used. False when there was no checkpoint. */
+  /** The teleport key was used. False when there was no checkpoint, or a platform in its place. */
   onTeleport?: (worked: boolean) => void;
 }
 

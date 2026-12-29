@@ -437,7 +437,7 @@ export class Viewer {
     else this.requestFrame();
   }
 
-  private placeCamera(view: View, { sandbox: { player }, room }: RunTrack, alpha: number, elapsed: number): void {
+  private placeCamera(view: View, { sandbox: { player } }: RunTrack, alpha: number, elapsed: number): void {
     if (!this.isBehind) {
       this.stage.showGhost(null);
       return;
@@ -448,7 +448,8 @@ export class Viewer {
     spot.y = prevPos.y + (currPos.y - prevPos.y) * alpha;
     spot.z = prevPos.z + (currPos.z - prevPos.z) * alpha;
     spot.height = maxs.y - mins.y;
-    this.follow.place(view, spot, room.world, elapsed);
+    // The world of the player, which has the platforms in it.
+    this.follow.place(view, spot, player.world, elapsed);
     this.stage.showGhost(spot);
   }
 

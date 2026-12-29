@@ -57,6 +57,8 @@ export function tidy(move: ProMove): ProMove {
         ...(pitch === undefined ? {} : { pitch: units(pitch) }),
       };
     }
+    case 'wait':
+      return { ...move, seconds: seconds(move.seconds) };
   }
   return move satisfies never;
 }

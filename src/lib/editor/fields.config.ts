@@ -79,6 +79,20 @@ export const PART_FIELDS = {
   ],
   ladder: [...CORNERS, YAW],
   water: [...CORNERS, YAW],
+  platform: [
+    ...CORNERS,
+    { type: 'numbers', path: 'travel', label: 'Goes by', names: XYZ, note: 'From where it is to the other end of its way.' },
+    { type: 'number', path: 'seconds', label: 'Takes', unit: 'seconds one way', step: 0.5, note: 'Less is faster. It goes 3500 units a second at most.' },
+    { type: 'number', path: 'wait', label: 'Waits', unit: 'seconds at each end', step: 0.5, fallback: '0' },
+    { type: 'number', path: 'offset', label: 'Is ahead by', unit: 'seconds', step: 0.5, fallback: '0', note: 'So that several platforms do not all move together.' },
+    YAW, SURFACE,
+  ],
+  booster: [
+    ...CORNERS,
+    { ...YAW, label: 'Pushes to', note: '0 is north, to -Z. More turns left. The box turns along.' },
+    { type: 'number', path: 'pitch', label: 'Pushes up', unit: DEGREES, step: 15, fallback: '0', note: '90 is straight up. Below 0 pushes down.' },
+    { type: 'number', path: 'speed', label: 'Speed', unit: 'units a second', step: 50, note: 'Whoever touches it is at least this fast that way. Running is 250.' },
+  ],
 } as const satisfies Record<PartType, readonly Field[]>;
 
 const BACK_TO: readonly Field[] = [

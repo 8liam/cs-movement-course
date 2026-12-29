@@ -2,6 +2,7 @@ import { HULL_HALF_WIDTH, vec3 } from '@unsurf/cs-movement';
 import type { Box, Convex, Point } from '../../lib/geometry/geometry.types';
 import { dot } from '../../lib/geometry/vector';
 import type { BuiltRoom } from '../../lib/map/map.types';
+import { tickRateOf } from '../../lib/room/tick-rate';
 import { rideable } from '../hand/slope-line';
 import type { RiddenSlope } from '../hand/slope-line';
 import { DEGREES_TO_RADIANS } from '../hand/steering';
@@ -9,7 +10,7 @@ import { feetOn, isOver } from './flat';
 import { DUCK_MAXS, DUCK_MINS } from './hull';
 import { reversed, ridgesOf } from './ridges';
 import { RIDGE, SAME, SPOTS, STANDABLE } from './surfaces.config';
-import type { Face, Flat, Floor, Goal, Ladder, Pool, Surface, Surfaces, Tile } from './surfaces.types';
+import type { Boost, Face, Flat, Floor, Goal, Ladder, Lift, Pool, Surface, Surfaces, Tile } from './surfaces.types';
 
 type Unnamed<T extends Surface> = Omit<T, 'id' | 'name'>;
 
@@ -22,7 +23,7 @@ function boundsOf(points: readonly Flat[]): { readonly min: Flat; readonly max: 
   return { min: [Math.min(...xs), Math.min(...zs)], max: [Math.max(...xs), Math.max(...zs)] };
 }
 
-function tilesOf({ solids }: BuiltRoom): Tile[] {
+function tilesOf(solids: readonly Convex[]): Tile[] {
   return solids.flatMap(({ faces }) =>
     faces.flatMap(({ normal, points }) => {
       const [first] = points;
@@ -157,12 +158,19 @@ export function surfacesOf(room: BuiltRoom): Surfaces {
     ...room.stages.map(({ zone: { min, max } }, index): Unnamed<Goal> => ({ kind: 'goal', min, max, stage: index, middle: centre({ min, max }) })),
     ...room.zones.finish.map(({ min, max }): Unnamed<Goal> => ({ kind: 'goal', min, max, stage: room.stages.length, middle: centre({ min, max }) })),
   ];
-  const found: readonly (Unnamed<Floor> | Unnamed<Face> | Unnamed<Ladder> | Unnamed<Pool> | Unnamed<Goal>)[] = [
-    ...grouped(tilesOf(room)).flatMap((tiles) => floorOf(tiles, hasRoom) ?? []),
+  const tickRate = tickRateOf(room.definition);
+  const found: readonly (Unnamed<Floor> | Unnamed<Face> | Unnamed<Ladder> | Unnamed<Pool> | Unnamed<Goal> | Unnamed<Boost> | Unnamed<Lift>)[] = [
+    ...grouped(tilesOf(room.solids)).flatMap((tiles) => floorOf(tiles, hasRoom) ?? []),
     ...faces,
     ...room.ladders.map((ladder) => ladderOf(boxOf(ladder), hasRoom)),
     ...room.water.map((water): Unnamed<Pool> => ({ kind: 'water', ...boxOf(water), middle: centre(boxOf(water)) })),
     ...goals,
+    ...room.boosters.map((booster): Unnamed<Boost> => ({ kind: 'booster', ...boxOf(booster), push: booster.push, speed: booster.speed, middle: centre(boxOf(booster)) })),
+    ...room.platforms.flatMap((way): Unnamed<Lift>[] => {
+      // Nobody knows yet when a player gets there, so whether there is room shows when a move is played.
+      const top = floorOf(tilesOf([way]), () => true);
+      return top === null ? [] : [{ ...top, kind: 'platform', way, tickRate }];
+    }),
   ];
   const all = found.map((surface, id): Surface => ({ ...surface, id, name: `${surface.kind} ${surface.middle.map(Math.round).join(' ')}` }));
   return { all, slopes, widths: both.map(({ width }) => width) };

@@ -51,6 +51,9 @@ export const ANSWERS = {
 /** Cells of the ground plan as the physics has them, and how many a solid may cover before it counts everywhere. */
 export const CROWD_CELL = { size: 256, most: 64 } as const;
 
+/** As many solids does a platform count for. */
+export const PLATFORM_CROWD = 10;
+
 export const CHANGE_LIMITS = {
   /** Solids in one place, see `crowdOf`. */
   crowd: 1000,
@@ -82,7 +85,7 @@ export const CHANGE_TEXT = {
   size: (bytes: number, most: number) => `The file has ${bytes} bytes, and a map can have ${most}.`,
   encoding: 'The file is not UTF-8 text.',
   noClock: 'The map needs a start and a finish. Without them there is no clock, and so no board.',
-  crowd: (count: number, most: number) => `There are ${count} solids in one place, and ${most} is the most. With more of them it takes too long to check a run.`,
+  crowd: (count: number, most: number) => `There are ${count} solids in one place, and ${most} is the most. A moving platform counts as ${PLATFORM_CROWD}. With more of them it takes too long to check a run.`,
   takenBoard: (id: string) => `This is the same map as ${id} was, down to the last number, and its board belongs to somebody else. A maintainer has to look at this.`,
   brokenBoard: 'The board of this map can not be read, so nobody can say whose it is. A maintainer has to look at it first.',
   lostBoard: 'Another board of this account can not be read, and the number of this version may depend on it. A maintainer has to take it back from the history first.',

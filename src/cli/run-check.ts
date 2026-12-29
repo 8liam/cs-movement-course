@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
+import { canMeasure } from '../check/can-measure';
 import type { CheckAnswer, CheckProgress, Checker } from '../check/check.types';
 import { createNodeChecker } from '../check/node-checker';
 import { isNotJoined } from '../check/not-joined';
@@ -60,7 +61,7 @@ export async function runCheck(wish: CheckWish, { root, say, check = createNodeC
     const onProgress = (progress: CheckProgress): void => {
       if (progress.kind !== 'proven') return;
       say(CHECK_WORDS.proven(timeText(progress.proof.ticks / tickRateOf(map)), ((performance.now() - begun) / 1000).toFixed(1)));
-      if (measures) say(CHECK_WORDS.measuring);
+      if (measures) say(canMeasure(map) ? CHECK_WORDS.measuring : CHECK_WORDS.notMeasured);
     };
     // Each check has all threads.
     // oxlint-disable-next-line no-await-in-loop

@@ -1,7 +1,8 @@
 import { HULL_HALF_WIDTH, HULL_STAND_HEIGHT } from '@unsurf/cs-movement';
 import type { Box, Point } from '../geometry/geometry.types';
 import { turnerOf } from '../geometry/turn';
-import type { MapFile, MapPart, MapSign, MapZone, Rise } from '../map-file/map-file.types';
+import { scale } from '../geometry/vector';
+import type { MapFile, MapPart, MapSign, MapZone, PartOf, Rise } from '../map-file/map-file.types';
 import { laidPart } from './bounds';
 import type { Items } from './commands';
 import { FIRST_STAGE } from './editor.config';
@@ -9,9 +10,9 @@ import type { Axis } from './editor.types';
 import { minus, plus, snap, tidyPoint } from './exact';
 import { IdSource } from './new-id';
 import { spawnFor, stagesOf } from './stages';
-import { AHEAD, BEND_TURN, COLUMN_SIDES, HOLE_RIM, HULL_TAPER, NEW_SIZES, NEW_TEXT, STAIR_STEPS, ZONE_FIT, ZONE_SIZE } from './new-items.config';
+import { AHEAD, BEND_TURN, COLUMN_SIDES, HOLE_RIM, HULL_TAPER, NEW_SIZES, NEW_TEXT, PLATFORM_TIME, STAIR_STEPS, ZONE_FIT, ZONE_SIZE } from './new-items.config';
 import type { NewKind } from './new-items.config';
-import { plainYaw, quartersOf } from './turn-thing';
+import { plainYaw, quartersOf, withYaw } from './turn-thing';
 
 /** Where a new thing goes. */
 export interface Landing {
@@ -125,6 +126,17 @@ function newPart(kind: Exclude<NewKind, 'start' | 'stage' | 'finish' | 'reset' |
     }
     case 'hull':
       return { id: ids.next('shape'), type: kind, points: hullPoints(boxAt(landing, sizes.hull, grid)) };
+    case 'platform': {
+      const { size, travel } = sizes.platform;
+      return { id: ids.next(kind), type: kind, ...boxAt(landing, size, grid), travel: tidyPoint(scale(aheadOf(landing.yaw), travel)), ...PLATFORM_TIME };
+    }
+    case 'booster': {
+      const { size, speed, pitch } = sizes.booster;
+      // The box turns with its yaw, so its corners are those of one that looks north.
+      const box = boxAt({ ...landing, yaw: 0 }, size, grid);
+      const booster: PartOf<'booster'> = { id: ids.next(kind), type: kind, ...box, ...(pitch === 0 ? {} : { pitch }), speed };
+      return withYaw(booster, quarterYaw(landing.yaw));
+    }
     default:
       return rampAt(ids.next('ramp'), kind, landing, mode, grid);
   }

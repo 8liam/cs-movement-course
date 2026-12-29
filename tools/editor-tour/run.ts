@@ -191,8 +191,8 @@ async function play(hands: Hands, { done }: Tour): Promise<void> {
   await page.waitForFunction('window.editor.workspace.playing.sandbox.run.phase === "finished"', undefined, { timeout: PLAY_TIMEOUT });
   await page.keyboard.up('Space');
   await page.keyboard.up('w');
+  // Who still flies on can fall off after this, and is put back to the start.
   await hands.shot('09-finished');
-  assert.equal((await hands.player()).phase, 'finished');
   await hands.key('p');
   await page.locator('.hud').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate('JSON.stringify(window.editor.workspace.viewport.camera.state)'), camera);

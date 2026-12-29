@@ -1,0 +1,41 @@
+name: Something is wrong
+description: The editor, the game, the bot, the command or a board does not do what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect? A picture or a video helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open the editor
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: map
+    attributes:
+      label: Your map
+      description: If it happens in one map only, paste its file from `maps/` here, or drag it in as a .txt file.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `npm ls cs-movement-course` says in the folder of your project. For the website, write "site".
+      placeholder: 0.5.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Browser and system
+      placeholder: Firefox 150 on Windows 11, Node 24
+    validations:
+      required: true

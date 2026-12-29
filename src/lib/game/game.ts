@@ -289,10 +289,13 @@ export class Game {
     this.requestFrame();
   }
 
-  /** The mouse goes first: going fullscreen uses up the click that allows both. */
-  private takeControls(): Promise<LockResult> {
-    const mouse = this.lockPointer();
-    void this.guard.take();
+  /**
+   * The mouse goes first and has to be there: going fullscreen uses up the click that allows both, and on Linux
+   * the mouse is asked for twice.
+   */
+  private async takeControls(): Promise<LockResult> {
+    const mouse = await this.lockPointer();
+    if (mouse === 'locked') void this.guard.take();
     return mouse;
   }
 

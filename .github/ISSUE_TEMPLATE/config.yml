@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Send a map
+    url: https://github.com/8liam/cs-movement-maps#send-a-map
+    about: Maps for everybody, and their boards, are in a repository of their own.
+  - name: Report a hole in the security
+    url: https://github.com/8liam/cs-movement-course/security/advisories/new
+    about: In private, please, and not as an issue.

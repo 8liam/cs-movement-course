@@ -1,0 +1,145 @@
+# Brings a new version to npm. It starts when main has a version in package.json that npm does not have.
+# Nothing goes public by itself: npm keeps the package aside until the owner approves it there with a second factor.
+# There is no npm token. npm trusts this file by its name, so do not rename it. See CONTRIBUTING.md.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json, .github/workflows/release.yml]
+  # Looks whether a version was approved since, and then makes its release on GitHub public.
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  REGISTRY: https://registry.npmjs.org/cs-movement-course
+
+jobs:
+  look:
+    name: Is this version new?
+    if: github.repository == '8liam/cs-movement-course' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      isNew: ${{ steps.look.outputs.isNew }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: look
+        run: |
+          version=$(jq -r .version package.json)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z.]+)?$ ]] || { echo "::error::package.json has no good version."; exit 1; }
+          answer=$(curl --silent --retry 3 --output /dev/null --write-out '%{http_code}' "$REGISTRY/$version")
+          case $answer in
+            200) isNew=false ;;
+            404) isNew=true ;;
+            *) echo "::error::npm answered $answer."; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "isNew=$isNew" >> "$GITHUB_OUTPUT"
+          echo "$version is new: $isNew" >> "$GITHUB_STEP_SUMMARY"
+
+  # Runs the code of the project and of its packages, so it gets no right to publish.
+  pack:
+    name: Test and pack
+    needs: look
+    if: needs.look.outputs.isNew == 'true' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          # Another workflow could have put something into a cache.
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run e2e:project
+      - run: npm pack --pack-destination "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/cs-movement-course-*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that npm listens to. It runs nothing of the project.
+  stage:
+    name: Hand it to npm
+    needs: [look, pack]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - env:
+          VERSION: ${{ needs.look.outputs.version }}
+        run: |
+          # A version like 1.0.0-beta.1 must not become the one that npx takes.
+          tag=latest
+          if [[ $VERSION == *-* ]]; then tag=next; fi
+          npm stage publish "./cs-movement-course-$VERSION.tgz" --ignore-scripts --access public --tag "$tag"
+          echo "$VERSION waits on npm. Approve it at https://www.npmjs.com/package/cs-movement-course or with \`npm stage approve\`." >> "$GITHUB_STEP_SUMMARY"
+
+  draft:
+    name: Write the release notes
+    needs: [look, stage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.look.outputs.version }}
+    steps:
+      - run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG is there already."; exit 0; fi
+          options=()
+          if [[ $TAG == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$TAG" --draft --generate-notes --target "$GITHUB_SHA" --title "$TAG" "${options[@]}"
+
+  # A release on GitHub says that a version is out, so it waits until npm has it.
+  announce:
+    name: Show the releases that npm has
+    needs: look
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          drafts=$(gh release list --limit 20 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName')
+          for tag in $drafts; do
+            [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z.]+)?$ ]] || continue
+            answer=$(curl --silent --retry 3 --output /dev/null --write-out '%{http_code}' "$REGISTRY/${tag#v}")
+            if [[ $answer == 200 ]]; then gh release edit "$tag" --draft=false; else echo "$tag is not on npm yet ($answer)."; fi
+          done

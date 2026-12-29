@@ -19,6 +19,8 @@ It is `8liam/cs-movement-maps` when left out. `false` turns it off, and then nob
 
 The menu shows the ten best runs of the map. Watch plays one through the eyes of its player. Race puts one beside you as a ghost in the place of your own best run, also when the ghost is off in the settings. A map with checkpoints has two lists, Pro for runs without a teleport and TP for the others. Every other map has one.
 
+At each stage and at the finish the game says how far ahead or behind the player is. Whoever has no run of their own there and races nobody is compared with the record, and for that the game reads the file of that run once: see [playing.md](playing.md#the-time-at-a-stage).
+
 ### Sending a run
 
 After a best run a card stays over the game until the player goes on. It says how much faster the run is and what place it would get. Enter sends it, and so do "Submit best" and "Submit last" in the menu. That opens the form on GitHub with the map and the run filled in, and the player only has to press "Create" there.

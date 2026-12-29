@@ -1,5 +1,7 @@
 import type { MoveAction } from '../../lib/input/input.config';
+import type { Against } from '../../lib/game/stage-compare.types';
 import { seconds } from '../../utils/format';
+import { KIND_NAMES } from '../finish-card/finish-card.config';
 
 export const KEY_CAPS: readonly { action: MoveAction; cap: string }[] = [
   { action: 'forward', cap: 'W' },
@@ -19,6 +21,15 @@ export const RESPAWN_HINT = 'Press R for a new run';
 /** The stage that was reached, with the clock at that moment. */
 export function stageReached(stage: number, time: number): string {
   return `STAGE ${stage}  ${seconds(time)} s`;
+}
+
+export const AGAINST = 'against ';
+/** Which run a time is compared with. */
+export function comparedWith({ kind, list, login }: Against, hasCheckpoints: boolean): string {
+  const name = hasCheckpoints ? `${KIND_NAMES[list]} ` : '';
+  if (kind === 'best') return `your best ${name}run`;
+  if (kind === 'record') return `the ${name}record of ${login}`;
+  return `${login}, who you race`;
 }
 
 /** Pro is a run without a single teleport, and TP is one with some, in a room with checkpoints. */

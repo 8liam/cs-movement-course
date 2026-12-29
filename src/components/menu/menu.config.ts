@@ -25,5 +25,6 @@ export const CONTROLS: readonly Control[] = [
   ['1', 'checkpoint, in KZ'],
   ['2', 'teleport to it'],
   ['V', 'watch the best run'],
+  ['G', 'strafe trainer'],
   ['Esc', 'this menu'],
 ];

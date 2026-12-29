@@ -29,4 +29,5 @@ export const PRESTRAFES: readonly { label: string; prestrafe: Prestrafe }[] = [
 export const SCORE_NOTE = 'Best scores only count with the settings of the map. A reload goes back to them.';
 
 export const GHOST = { label: 'Ghost', note: 'Your best run beside you' } as const;
+export const TRAINER = { label: 'Strafe trainer', note: 'How good each jump was. G switches it' } as const;
 export const RESTART_NOTE = 'A run has one sensitivity and movement. Changing them starts it over.';

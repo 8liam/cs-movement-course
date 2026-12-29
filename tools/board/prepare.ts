@@ -7,6 +7,7 @@ import { judgeIssue } from '../../src/board/judge-issue';
 import { storeRun } from '../../src/board/store-run';
 import { syncBoards } from '../../src/board/sync-boards';
 import { emptyMap } from '../../src/lib/map-file/empty-map';
+import type { MapFile } from '../../src/lib/map-file/map-file.types';
 import { writeMap } from '../../src/lib/map-file/write-map';
 import { layMap } from '../../src/lib/map-file/lay-map';
 import { mapHash } from '../../src/lib/map-file/map-hash';
@@ -16,9 +17,14 @@ import { seededRandom } from '../../src/lib/testing/fuzz';
 import { mustRead } from '../../src/lib/testing/map-files';
 import { course } from '../../src/vite/vite';
 import { GAME_MODULE } from '../../src/vite/vite.config';
-import { BOARD_MAP, DAY, KZ_BOARD_MAP, KZ_PEOPLE, KZ_SITE_MAP, LONG_WAIT, PEOPLE, REPOSITORY, SITE_MAP } from './board.config';
+import { BOARD_MAP, DAY, KZ_BOARD_MAP, KZ_PEOPLE, KZ_SITE_MAP, LONG_WAIT, PEOPLE, REPOSITORY, SITE_MAP, STAGE_BOARD_MAP, STAGE_PERSON, STAGE_SITE_MAP } from './board.config';
 
 let issues = 0;
+
+function stageMap(): MapFile {
+  const map = emptyMap('bhop');
+  return { ...map, zones: [...map.zones, { id: 'stage-1', type: 'stage', min: [-64, 0, -376], max: [64, 96, -248], spawn: { at: [0, 0, -312], yaw: 0 } }] };
+}
 
 /** What the workflow does with an issue. Gives why it was turned away, or null. */
 export async function submit(root: string, user: { readonly id: number; readonly login: string }, map: string, text: string): Promise<string | null> {
@@ -36,7 +42,10 @@ export async function makeBoards(base: string, original: string | null): Promise
   if (original === null) await writeFile(file, writeMap(emptyMap('bhop')));
   else for (const name of ['maps', 'boards']) await cp(join(original, name), join(root, name), { recursive: true });
   await writeFile(join(root, 'maps', `${KZ_BOARD_MAP}.json`), writeMap(emptyMap('kz')));
+  await writeFile(join(root, 'maps', `${STAGE_BOARD_MAP}.json`), writeMap(stageMap()));
   await syncBoards(root);
+  const staged = await submit(root, STAGE_PERSON, STAGE_BOARD_MAP, await runText(stageMap(), hopping({ wait: 5 })));
+  if (staged !== null) throw new Error(`The run with a stage was turned away: ${staged}.`);
   for (const { id, login, isPro } of KZ_PEOPLE) {
     const problem = await submit(root, { id, login }, KZ_BOARD_MAP, await runText(emptyMap('kz'), stepping(!isPro)));
     if (problem !== null) throw new Error(`The run of ${login} was turned away: ${problem}.`);
@@ -75,6 +84,7 @@ export async function buildSite(base: string, boards: string): Promise<ReadonlyM
   await mkdir(join(root, 'maps'));
   await cp(join(boards, 'maps', `${BOARD_MAP}.json`), join(root, 'maps', `${SITE_MAP}.json`));
   await cp(join(boards, 'maps', `${KZ_BOARD_MAP}.json`), join(root, 'maps', `${KZ_SITE_MAP}.json`));
+  await cp(join(boards, 'maps', `${STAGE_BOARD_MAP}.json`), join(root, 'maps', `${STAGE_SITE_MAP}.json`));
   await writeFile(join(root, 'course.config.ts'), `export default { title: 'Board tour', leaderboard: '${REPOSITORY}' };\n`);
   const result = await build({
     root,

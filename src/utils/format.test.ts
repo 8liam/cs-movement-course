@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { stageReached } from '../components/hud/hud.config';
-import { score, seconds } from './format';
+import { difference, score, seconds } from './format';
 
 describe('a time on the screen', () => {
   it.each([64, 128])('is never faster than the run, and less than a hundredth slower, at %i ticks', (tickRate) => {
@@ -16,5 +16,19 @@ describe('a time on the screen', () => {
     expect(seconds(time)).toBe('10.01');
     expect(score(time, 'time')).toBe('10.01 s');
     expect(stageReached(1, time)).toBe('STAGE 1  10.01 s');
+  });
+});
+
+describe('the difference between two times', () => {
+  it.each([
+    [1240, 1280, 128, '-0.31'],
+    [1280, 1240, 128, '+0.31'],
+    [640, 640, 64, '0.00'],
+    [641, 640, 64, '+0.02'],
+    // 6.2421875 and 6.25 both show 6.25.
+    [799, 800, 128, '-1 tick'],
+    [800, 799, 128, '+1 tick'],
+  ])('of %d and %d ticks at %d is %s', (ticks, than, rate, text) => {
+    expect(difference(ticks / rate, than / rate, rate)).toBe(text);
   });
 });

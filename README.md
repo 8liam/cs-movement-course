@@ -65,6 +65,7 @@ To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](http
 | [Map files](docs/map-format.md) | The JSON of a map, to write one by hand |
 | [The package](docs/package.md) | The game, the editor and the simulation in your own code, and maps in TypeScript |
 | [The code of the editor](docs/editor-code.md) | How it is built, and how to add a tool |
+| [How it looks](docs/design.md) | Sizes, colours, and what a button has to say |
 | [Replays](docs/replay-format.md) | What is in a run |
 | [Plan](docs/plan.md) | What was decided, and what was measured |
 

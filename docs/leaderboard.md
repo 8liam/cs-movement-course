@@ -58,7 +58,7 @@ A map can be changed as often as its maker likes. It keeps its name, and the ver
 - Only the board of the newest version is open. An older board that has a run on it stays as a file, with `"isOpen": false`, and so do its runs. An older board that nobody has a run on is deleted, so trying things out leaves nothing behind.
 - Putting an older version back opens its board again, with its number and its runs. When nobody had a run on it, there is no such board any more, and it counts as a new version.
 - A folder with another name does not start the numbers again, as long as it belongs to the same account.
-- A board that can not be read is made again when nobody has a run on it. One with runs is left to a maintainer, because its number and its owner are only in that file: take it back from the history.
+- A board that can not be read is made again when nobody has a run on it. One with runs is left to a maintainer, because its number and its owner are only in that file: take it back from the history. Until then no map of that person gets a new board, because its number may depend on the lost one.
 - An update of the game that changes the physics or the rules is a new version of every map too.
 
 The check of a pull request says which version it makes, and how many runs stop counting with it. The number is `mapVersion` in the file of the board. Boards made before 0.4.0 of this package get theirs the next time that "Boards" runs. The game has no list of the old versions yet. A site that still has an old version of the map shows its board if there is one, and can not submit to it.
@@ -71,9 +71,9 @@ The check of a pull request takes only maps in the folder of whoever opened it. 
 
 A name on GitHub can change and then go to somebody else, and the number of an account can not. So the workflow "Boards" writes the number down in `owners/<owner>.json` when a folder is new, and never changes it. The check looks at both: whoever takes a name that was given up can not touch the maps of the one who had it.
 
-When somebody changes their name, a maintainer renames their folder in `maps/`. The boards go by the hash, so every run stays. The old file in `owners/` stays too, and keeps the old name closed. To give that name to its new holder, delete the file by hand.
+When somebody changes their name, a maintainer renames their folder in `maps/`. The boards go by the hash, so every run stays, and "Boards" writes the new name into them, the closed ones too. The old file in `owners/` stays, and keeps the old name closed. To give that name to its new holder, delete the file by hand, but only after "Boards" ran with the renamed folder. Before that nothing else says whose the old boards are.
 
-A map that lies in `maps/` itself, or in a folder with another kind of name, gets no board. The workflow "Boards" makes all the others, says what is wrong and then fails, so that somebody looks at it. It does the same for a map that can not be read, and closes no board while there is such a map, because one may belong to it.
+A map that lies in `maps/` itself, or in a folder with another kind of name, gets no board. The workflow "Boards" makes all the others, says what is wrong and then fails, so that somebody looks at it. It does the same for a map that can not be read, and leaves a board open when it may belong to such a map.
 
 A board stays with its owner, also when it is closed. Somebody else who sends an old version of a map does not get the runs on it. A maintainer can give a board away by changing `map` in its file.
 

@@ -70,6 +70,13 @@ jobs:
           - { name: Node 24, os: ubuntu-latest, node: 24 }
           - { name: Windows, os: windows-latest, node: 24 }
     steps:
+      - name: Work on the faster disk
+        if: runner.os == 'Windows'
+        shell: bash
+        # The usual folders are on a slow one, and this installs a project twice. setup-node asks npm where its cache is.
+        run: |
+          mkdir "$RUNNER_TEMP/temp"
+          printf '%s\n' "TEMP=$RUNNER_TEMP\\temp" "TMP=$RUNNER_TEMP\\temp" "npm_config_cache=$RUNNER_TEMP\\npm" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -97,10 +104,6 @@ jobs:
       # Uses the Chrome that is on the machine.
       - name: Make a project with the packed package, build it, open it and save a map
         run: npm run e2e:project
-        env:
-          # On Windows the usual folder is on a slower disk.
-          TEMP: ${{ runner.os == 'Windows' && runner.temp || '' }}
-          TMP: ${{ runner.os == 'Windows' && runner.temp || '' }}
 
   # GitHub has few Macs, and a job can wait ten minutes for one. So a pull request does without, and main does not.
   mac:

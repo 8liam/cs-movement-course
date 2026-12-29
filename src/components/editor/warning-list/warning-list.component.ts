@@ -20,7 +20,9 @@ export class WarningList {
   readonly root: HTMLElement;
   private readonly editor: MapEditor;
   private readonly handlers: WarningListHandlers;
-  private readonly flyout = new Flyout({ name: WARNING_LIST_TEXT.none, stays: true });
+  private readonly flyout = new Flyout({ name: WARNING_LIST_TEXT.label, stays: true });
+  /** In place of the button while there is nothing to open. */
+  private readonly none = el('span', 'ed-note', WARNING_LIST_TEXT.none);
   private readonly stop: () => void;
 
   constructor(editor: MapEditor, handlers: WarningListHandlers) {
@@ -28,6 +30,7 @@ export class WarningList {
     this.handlers = handlers;
     this.flyout.box.ariaLabel = WARNING_LIST_TEXT.label;
     this.root = this.flyout.root;
+    this.root.prepend(this.none);
     this.stop = warningsFor(editor).subscribe(() => {
       this.show();
       handlers.onFound();
@@ -37,6 +40,7 @@ export class WarningList {
 
   /** With the keyboard in it. */
   open(): void {
+    if (this.flyout.button.hidden) return;
     this.flyout.show(true);
     (this.flyout.box.querySelector('button') ?? this.flyout.button).focus();
   }
@@ -49,14 +53,16 @@ export class WarningList {
   private show(): void {
     const { list } = warningsFor(this.editor);
     const { button: opener, box } = this.flyout;
-    opener.textContent = list.length === 0 ? WARNING_LIST_TEXT.none : WARNING_LIST_TEXT.some(list.length);
-    opener.classList.toggle('ed-warned', list.length > 0);
+    this.none.hidden = list.length > 0;
+    opener.hidden = list.length === 0;
     if (list.length === 0) {
-      box.replaceChildren(el('p', 'ed-empty', WARNING_LIST_TEXT.empty));
+      this.flyout.show(false);
       return;
     }
+    opener.textContent = WARNING_LIST_TEXT.some(list.length);
+    opener.classList.add('ed-warned');
     const more = list.length > MOST_WARNINGS ? [el('p', 'ed-empty', WARNING_LIST_TEXT.more(list.length - MOST_WARNINGS))] : [];
-    box.replaceChildren(el('p', 'ed-note', WARNING_LIST_TEXT.note), el('ul', 'ed-warnings', ...list.slice(0, MOST_WARNINGS).map((warning) => el('li', '', this.row(warning)))), ...more);
+    box.replaceChildren(el('h2', '', WARNING_LIST_TEXT.label), el('p', 'ed-note', WARNING_LIST_TEXT.note), el('ul', 'ed-warnings', ...list.slice(0, MOST_WARNINGS).map((warning) => el('li', '', this.row(warning)))), ...more);
   }
 
   private row({ key, text, missing }: MapWarning): HTMLElement {

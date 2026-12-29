@@ -68,7 +68,7 @@ async function build(hands: Hands, { done }: Tour): Promise<void> {
   await hands.pick('finish, finish zone');
   await page.getByRole('option', { name: 'Finish, block' }).click({ modifiers: ['ControlOrMeta'] });
   assert.equal(await hands.chosen.count(), 2);
-  await hands.type('Move by, Z', String(FINISH_BY));
+  await hands.type('Move this far, Z', String(FINISH_BY));
   await hands.leaveField();
 
   for (const [index, ahead] of HOPS.entries()) {
@@ -139,10 +139,10 @@ async function pull(hands: Hands, { done }: Tour): Promise<void> {
 
   await hands.key('1');
   // A box around everything selects it all.
-  const corner = { x: 262, y: 54 };
+  const corner = { x: 276, y: 54 };
   await page.keyboard.press('Escape');
   await hands.key('f');
-  await hands.drag(corner, { x: 1000, y: 680 });
+  await hands.drag(corner, { x: 990, y: 666 });
   assert.match((await page.locator('.ed-inspector:visible h2').textContent()) ?? '', /selected$/);
   await hands.shot('06-all-selected');
   await hands.key('Escape');
@@ -285,7 +285,7 @@ async function files(tour: Tour): Promise<void> {
   await none.page.getByText('Your first map').waitFor();
   await none.page.getByLabel('Surf').check();
   await none.shot('13-first-map');
-  await none.button('Make it').click();
+  await none.button('Make the map').click();
   await none.ready();
   assert.equal((await none.map()).title, 'My map');
   await none.close();

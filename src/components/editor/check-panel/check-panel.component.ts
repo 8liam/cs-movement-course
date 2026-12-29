@@ -75,7 +75,7 @@ export class CheckPanel {
     }
     this.short.textContent = card.short;
     this.flyout.button.dataset['tone'] = card.tone;
-    this.flyout.button.ariaLabel = `${CHECK_TEXT.question} ${card.short}`;
+    this.flyout.button.ariaLabel = `${CHECK_TEXT.question}: ${card.short}`;
     this.progress.set(card.progress ?? '');
     this.draw(card);
     // Whoever closed the box to go on building still hears of it.

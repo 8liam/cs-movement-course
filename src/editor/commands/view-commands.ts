@@ -8,8 +8,8 @@ import { COMMAND_TEXT } from './commands.config';
 /** Looking around, playing and saving. Nothing here changes the map but undo. */
 export function viewCommands({ editor, viewport, save, play, say, openPanel, showHelp }: Workbench): readonly Command[] {
   return [
-    { id: 'play', group: 'Map', does: 'Play from the spawn', keys: [{ code: PLAY_KEY, shift: false }], run: () => play('spawn') },
-    { id: 'play-here', group: 'Map', does: 'Play from where the camera is', keys: [{ code: PLAY_KEY, shift: true }], run: () => play('camera') },
+    { id: 'play', group: 'Map', does: 'Play, and go back to the editor', keys: [{ code: PLAY_KEY, shift: false }], run: () => play('spawn') },
+    { id: 'play-here', group: 'Map', does: 'Play from here, where the camera is', keys: [{ code: PLAY_KEY, shift: true }], run: () => play('camera') },
     {
       id: 'play-stage', group: 'Map', does: 'Play from the stage that is selected',
       run: () => {
@@ -18,17 +18,17 @@ export function viewCommands({ editor, viewport, save, play, say, openPanel, sho
         else play({ stage });
       },
     },
-    { id: 'check', group: 'Map', does: 'Can it be done? Shows who has done it, and lets the bot try', keys: [{ code: 'KeyB' }], run: () => openPanel(CHECK_PANEL) },
+    { id: 'check', group: 'Map', does: 'Check whether the map can be finished', keys: [{ code: 'KeyB' }], run: () => openPanel(CHECK_PANEL) },
     { id: 'save', group: 'Map', does: 'Save now. It also saves by itself', keys: [{ key: 's', command: true }], run: () => void save() },
     { id: 'undo', group: 'Map', does: 'Undo', keys: [{ key: 'z', command: true, shift: false }], repeats: true, run: () => editor.undo() },
     { id: 'redo', group: 'Map', does: 'Redo', keys: [{ key: 'z', command: true, shift: true }, { key: 'y', command: true }], repeats: true, run: () => editor.redo() },
-    { id: 'help', group: 'Map', does: 'All keys', keys: [{ key: '?' }], run: showHelp },
+    { id: 'help', group: 'Map', does: 'This help', keys: [{ key: '?' }], run: showHelp },
 
     { id: 'view-free', group: 'Look around', does: '3D view', keys: [{ code: 'Digit1' }], run: () => viewport.setMode('free') },
     { id: 'view-top', group: 'Look around', does: 'From above, without perspective', keys: [{ code: 'Digit2' }], run: () => viewport.setMode('top') },
     { id: 'view-front', group: 'Look around', does: 'From the front', keys: [{ code: 'Digit3' }], run: () => viewport.setMode('front') },
     { id: 'view-side', group: 'Look around', does: 'From the side', keys: [{ code: 'Digit4' }], run: () => viewport.setMode('side') },
-    { id: 'focus', group: 'Look around', does: 'Look at the selection, or at everything', keys: [{ code: 'KeyF' }], run: () => viewport.focus() },
+    { id: 'focus', group: 'Look around', does: 'Go to what is selected, or see everything', keys: [{ code: 'KeyF' }], run: () => viewport.focus() },
 
     { id: 'zones', group: 'Look around', does: 'Hide zones and names, or show them again', keys: [{ code: 'KeyZ', shift: true }], run: () => viewport.switchZones() },
 

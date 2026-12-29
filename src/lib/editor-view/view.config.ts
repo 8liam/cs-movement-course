@@ -139,5 +139,5 @@ export const VIEW_NOTES = {
   look: 'WASD to fly, Q down, E up, Shift faster. The wheel changes the speed.',
   pan: 'Move the mouse to push the picture along.',
   speed: (speed: number) => `Speed ${speed}`,
-  fall: (height: string) => `Fall height ${height}`,
+  fall: (height: string) => `Fallen below ${height}`,
 } as const;

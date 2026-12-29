@@ -6,6 +6,7 @@ import type { PublishWay } from '../../../lib/publish/publish-address';
 import { cleanLogin, cleanName, loginProblem, nameProblem } from '../../../lib/publish/publish-names';
 import type { Standing } from '../../../lib/publish/publish-source';
 import { button, el } from '../../../utils/dom';
+import { closeBeside } from '../dialog/dialog.component';
 import { canSend, isUpdate, noteOnRuns, notesOnMap, standingText, stepsFor } from './publish-card';
 import { PUBLISH_TEXT, TYPING_PAUSE } from './publish-panel.config';
 import type { PublishNote, PublishPanelOptions, SentMap } from './publish-panel.types';
@@ -87,14 +88,16 @@ export class PublishPanel {
       this.address,
       this.standingBox,
       ...(isOnSite(options.repository) ? [el('p', 'ed-note', PUBLISH_TEXT.licence)] : []),
-      el('div', 'ed-actions', this.send, button('ed-button', PUBLISH_TEXT.copy, () => void this.copyOnly()), button('ed-button', PUBLISH_TEXT.close, () => this.root.close())),
+      this.said,
+      el('div', 'ed-actions ed-foot', this.send, button('ed-button', PUBLISH_TEXT.copy, () => void this.copyOnly()), button('ed-button', PUBLISH_TEXT.close, () => this.root.close())),
     );
     this.form.noValidate = true;
     this.form.addEventListener('submit', (event) => {
       event.preventDefault();
       void this.publish(isUpdate(this.standing) ? 'update' : 'new');
     });
-    this.root.append(this.title, this.form, this.steps, this.said);
+    closeBeside(this.root);
+    this.root.append(this.title, this.form, this.steps);
     this.root.addEventListener('close', () => {
       // It comes a moment later, and the dialog may be open again by then.
       if (!this.root.open) this.forgetQuestion();
@@ -124,7 +127,7 @@ export class PublishPanel {
     this.title.textContent = PUBLISH_TEXT.title;
     this.form.hidden = false;
     this.steps.hidden = true;
-    this.said.textContent = '';
+    this.say('', this.form);
     this.drawNotes();
     this.lookUp();
     (this.map === null ? this.login.input : this.title).focus();
@@ -219,6 +222,12 @@ export class PublishPanel {
 
   // -- Sending ----------------------------------------------------------------
 
+  /** Right over the buttons, because they are what it is about. */
+  private say(text: string, part: HTMLElement): void {
+    this.said.textContent = text;
+    part.querySelector('.ed-foot')?.before(this.said);
+  }
+
   private async copy(text: string): Promise<boolean> {
     try {
       await this.options.copy(text);
@@ -233,7 +242,7 @@ export class PublishPanel {
     if (await this.copy(text)) this.said.textContent = PUBLISH_TEXT.copied;
     else {
       this.said.textContent = PUBLISH_TEXT.copyFailed;
-      if (this.steps.querySelector('textarea') === null) (this.steps.hidden ? this.form : this.steps).append(this.textBox(text));
+      if (this.root.querySelector('textarea') === null) this.said.after(this.textBox(text));
     }
   }
 
@@ -278,7 +287,6 @@ export class PublishPanel {
     this.title.textContent = PUBLISH_TEXT.stepsTitle;
     this.form.hidden = true;
     this.steps.hidden = false;
-    this.said.textContent = '';
     this.steps.replaceChildren(
       el('p', '', isByHand ? PUBLISH_TEXT.stepsManual : PUBLISH_TEXT.stepsAbout),
       ...(isByHand ? [this.textBox(text)] : []),
@@ -287,7 +295,7 @@ export class PublishPanel {
       el('p', 'ed-publish-address', el('b', '', mapAddress(repository, map))),
       ...(page.way === 'new' ? [el('div', 'ed-publish-instead', PUBLISH_TEXT.isThere, button('ed-button', PUBLISH_TEXT.updateInstead, () => void this.publish('update')))] : []),
       el(
-        'div', 'ed-actions',
+        'div', 'ed-actions ed-foot',
         linkTo('ed-button ed-play', isByHand ? PUBLISH_TEXT.open : PUBLISH_TEXT.again, page.address),
         button('ed-button', PUBLISH_TEXT.copy, () => void this.copyOnly()),
         linkTo('ed-button', PUBLISH_TEXT.pulls, pullsAddress(repository, map.owner)),
@@ -295,6 +303,7 @@ export class PublishPanel {
         button('ed-button', PUBLISH_TEXT.close, () => this.root.close()),
       ),
     );
+    this.say('', this.steps);
     this.title.focus();
   }
 }

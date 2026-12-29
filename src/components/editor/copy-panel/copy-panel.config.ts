@@ -1,4 +1,4 @@
 export const COPY_PANEL_TEXT = {
-  title: 'Rows and copies',
+  title: 'Make copies',
   cancel: 'Cancel',
 } as const;

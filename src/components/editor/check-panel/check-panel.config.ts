@@ -1,12 +1,12 @@
 import type { Hardness } from '../../../check/check.types';
 
 export const CHECK_TEXT = {
-  question: 'Can it be done?',
+  question: 'Check map',
   note: 'You can save, play and share it all the same.',
   short: {
     player: 'Done by a player',
     bot: 'Done by the bot',
-    open: 'Not shown yet',
+    open: 'No way found',
     old: 'The map changed',
     none: 'Not checked',
     refused: 'Nothing to check',
@@ -14,9 +14,9 @@ export const CHECK_TEXT = {
     measure: 'Measuring',
   },
 
-  none: 'Nobody has shown it yet',
-  noneLines: ['The bot can look for a way from the spawn to the finish, within the limits of a hand. You can go on building meanwhile.'],
-  check: 'Check it',
+  none: 'Can this map be finished?',
+  noneLines: ['A bot can look for a way from the spawn to the finish, with no more than a person can do. You can go on building meanwhile.'],
+  check: 'Let the bot try',
   tryIt: 'Try it yourself',
 
   player: (time: string) => `Somebody finished this map here in ${time} s.`,
@@ -24,7 +24,7 @@ export const CHECK_TEXT = {
   askBot: 'The bot can look for a way too. It may find a skip you did not mean.',
   checkToo: 'Let the bot try',
 
-  bot: (time: string) => `The bot got to the finish in ${time} s, within the limits of a hand.`,
+  bot: (time: string) => `The bot got to the finish in ${time} s, with no more than a person can do.`,
   skips: 'It takes the easiest way it finds. Watch it to see if there is a skip you did not mean.',
   watchBot: 'Watch the bot',
 
@@ -34,8 +34,8 @@ export const CHECK_TEXT = {
   notJoined: 'It can do each stage by itself, but it found no run that does them all in one go.',
   platforms: 'The bot is weak with moving platforms, where the moment counts. A player may well do it.',
   stuckInMap: 'The picture shows how far it got.',
-  look: 'Look at the place',
-  lookOf: (stage: string) => `Look at the place in ${stage}`,
+  look: 'Go to the place',
+  lookOf: (stage: string) => `Go to the place in ${stage}`,
   longer: 'Search longer, in another way',
 
   old: 'The map changed since',
@@ -64,7 +64,7 @@ export const CHECK_TEXT = {
   measureAgain: 'Measure again',
 
   wholeMap: 'The whole map',
-  done: (short: string) => `Can it be done? ${short}.`,
+  done: (short: string) => `Check map: ${short}.`,
   playFirst: 'Nobody has finished this map here yet. Play it from the spawn to the finish, and the run is kept.',
 } as const;
 

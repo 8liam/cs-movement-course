@@ -29,11 +29,13 @@ function group(label: string, nodes: Iterable<HTMLElement>): HTMLElement {
   return node;
 }
 
-/** The name of the map, undo, the views, how saving goes, and Play. */
+/** From left to right: which map this is, what changes it, how it is looked at, and what finishes it. */
 export class TopBar {
   readonly root: HTMLElement;
-  /** Room for more, like a list of maps. */
-  readonly more = el('div', 'ed-more');
+  /** Room for more beside the name, like a list of maps, and before the buttons that finish it. */
+  readonly ofMap = el('div', 'ed-group');
+  readonly toFinish = el('div', 'ed-group');
+  private readonly id: string;
   private readonly name = new LiveText('ed-title');
   private readonly undo: HTMLButtonElement;
   private readonly redo: HTMLButtonElement;
@@ -43,6 +45,7 @@ export class TopBar {
   private readonly tools: ReadonlyMap<string, HTMLButtonElement>;
 
   constructor({ id, tools, run, canPublish, onTool, onSaveState }: TopBarOptions) {
+    this.id = id;
     this.undo = button('ed-button', TOP_TEXT.undo, () => run('undo'));
     this.redo = button('ed-button', TOP_TEXT.redo, () => run('redo'));
     this.save = button('ed-button ed-save', '', onSaveState);
@@ -58,25 +61,19 @@ export class TopBar {
     this.zones.title = TOP_TEXT.zonesNote;
     this.root = el(
       'header', 'ed-top',
-      el('h1', '', this.name.node, el('small', '', id)),
-      this.more,
-      el('div', 'ed-segments', this.undo, this.redo),
+      el('div', 'ed-group ed-of-map', el('h1', '', this.name.node), this.ofMap, this.save),
       // One tool is no choice.
-      ...(this.tools.size > 1 ? [group(TOP_TEXT.tools, this.tools.values())] : []),
-      group(TOP_TEXT.views, this.views.values()),
-      this.zones,
-      el('span', 'ed-space'),
-      this.save,
-      button('ed-button', TOP_TEXT.help, () => run('help')),
-      ...(canPublish ? [publish] : []),
-      playHere,
-      play,
+      el('div', 'ed-group', group(TOP_TEXT.steps, [this.undo, this.redo]), ...(this.tools.size > 1 ? [group(TOP_TEXT.tools, this.tools.values())] : [])),
+      el('div', 'ed-group', group(TOP_TEXT.views, this.views.values()), this.zones),
+      el('div', 'ed-group ed-finish', this.toFinish, ...(canPublish ? [publish] : []), playHere, play),
     );
     this.root.ariaLabel = TOP_TEXT.label;
   }
 
   showMap({ map, undoLabel, redoLabel }: MapEditor): void {
     this.name.set(map.title);
+    // A long one is cut off.
+    this.name.node.title = TOP_TEXT.titleOf(map.title, this.id);
     this.undo.disabled = undoLabel === null;
     this.redo.disabled = redoLabel === null;
     this.undo.title = undoLabel === null ? TOP_TEXT.undo : TOP_TEXT.undoOf(undoLabel);

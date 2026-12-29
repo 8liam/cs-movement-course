@@ -53,7 +53,7 @@ it('offers to check a map that nobody has finished', () => {
 it('says who has done it', () => {
   const bot = cardOf({ bot: BOT });
   expect(bot).toMatchObject({ short: 'Done by the bot', tone: 'done' });
-  expect(textOf(bot)).toContain('2.00 s, within the limits of a hand');
+  expect(textOf(bot)).toContain('2.00 s, with no more than a person can do');
   expect(textOf(bot)).toContain('a skip you did not mean');
   expect(actionsOf(bot)).toEqual(['watch-bot', 'measure']);
   const both = cardOf({ bot: BOT, player: PLAYER });
@@ -70,7 +70,7 @@ it('says when only the run through all stages is missing', () => {
 
 it('says where it got stuck and that this is no proof', () => {
   const card = cardOf({ open: OPEN });
-  expect(card).toMatchObject({ short: 'Not shown yet', tone: 'open' });
+  expect(card).toMatchObject({ short: 'No way found', tone: 'open' });
   expect(textOf(card)).toContain('Stage 2: The bend');
   expect(textOf(card)).toContain('searched for 60 seconds');
   expect(textOf(card)).toContain('does not mean that it can not be done');

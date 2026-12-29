@@ -23,20 +23,20 @@ Open the address it prints. You are in the editor, in a small map that already w
 
 - **Parts** are on the left: blocks, ramps, ladders, water, moving platforms, boosters and text. Click one or drag it into the map. Drag its handles, or type exact numbers on the right.
 - **Zones** are boxes you draw: start, stage, finish and reset. Click one, then drag over the floor.
-- **P** plays the map from the spawn, and P again brings you back. The button "Keys" lists all other keys.
+- **P** plays the map from the spawn, and P again brings you back. The button "Help" at the bottom lists all other keys.
 - Every change is saved by itself, in `maps/my-map.json`.
 
 The [guide to the editor](docs/editor.md) shows the rest, from ramps that join exactly to stages.
 
 ## 3. Find out if it can be done
 
-Press **B** in the editor, then "Check it". A bot looks for a way from the spawn to the finish that a hand could do. When it finds one, you can watch it.
+Press **B** in the editor, then "Let the bot try". A bot looks for a way from the spawn to the finish that a hand could do. When it finds one, you can watch it.
 
 | It says | What it means |
 | --- | --- |
 | Done by a player | Somebody finished this map in your browser |
 | Done by the bot | There is a way. It may be a skip you did not mean, so watch it |
-| Not shown yet | The bot found nothing in this time. A person may still do it |
+| No way found | The bot found nothing in this time. A person may still do it |
 
 "How hard is it?" gives easy, medium or hard. Take that as a hint: on hard maps it is often wrong. In the terminal, `npx cs-movement-course check` does the same for all your maps. [docs/check.md](docs/check.md) says how far the answers can be trusted.
 

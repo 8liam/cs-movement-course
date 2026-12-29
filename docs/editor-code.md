@@ -40,7 +40,7 @@ Everything is a list in [`src/editor/extensions.ts`](../src/editor/extensions.ts
 | Something with a key or a button | `Command` | The next ramp |
 | Something on the page | `PanelSource` | The list of maps, the stages (`panels.ts`), rows and copies (`build-panels.ts`) |
 
-A command is in the help by itself. A tool is taken in hand with `useTool(id)` of the `ToolContext`, and `useTool()` goes back to selecting. A tool may have `start` and `stop` for when it is taken and put away. A panel with the place `above` stands over the fields of what is selected. One with `isInBar: false` has no button at the top, because something else starts it. A panel with `open` can be opened by a command, with `openPanel(id)` of the `Workbench`.
+A command is in the help by itself. A tool is taken in hand with `useTool(id)` of the `ToolContext`, and `useTool()` goes back to selecting. A tool may have `start` and `stop` for when it is taken and put away. A panel with the place `above` stands over the fields of what is selected, `map` beside the name of the map, `finish` before Publish and Play, and `status` at the bottom. The help puts a command into the task that `HELP_TASKS` names for it, or at the end. One with `isInBar: false` has no button at the top, because something else starts it. A panel with `open` can be opened by a command, with `openPanel(id)` of the `Workbench`.
 
 A handle can have a `label`, one or two words beside the pointer that rests on it. While it is pulled, `note` says what the number is now, on as many lines as it needs. When `update` of a drag gives false, `drag.problem` says why.
 
@@ -113,7 +113,7 @@ The next ramp begins where `layRamp` ends the one before it, runs the same way a
 
 A field shows as many decimals as fit. While it is used, and as its title, it shows the number as it is in the file. Looking at it changes nothing.
 
-The corner tool shows the corners of a block or a wedge too. The first change of one makes it a free shape, in the same step of undo. The button "Make it a free shape" does that without a change, for several at once. A block stays the same solid to the last bit. So does a wedge that is not turned or turned by quarters, but the order of its planes is another one, and so is the hash of the map. A wedge turned by anything else can differ in the last digits, below 0.00000000001 units, because the format sorts the corners of a free shape.
+The corner tool shows the corners of a block or a wedge too. The first change of one makes it a free shape, in the same step of undo. The button "Change to a free shape" does that without a change, for several at once. A block stays the same solid to the last bit. So does a wedge that is not turned or turned by quarters, but the order of its planes is another one, and so is the hash of the map. A wedge turned by anything else can differ in the last digits, below 0.00000000001 units, because the format sorts the corners of a free shape.
 
 Corners are numbered as they are in the file. A turned shape turns around the middle of its box, so `hull-shape.ts` shifts the numbers of all corners when one moves, and the others stay where they stand in the map.
 
@@ -139,15 +139,15 @@ Copies are one step of undo, however many there are. Their step is added as it i
 
 **Text.** T, or a text tile, writes on the floor or the wall that is clicked. A double click on text in the picture changes it.
 
-## Can it be done?
+## Check map
 
-The button beside the warnings, or B, says whether somebody has shown that the map can be finished. It never stops anyone from saving, playing or sharing.
+The button "Check map" at the top, or B, says whether somebody has shown that the map can be finished. It never stops anyone from saving, playing or sharing.
 
 | It says | When |
 | --- | --- |
 | Done by a player | Somebody finished this very map in this browser, in the game or in the editor. A try that began at a stage or at the camera does not count |
 | Done by the bot | The search found a way within the limits of a hand. It takes the easiest one, so watching it also shows a skip that nobody meant |
-| Not shown yet | The search gave up. The picture shows how far it got and where it wanted to go. That does not mean that it can not be done |
+| No way found | The search gave up. The picture shows how far it got and where it wanted to go. That does not mean that it can not be done |
 | The map changed | There was an answer for the map before the last change |
 
 `PersonCheck` in `src/lib/editor` keeps the answers by the hash of the map while the page is open. So undo brings an answer back, and a new title or text changes nothing. The hash is made a moment after a change and never during a drag. One check runs at a time, for the map as it was when it began, and leaving the map ends it. The first search takes at most 60 seconds, and each one after that has twice as long and another seed.

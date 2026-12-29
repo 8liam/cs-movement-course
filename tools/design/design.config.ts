@@ -1,11 +1,11 @@
 /** CSS that takes its sizes and colours from `src/client/tokens.css`. One line for each file. */
 export const CHECKED_FILES = [
   'src/client/client.css',
+  'src/editor/editor.css',
 ] as const;
 
 /**
- * Not checked, with the reason. `src/editor/editor.css` and the viewer come into the list above when they have moved to
- * the tokens.
+ * Not checked, with the reason. The viewer comes into the list above when it has moved to the tokens.
  */
 export const UNCHECKED_FILES = {
   'src/client/tokens.css': 'The tokens are made here.',
@@ -21,6 +21,14 @@ export interface Exception {
 /** Values that are allowed as they are. */
 export const EXCEPTIONS: readonly Exception[] = [
   { property: 'margin-left', value: '-1px', reason: 'Two choices beside each other share one line.' },
+  { property: '--axis-x', value: '#cd3234', reason: 'The red of the X arrow in the picture of the map.' },
+  { property: '--axis-y', value: '#268c3e', reason: 'The green of the Y arrow.' },
+  { property: '--axis-z', value: '#2868de', reason: 'The blue of the Z arrow.' },
+  {
+    property: 'box-shadow',
+    value: 'var(--glass-rim), var(--glass-shade)',
+    reason: 'The note over a map that is tried out is of the glass of the HUD.',
+  },
 ];
 
 /** The properties that take a token. */

@@ -4,6 +4,8 @@ For everybody who changes the game, the editor or a page around them. The number
 
 The maps are grey, drawn with thin lines. What lies over them is paper with ink on it. No gradients, no glass, no glow.
 
+What is drawn over the game while somebody plays has a look of its own, glass with blue keys. It is in [`src/client/hud.css`](../src/client/hud.css), and these rules are not for it.
+
 ## What a player has to see at once
 
 1. **What can I press?** Only what can be pressed has an edge (`--cs-edge`) and a radius of 4. Text that does nothing never looks like a button.
@@ -40,7 +42,7 @@ The space around a group is larger than the space in it. The room inside a panel
 
 | Height | For |
 | --- | --- |
-| 28 | The editor, where many are in sight |
+| 28 | Where many are in sight: the editor, and the rows of a list |
 | 36 | Everywhere else |
 | 48 | The one blue button, and everything for a thumb |
 
@@ -49,3 +51,7 @@ Give a control its height, centre what is in it and add `padding-bottom: var(--c
 ## Text
 
 Barlow Condensed, 500, and 600 for what is important. Sizes: 14 for notes, 16 for text, 18 in controls, 24 for headings, 48 for a title. Only the clock and the speed are larger than their neighbours need. Numbers that change have `tabular-nums`. Colour is never the only sign: ahead and behind also have a plus or a minus.
+
+## The check
+
+`npm test` reads the CSS and fails on a size in `padding`, `margin`, `gap`, `border-radius`, `font-size` or `box-shadow`, or a colour, that is not one of the tokens. [`tools/design/design.config.ts`](../tools/design/design.config.ts) has the list of files, and the exceptions with their reasons.

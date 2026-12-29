@@ -1,0 +1,663 @@
+/* The viewer on phones. Sizes and colours are those of tokens.css, and docs/design.md says how to use them. */
+.cs-movement-course {
+  /* No zoom and no scrolling by accident. Lists that scroll say so themselves. */
+  &.is-viewer {
+    color: var(--cs-ink);
+    font-size: var(--cs-text);
+    font-variant-numeric: tabular-nums;
+    touch-action: none;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  &.is-viewer :focus-visible {
+    outline: 2px solid var(--cs-ink);
+    outline-offset: 2px;
+  }
+
+  .viewer {
+    --viewer-edge: var(--cs-space-4);
+    --viewer-room: var(--cs-space-4);
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cs-space-2);
+    padding: max(var(--viewer-edge), env(safe-area-inset-top)) max(var(--viewer-edge), env(safe-area-inset-right))
+      max(var(--viewer-edge), env(safe-area-inset-bottom)) max(var(--viewer-edge), env(safe-area-inset-left));
+    pointer-events: none;
+  }
+
+  .viewer-plate {
+    width: 100%;
+    max-width: 720px;
+    padding: var(--viewer-room);
+    border: 1px solid var(--cs-line);
+    border-radius: var(--cs-radius-panel);
+    background: var(--cs-paper);
+    pointer-events: auto;
+  }
+
+  /* -- What a thumb presses -- */
+
+  .viewer-button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    min-width: var(--cs-height-main);
+    height: var(--cs-height-main);
+    padding: 0 var(--cs-space-3) var(--cs-lift);
+    border: 1px solid var(--cs-edge);
+    border-radius: var(--cs-radius-control);
+    background: var(--cs-paper);
+    font-size: var(--cs-text-control);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+
+  .viewer-button:active,
+  .viewer-map:active,
+  .viewer-run:active,
+  .viewer-segment:active {
+    background: var(--cs-ground);
+  }
+
+  .viewer-icon {
+    padding: 0;
+  }
+
+  .viewer-icon svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+  }
+
+  /* The one thing to do next. */
+  .viewer-main {
+    border-color: var(--cs-act);
+    background: var(--cs-act);
+    color: var(--cs-paper);
+  }
+
+  .viewer-main:active {
+    border-color: var(--cs-act-hover);
+    background: var(--cs-act-hover);
+  }
+
+  /* One of several is on, so they share a frame. */
+  .viewer-segments {
+    display: flex;
+    flex: none;
+    width: max-content;
+    border: 1px solid var(--cs-edge);
+    border-radius: var(--cs-radius-control);
+    overflow: hidden;
+  }
+
+  .viewer-segment {
+    min-width: var(--cs-height-main);
+    height: calc(var(--cs-height-main) - 2px);
+    padding: 0 var(--cs-space-1) var(--cs-lift);
+    border: 0;
+    background: var(--cs-paper);
+    font-size: var(--cs-text-control);
+    font-weight: 600;
+    line-height: 1;
+    touch-action: manipulation;
+  }
+
+  .viewer-segment + .viewer-segment {
+    border-left: 1px solid var(--cs-edge);
+  }
+
+  .viewer-segment.on,
+  .viewer-run.on {
+    background: var(--cs-on);
+    color: var(--cs-paper);
+  }
+
+  .viewer-segment:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .viewer-segment.on:focus-visible {
+    outline-color: var(--cs-paper);
+  }
+
+  .viewer-note {
+    color: var(--cs-soft);
+    font-size: var(--cs-text-small);
+  }
+
+  /* -- Above: the map, whose run it is, its other runs, and sharing -- */
+
+  .viewer-top {
+    display: flex;
+    align-items: center;
+    gap: var(--cs-space-2);
+    padding: var(--cs-space-2);
+  }
+
+  .viewer-names {
+    flex: 1;
+    min-width: 0;
+    padding: 0 var(--cs-space-2);
+  }
+
+  .viewer-names h1,
+  .viewer-about span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .viewer-names h1 {
+    font-size: var(--cs-text-heading);
+    line-height: 1.1;
+    font-weight: 600;
+  }
+
+  /* A long name is cut off, its time never. */
+  .viewer-about {
+    display: flex;
+    gap: var(--cs-space-2);
+    color: var(--cs-soft);
+    line-height: 1.2;
+  }
+
+  .viewer-about b {
+    flex: none;
+    font-weight: 600;
+    color: var(--cs-ink);
+  }
+
+  .viewer-message {
+    margin-bottom: auto;
+    padding: var(--cs-space-3) var(--cs-space-4);
+    border: 1px solid var(--cs-line);
+    border-radius: var(--cs-radius-panel);
+    background: var(--cs-paper);
+    box-shadow: var(--cs-float);
+    font-weight: 600;
+    text-align: center;
+    visibility: hidden;
+  }
+
+  .viewer-message.on {
+    visibility: visible;
+  }
+
+  /* -- Below: the run and what a thumb can do with it -- */
+
+  .viewer-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cs-space-3);
+  }
+
+  .viewer-status {
+    font-size: var(--cs-text-control);
+    line-height: 1.25;
+    font-weight: 600;
+  }
+
+  /* With nothing to say, and nothing that goes on. */
+  .viewer-bottom:not(:has(.viewer-status:not(:empty), .viewer-controls:not([hidden]))) {
+    display: none;
+  }
+
+  .viewer-progress {
+    height: 4px;
+    margin-top: var(--cs-space-3);
+    background: var(--cs-line);
+    overflow: hidden;
+  }
+
+  .viewer-progress i {
+    display: block;
+    height: 100%;
+    background: var(--cs-ink);
+    transform: scaleX(var(--share));
+    transform-origin: left;
+  }
+
+  .viewer-progress.unknown i {
+    width: 30%;
+    transform: none;
+    animation: viewer-wait 1.2s ease-in-out infinite alternate;
+  }
+
+  .viewer-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cs-space-2);
+  }
+
+  .viewer-numbers {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cs-space-2);
+    order: -1;
+  }
+
+  .viewer-clock,
+  .viewer-speed {
+    font-size: 36px;
+    line-height: 1;
+    font-weight: 600;
+  }
+
+  .viewer-gauge {
+    min-width: 84px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .viewer-gauge small {
+    margin-left: var(--cs-space-1);
+    font-size: var(--cs-text);
+    color: var(--cs-soft);
+  }
+
+  .viewer-keys {
+    display: grid;
+    grid-template-columns: repeat(3, 36px);
+    grid-auto-rows: 20px;
+    gap: var(--cs-space-1);
+  }
+
+  /* They show what is pressed and can not be pressed, so they have no edge. */
+  .viewer-key {
+    display: grid;
+    place-items: center;
+    padding-bottom: var(--cs-lift);
+    border-radius: var(--cs-radius-control);
+    background: var(--cs-ground);
+    color: var(--cs-soft);
+    font-size: var(--cs-text-small);
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .viewer-key.on {
+    background: var(--cs-on);
+    color: var(--cs-paper);
+  }
+
+  .viewer-key-forward {
+    grid-area: 1 / 2;
+  }
+
+  .viewer-key-left {
+    grid-area: 2 / 1;
+  }
+
+  .viewer-key-back {
+    grid-area: 2 / 2;
+  }
+
+  .viewer-key-right {
+    grid-area: 2 / 3;
+  }
+
+  .viewer-key-duck,
+  .viewer-key-walk,
+  .viewer-key-jump {
+    grid-row: 3;
+  }
+
+  .viewer-bar {
+    position: relative;
+    height: var(--cs-height-main);
+    margin: 0 6px;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  /* The ends of the bar are easy to hit as well. */
+  .viewer-bar::before {
+    content: '';
+    position: absolute;
+    inset: 0 -16px;
+  }
+
+  .viewer-bar-track {
+    position: absolute;
+    inset: 20px 0;
+    border-radius: var(--cs-radius-control);
+    background: var(--cs-line);
+    overflow: hidden;
+  }
+
+  .viewer-bar-fill {
+    height: 100%;
+    background: var(--cs-ink);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  /* Where a stage begins. */
+  .viewer-bar-mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    margin-left: -2px;
+    background: var(--cs-paper);
+  }
+
+  .viewer-bar-thumb {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 32px;
+    margin: -16px -6px;
+    border-radius: var(--cs-radius-control);
+    background: var(--cs-ink);
+  }
+
+  .viewer-buttons {
+    display: flex;
+    align-items: center;
+    gap: var(--cs-space-2);
+  }
+
+  .viewer-buttons .viewer-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .viewer-needs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cs-space-2);
+    padding: var(--cs-space-2) var(--cs-space-2) var(--cs-space-2) var(--cs-space-4);
+    line-height: 1.2;
+  }
+
+  @media (max-width: 370px) {
+    .viewer {
+      --viewer-edge: var(--cs-space-2);
+      --viewer-room: var(--cs-space-2);
+    }
+
+    .viewer-buttons {
+      gap: var(--cs-space-1);
+    }
+
+    .viewer-buttons .viewer-icon:not(.viewer-main),
+    .viewer-buttons .viewer-segment {
+      min-width: 44px;
+    }
+
+    .viewer-keys {
+      grid-template-columns: repeat(3, 32px);
+    }
+
+    .viewer-clock,
+    .viewer-speed {
+      font-size: 32px;
+    }
+  }
+
+  /* On its side a phone has little height, so the numbers go beside the buttons, and the line about playing goes up. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .viewer {
+      --viewer-edge: var(--cs-space-2);
+      --viewer-room: var(--cs-space-2);
+    }
+
+    .viewer-top {
+      align-self: flex-start;
+      width: auto;
+      max-width: calc(100% - 340px);
+    }
+
+    .viewer-needs {
+      position: absolute;
+      top: max(var(--viewer-edge), env(safe-area-inset-top));
+      right: max(var(--viewer-edge), env(safe-area-inset-right));
+      width: 330px;
+    }
+
+    .viewer-controls {
+      grid-template-columns: minmax(312px, 1fr) auto;
+      gap: 0 var(--cs-space-4);
+    }
+
+    .viewer-bar {
+      grid-column: 1 / -1;
+    }
+
+    .viewer-numbers {
+      grid-area: 2 / 2;
+      order: 0;
+      gap: var(--cs-space-4);
+    }
+
+    .viewer-clock,
+    .viewer-speed {
+      font-size: 32px;
+    }
+
+    .viewer-clock {
+      min-width: 72px;
+      text-align: right;
+    }
+
+    .viewer-gauge {
+      min-width: 80px;
+    }
+
+    .viewer-keys {
+      grid-template-columns: repeat(12, 7px);
+      grid-auto-rows: 22px;
+    }
+
+    .viewer-key {
+      grid-area: auto / span 3;
+    }
+
+    .viewer-key-duck,
+    .viewer-key-walk,
+    .viewer-key-jump {
+      grid-area: auto / span 4;
+    }
+  }
+
+  /* -- The runs of the board -- */
+
+  .viewer-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 560px;
+    max-height: min(80dvh, 640px);
+    margin: 0 auto;
+    padding: var(--cs-space-4) max(var(--cs-space-4), env(safe-area-inset-right)) max(var(--cs-space-4), env(safe-area-inset-bottom))
+      max(var(--cs-space-4), env(safe-area-inset-left));
+    border: 1px solid var(--cs-line);
+    border-bottom: 0;
+    border-radius: var(--cs-radius-panel) var(--cs-radius-panel) 0 0;
+    background: var(--cs-paper);
+    color: var(--cs-ink);
+    box-shadow: var(--cs-float);
+    flex-direction: column;
+    gap: var(--cs-space-4);
+  }
+
+  .viewer-sheet[open] {
+    display: flex;
+  }
+
+  .viewer-sheet::backdrop {
+    background: rgb(20 24 29 / 0.4);
+  }
+
+  .viewer-sheet header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .viewer-sheet h2 {
+    font-size: var(--cs-text-heading);
+    font-weight: 600;
+  }
+
+  .viewer-sheet-body {
+    display: grid;
+    gap: var(--cs-space-4);
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+
+  .viewer-sheet .viewer-segment {
+    min-width: 72px;
+  }
+
+  .viewer-sheet ol {
+    border: 1px solid var(--cs-edge);
+    border-radius: var(--cs-radius-control);
+    list-style: none;
+    overflow: hidden;
+  }
+
+  .viewer-sheet li + li {
+    border-top: 1px solid var(--cs-line);
+  }
+
+  .viewer-run {
+    display: flex;
+    align-items: center;
+    gap: var(--cs-space-2);
+    width: 100%;
+    min-height: var(--cs-height-main);
+    padding: var(--cs-space-1) var(--cs-space-3) calc(var(--cs-space-1) + var(--cs-lift));
+    border: 0;
+    background: var(--cs-paper);
+    font-size: var(--cs-text-control);
+    line-height: 1.15;
+    text-align: left;
+  }
+
+  .viewer-run:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .viewer-run.on:focus-visible {
+    outline-color: var(--cs-paper);
+  }
+
+  .viewer-place {
+    min-width: var(--cs-space-6);
+    color: var(--cs-soft);
+  }
+
+  .viewer-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .viewer-name small {
+    display: block;
+    font-size: var(--cs-text-small);
+    color: var(--cs-soft);
+  }
+
+  .viewer-run b {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .viewer-run.on * {
+    color: inherit;
+  }
+
+  /* -- All maps of a course -- */
+
+  .viewer-list {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding: max(var(--cs-space-6), env(safe-area-inset-top)) max(var(--cs-space-4), env(safe-area-inset-right))
+      max(var(--cs-space-6), env(safe-area-inset-bottom)) max(var(--cs-space-4), env(safe-area-inset-left));
+    background: var(--cs-ground);
+  }
+
+  .viewer-list > * {
+    max-width: 640px;
+    margin-inline: auto;
+  }
+
+  .viewer-list h1 {
+    margin-bottom: var(--cs-space-2);
+    font-size: var(--cs-text-title);
+    line-height: 1;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .viewer-list ul {
+    display: grid;
+    gap: var(--cs-space-2);
+    margin-block: var(--cs-space-6);
+    list-style: none;
+  }
+
+  .viewer-list-message:not(:empty) {
+    margin-top: var(--cs-space-4);
+    padding: var(--cs-space-4);
+    border: 1px solid var(--cs-line);
+    border-radius: var(--cs-radius-panel);
+    background: var(--cs-paper);
+    font-weight: 600;
+  }
+
+  .viewer-map {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cs-space-3);
+    width: 100%;
+    min-height: var(--cs-height-main);
+    padding: var(--cs-space-3) var(--cs-space-4) calc(var(--cs-space-3) + var(--cs-lift));
+    border: 1px solid var(--cs-edge);
+    border-radius: var(--cs-radius-control);
+    background: var(--cs-paper);
+    text-align: left;
+    touch-action: pan-y;
+  }
+
+  .viewer-map b {
+    min-width: 0;
+    font-size: var(--cs-text-heading);
+    line-height: 1.1;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .viewer-map span {
+    flex: none;
+    color: var(--cs-soft);
+  }
+}
+
+@keyframes viewer-wait {
+  to {
+    translate: 233% 0;
+  }
+}

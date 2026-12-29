@@ -5,6 +5,8 @@ export const PICTURE = {
   /** Bytes. Lower quality is tried until it fits. */
   limit: 150_000,
   qualities: [0.9, 0.84, 0.78, 0.7, 0.6, 0.5, 0.4],
+  /** Under the map, for the words. */
+  band: 204,
   /** Drawn larger and made smaller, for clean edges. */
   scale: 2,
 } as const;
@@ -12,8 +14,8 @@ export const PICTURE = {
 /** How views are tried and compared. */
 export const VIEW_CHOICE = {
   fov: 62,
-  /** Shares of the picture without the map in them. The title is at the bottom. */
-  margins: { left: 0.05, right: 0.05, top: 0.06, bottom: 0.3 },
+  /** Shares of the picture without the map in them. */
+  margins: { left: 0.05, right: 0.05, top: 0.07, bottom: 0.07 },
   yaws: 16,
   pitches: [-18, -28, -40],
   /** Shares of the map to fit into the picture, counted from the start. */
@@ -33,9 +35,7 @@ export const VIEW_CHOICE = {
   free: 160,
   /** From where the light comes, things look better. */
   light: 0.25,
-  /** What a thing behind the title takes away, as a share of what it would be worth. */
-  hidden: 0.7,
-  /** The same for one that is cut off by the edge of the picture. */
+  /** What a thing that is cut off by the edge of the picture takes away, as a share of what it would be worth. */
   cutOff: 0.5,
   start: 0.15,
   /** The view of a player at the start, for a map that nobody can look into. */
@@ -48,28 +48,25 @@ export const VIEW_CHOICE = {
 export const LETTERING = {
   font: '"Barlow Condensed", "Arial Narrow", "Noto Sans", "Noto Sans CJK SC", sans-serif',
   weight: 600,
-  left: 56,
-  bottom: 56,
+  left: 48,
   /** Sizes of the title, the largest that fits. On two lines from `twoLines` down. */
-  title: { sizes: [128, 116, 104, 94, 84, 74, 64, 56], twoLines: 84, lines: 2, width: 1088, lineHeight: 0.94 },
-  about: { size: 38, gap: 36 },
-  chip: { height: 46, padding: 16, radius: 12, gap: 16 },
-  name: { size: 30 },
+  title: { sizes: [104, 96, 88, 80, 72, 64, 56], twoLines: 64, lines: 2, width: 1104, lineHeight: 0.94 },
+  /** Where the lines stand, from the lower edge of the picture. */
+  titleUp: 92,
+  aboutUp: 38,
+  about: 38,
+  /** Between who made the map and the name of the product. */
+  gap: 32,
 } as const;
 
-/** The look of the menu of the game: cool glass over a grey world. */
+/** The colours of `src/client/tokens.css`. A canvas can not read them there. */
 export const COLOURS = {
-  ink: '#0d1b2e',
-  soft: '#22344b',
-  chip: ['#2870e2', '#1558cf'],
-  chipText: '#ffffff',
-  /** Laid over the world by multiplying, from the top left to the bottom right. */
-  tint: ['#f6f9ff', '#bcd3f3'],
-  /** Under the letters, from clear to nearly solid. */
-  glass: ['rgba(226, 237, 252, 0)', 'rgba(226, 237, 252, 0.86)', 'rgba(226, 237, 252, 0.97)'],
-  /** Where that begins and is nearly solid, as shares of the height. */
-  glassAt: [0.48, 0.76],
+  ink: '#14181d',
+  soft: '#55606c',
+  paper: '#ffffff',
+  line: '#d3d7dc',
 } as const;
+export const LINE_WIDTH = 2;
 
 export const MODE_NAMES = { bhop: 'Bhop', surf: 'Surf', kz: 'KZ' } as const;
 export const PRODUCT = 'cs-movement';

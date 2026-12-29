@@ -54,7 +54,6 @@ function isInPicture(way: Point, { right, up }: Aim, lens: Lens, depth: number):
 function worthOf(room: BuiltRoom, things: readonly Thing[], place: Point, aim: Aim, lens: Lens): number {
   const { ahead } = aim;
   if (!isOpen(room, place, add(place, scale(ahead, VIEW_CHOICE.free)))) return 0;
-  const underTitle = -lens.high * (1 - 2 * VIEW_CHOICE.margins.bottom);
   let worth = 0;
   for (const { at, size } of things) {
     const way = subtract(at, place);
@@ -64,7 +63,7 @@ function worthOf(room: BuiltRoom, things: readonly Thing[], place: Point, aim: A
     const value = Math.min(1, share / VIEW_CHOICE.largeEnough) ** VIEW_CHOICE.sizePower;
     if (share > VIEW_CHOICE.tooLarge) worth -= VIEW_CHOICE.inTheWay;
     if (!isInPicture(way, aim, lens, depth)) worth -= value * VIEW_CHOICE.cutOff;
-    else if (isOpen(room, place, at)) worth += dot(way, aim.up) < underTitle * depth ? -value * VIEW_CHOICE.hidden : value;
+    else if (isOpen(room, place, at)) worth += value;
   }
   const { spawn } = room;
   const start: Point = [spawn.at[0], spawn.at[1] + 1, spawn.at[2]];
@@ -99,7 +98,7 @@ export function chooseView(room: BuiltRoom): Choice {
   const open = openRoom(room);
   const things = thingsIn(open);
   const looked = some(things, VIEW_CHOICE.things);
-  const lens = lensOf(VIEW_CHOICE.fov, PICTURE.width / PICTURE.height);
+  const lens = lensOf(VIEW_CHOICE.fov, PICTURE.width / (PICTURE.height - PICTURE.band));
   const counts = new Set(VIEW_CHOICE.parts.map((part) => Math.min(things.length, Math.max(VIEW_CHOICE.leastThings, Math.ceil(things.length * part)))));
   let best: { readonly worth: number; readonly view: View } = { worth: looked.length * VIEW_CHOICE.leastSeen, view: fromStart(room).view };
   let isOutside = false;

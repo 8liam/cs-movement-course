@@ -3,7 +3,7 @@ import { Stage } from '../render/stage';
 import type { Mode } from '../room/room.types';
 import { chooseView } from './choose-view';
 import { layTitle } from './lay-title';
-import { COLOURS, LETTERING, MODE_NAMES, PICTURE, PRODUCT } from './picture.config';
+import { COLOURS, LETTERING, LINE_WIDTH, MODE_NAMES, PICTURE, PRODUCT } from './picture.config';
 
 export interface PictureText {
   readonly title: string;
@@ -28,7 +28,8 @@ function makePen(): Pen {
 }
 
 function drawWorld(pen: Pen, whole: BuiltRoom): void {
-  const { width, height, scale } = PICTURE;
+  const { width, scale } = PICTURE;
+  const height = PICTURE.height - PICTURE.band;
   const { room, view } = chooseView(whole);
   const canvas = document.createElement('canvas');
   const stage = new Stage(canvas);
@@ -44,72 +45,36 @@ function drawWorld(pen: Pen, whole: BuiltRoom): void {
   }
 }
 
-function drawGlass(pen: Pen): void {
-  const { width, height } = PICTURE;
-  const tint = pen.createLinearGradient(0, 0, width, height);
-  COLOURS.tint.forEach((colour, index) => tint.addColorStop(index, colour));
-  pen.globalCompositeOperation = 'multiply';
-  pen.fillStyle = tint;
-  pen.fillRect(0, 0, width, height);
-  pen.globalCompositeOperation = 'source-over';
-  const glass = pen.createLinearGradient(0, 0, 0, height);
-  const [clear, dense, solid] = COLOURS.glass;
-  const [from, to] = COLOURS.glassAt;
-  glass.addColorStop(from, clear);
-  glass.addColorStop(to, dense);
-  glass.addColorStop(1, solid);
-  pen.fillStyle = glass;
-  pen.fillRect(0, 0, width, height);
-}
-
-/** The mode in a box, and who made the map. Gives the room that it took. */
-function drawAbout(pen: Pen, { mode, by }: PictureText, middle: number): void {
-  const { left, about, chip, title } = LETTERING;
-  pen.font = fontOf(about.size);
-  pen.textBaseline = 'middle';
-  const name = MODE_NAMES[mode];
-  const width = pen.measureText(name).width + chip.padding * 2;
-  const top = middle - chip.height / 2;
-  const blue = pen.createLinearGradient(0, top, 0, top + chip.height);
-  COLOURS.chip.forEach((colour, index) => blue.addColorStop(index, colour));
-  pen.fillStyle = blue;
-  pen.beginPath();
-  pen.roundRect(left, top, width, chip.height, chip.radius);
-  pen.fill();
-  pen.fillStyle = COLOURS.chipText;
-  pen.fillText(name, left + chip.padding, middle);
-  if (by === undefined) return;
-  pen.fillStyle = COLOURS.soft;
-  const start = left + width + chip.gap;
-  pen.font = fontOf(LETTERING.name.size);
-  const productWidth = pen.measureText(PRODUCT).width;
-  const free = left + title.width - productWidth - chip.gap * 2 - start;
-  const { lines: [line = ''] } = layTitle(`by ${by}`, { sizes: [about.size], twoLines: 0, lines: 1, width: free }, (text, size) => {
+function widthOf(pen: Pen): (line: string, size: number) => number {
+  return (line, size) => {
     pen.font = fontOf(size);
-    return pen.measureText(text).width;
-  });
-  pen.font = fontOf(about.size);
-  pen.fillText(line, start, middle);
+    return pen.measureText(line).width;
+  };
 }
 
-function drawText(pen: Pen, text: PictureText): void {
-  const { bottom, left, title: rules, about, chip, name } = LETTERING;
-  const { size, lines } = layTitle(text.title, rules, (line, wanted) => {
-    pen.font = fontOf(wanted);
-    return pen.measureText(line).width;
-  });
-  const middle = PICTURE.height - bottom - chip.height / 2;
-  drawAbout(pen, text, middle);
-  pen.fillStyle = COLOURS.soft;
-  pen.textAlign = 'right';
-  pen.font = fontOf(name.size);
-  pen.fillText(PRODUCT, left + rules.width, middle);
-  pen.textAlign = 'left';
-  pen.textBaseline = 'alphabetic';
-  pen.fillStyle = COLOURS.ink;
+/** White paper under the map: the title, what it is and by whom, and where it can be played. */
+function drawWords(pen: Pen, { title, mode, by }: PictureText): void {
+  const { width, height, band } = PICTURE;
+  const { left, title: rules, titleUp, about, aboutUp, gap } = LETTERING;
+  pen.fillStyle = COLOURS.paper;
+  pen.fillRect(0, height - band, width, band);
+  pen.fillStyle = COLOURS.line;
+  pen.fillRect(0, height - band, width, LINE_WIDTH);
+
+  const measure = widthOf(pen);
+  const { size, lines } = layTitle(title, rules, measure);
   pen.font = fontOf(size);
-  const last = middle - chip.height / 2 - about.gap;
-  lines.forEach((line, index) => pen.fillText(line, left, last - (lines.length - 1 - index) * size * rules.lineHeight));
+  pen.fillStyle = COLOURS.ink;
+  lines.forEach((line, index) => pen.fillText(line, left, height - titleUp - (lines.length - 1 - index) * size * rules.lineHeight));
+
+  const free = rules.width - gap - measure(PRODUCT, about);
+  const kind = `${MODE_NAMES[mode]} map${by === undefined ? '' : ` by ${by}`}`;
+  const { lines: [line = ''] } = layTitle(kind, { sizes: [about], twoLines: 0, lines: 1, width: free }, measure);
+  pen.font = fontOf(about);
+  pen.fillStyle = COLOURS.soft;
+  pen.fillText(line, left, height - aboutUp);
+  pen.textAlign = 'right';
+  pen.fillText(PRODUCT, left + rules.width, height - aboutUp);
 }
 
 function toJpeg({ canvas }: Pen, quality: number): Promise<Blob> {
@@ -125,8 +90,7 @@ function toJpeg({ canvas }: Pen, quality: number): Promise<Blob> {
 export async function drawPicture(room: BuiltRoom, text: PictureText): Promise<Blob> {
   const pen = makePen();
   drawWorld(pen, room);
-  drawGlass(pen);
-  drawText(pen, text);
+  drawWords(pen, text);
   for (const quality of PICTURE.qualities) {
     // The next one is only needed when this one is too large.
     // oxlint-disable-next-line no-await-in-loop

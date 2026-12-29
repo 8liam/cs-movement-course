@@ -8,6 +8,17 @@
     "type": "git",
     "url": "git+https://github.com/8liam/cs-movement-course.git"
   },
+  "homepage": "https://cs-movement.unsurf.sh/maps",
+  "bugs": "https://github.com/8liam/cs-movement-course/issues",
+  "keywords": [
+    "counter-strike",
+    "bhop",
+    "surf",
+    "kz",
+    "map-editor",
+    "movement",
+    "three"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22.18"

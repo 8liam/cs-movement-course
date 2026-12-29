@@ -68,24 +68,9 @@ To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](http
 | [Replays](docs/replay-format.md) | What is in a run |
 | [Plan](docs/plan.md) | What was decided, and what was measured |
 
-## Work on this repository
+## Help
 
-Clone it and type `npm install`. `npm run dev` opens a sample map with hops, a pool, a ladder and a surf ramp. Change [`playground/rooms/sample`](playground/rooms/sample) and the page reloads. `?rooms=2` makes a hub with two maps, `?map=kz` opens a level from [`fixtures/maps`](fixtures/maps), `?maps=bhop,kz,surf-orbit` makes a course of several, and `?edit=new-bhop` opens the editor.
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | The playground |
-| `npm run typecheck` | TypeScript, and a second pass without DOM types for the code that has to run in Node |
-| `npm run lint` | oxlint with type information |
-| `npm test` | Unit tests, and scripted runs through the sample maps |
-| `npm run browsers` | Lays out all fixture maps in Chromium, Firefox, WebKit and Node and compares their hashes, random play and the runs in `fixtures/runs`. It uses the browsers that Playwright has installed. One that is missing is an error. `npm run browsers -- --browsers chromium,firefox` runs only those |
-| `npm run build` | The package, in `dist/`. `npm install` does this too |
-| `npm run e2e:project` | Packs the package, makes projects from it with npm and pnpm in an empty folder, builds and opens them, saves a map, and checks three maps with the command and in the page. Takes about 20 seconds |
-| `npm run e2e:editor` | Uses the editor with mouse and keyboard in three browsers, down to a checked map. Takes about a minute and a half |
-| `npm run e2e:check` | Searches runs through six fixture maps with real threads. Takes less than a minute, and more with `-- --maps all --hard` |
-| `npm run e2e:board` | Builds a site with a leaderboard, and watches, races, plays and submits a run in Chromium. GitHub is never asked. Takes about 20 seconds |
-
-`/leaks.html` in the playground rebuilds a map 200 times and says whether GPU memory grew.
+Something is wrong, or you have an idea: [open an issue](https://github.com/8liam/cs-movement-course/issues/new/choose). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). A hole in the security goes through [SECURITY.md](SECURITY.md) and not into an issue.
 
 ## Licence
 

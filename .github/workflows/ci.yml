@@ -76,7 +76,8 @@ jobs:
 
   browsers:
     name: Browsers
-    runs-on: macos-latest
+    # GitHub often has no Mac for a second job, and then it gives up after 15 minutes.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,7 +88,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright-core install chromium firefox webkit
+      - run: npx playwright-core install --with-deps chromium firefox webkit
       - run: npm run browsers
       - run: npm run e2e:editor
       - run: npm run e2e:board

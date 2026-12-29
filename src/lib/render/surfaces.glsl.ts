@@ -1,4 +1,4 @@
-import { ACCENT, GREY, WATER } from './render.config';
+import { ACCENT, BOOSTER_LOOK, GREY, WATER } from './render.config';
 import { MIST_GLSL, vec3 } from './common.glsl';
 
 export const WATER_VERTEX = /* glsl */ `
@@ -103,6 +103,49 @@ void main() {
   float ring = pow(0.5 + 0.5 * sin(away * 22.0 + uTime * 5.0), 6.0);
   float light = 0.12 + 0.5 * pow(away, 6.0) + 0.35 * ring * away;
   gl_FragColor = vec4(${vec3(ACCENT)}, light * (1.0 - mistAmount(vWorld)));
+}
+`;
+
+/** Arrows run over a booster the way it pushes, and rings where it pushes at whoever looks. */
+export const BOOSTER_VERTEX = /* glsl */ `
+attribute vec2 flow;
+attribute vec4 edges;
+attribute float through;
+varying vec3 vWorld;
+varying vec2 vFlow;
+varying vec4 vEdges;
+flat varying float vThrough;
+void main() {
+  vWorld = position;
+  vFlow = flow;
+  vEdges = edges;
+  vThrough = through;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+}
+`;
+
+export const BOOSTER_FRAGMENT = /* glsl */ `
+uniform float uTime;
+varying vec3 vWorld;
+varying vec2 vFlow;
+varying vec4 vEdges;
+flat varying float vThrough;
+${MIST_GLSL}
+void main() {
+  // On a wide face there are several lanes of arrows. One is always in the middle.
+  float aside = abs(fract(vFlow.y / ${BOOSTER_LOOK.lane} + 0.5) - 0.5) * ${BOOSTER_LOOK.lane};
+  float at = vThrough > 0.5 ? length(vFlow) : vFlow.x + aside * 0.8;
+  float pixel = fwidth(at);
+  float beat = fract((at - uTime * ${BOOSTER_LOOK.speed}) / ${BOOSTER_LOOK.period}) * ${BOOSTER_LOOK.period};
+  float soft = min(max(pixel, 0.5), 12.0);
+  float arrow = smoothstep(0.0, soft, beat) * (1.0 - smoothstep(18.0, 18.0 + soft, beat));
+  if (vThrough < 0.5) arrow *= 1.0 - smoothstep(34.0, 34.0 + soft, aside);
+  // Far away the arrows run together.
+  arrow = mix(arrow, 0.3, smoothstep(12.0, 40.0, pixel));
+  float rim = min(min(vEdges.x, vEdges.y), min(vEdges.z, vEdges.w));
+  float edge = 1.0 - smoothstep(1.2, 1.2 + max(fwidth(rim), 0.0001) * 1.5, rim);
+  float cover = max(mix(${BOOSTER_LOOK.pane}, ${BOOSTER_LOOK.arrow}, arrow), edge * ${BOOSTER_LOOK.edge});
+  gl_FragColor = vec4(${vec3(ACCENT)}, cover * (1.0 - mistAmount(vWorld)));
 }
 `;
 

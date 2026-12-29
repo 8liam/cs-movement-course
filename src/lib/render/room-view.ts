@@ -3,6 +3,8 @@ import type { BufferGeometry, ShaderMaterial, Texture, WebGLRenderer } from 'thr
 import { average, subtract } from '../geometry/vector';
 import type { BuiltRoom, BuiltStage } from '../map/map.types';
 import { buildLabels } from './label-atlas';
+import { boosterData } from './mover-mesh';
+import { MoverView } from './mover-view';
 import type { PortalPictures } from './portal-pictures';
 import { DRAW_ORDER } from './render.config';
 import { RoomLook } from './room-look';
@@ -36,6 +38,7 @@ export class RoomView {
   private readonly renderer: WebGLRenderer;
   private readonly portalMaterial: ShaderMaterial;
   private readonly look: RoomLook;
+  private readonly movers: MoverView;
   private geometries: BufferGeometry[] = [];
   private textures: Texture[] = [];
   private shadow: SunShadow | null = null;
@@ -47,6 +50,7 @@ export class RoomView {
     this.renderer = renderer;
     this.portalMaterial = portalMaterial;
     this.look = new RoomLook(shared);
+    this.movers = new MoverView(renderer, this.look);
   }
 
   /** Draws this room from now on, and frees what was drawn before. */
@@ -69,6 +73,9 @@ export class RoomView {
     this.add(pictures.geometryOf(room), this.portalMaterial, DRAW_ORDER.solid);
     for (const stage of room.stages) if (stage.isWarp === true) this.add(gateGeometry(stage), look.gate, DRAW_ORDER.gate);
 
+    this.movers.set(room.platforms, room.boosters.length === 0 ? [] : [boosterData(room.boosters, room.world)]);
+    this.group.add(this.movers.group);
+
     this.caster = { room, geometry: solids };
     this.isShadowOld = true;
     // Without old shadows there is nothing to keep.
@@ -79,6 +86,12 @@ export class RoomView {
   bakeAgain(): void {
     this.isShadowOld = true;
     this.bakeShadow();
+    this.movers.bakeAgain();
+  }
+
+  /** Call it before the picture, with the ticks since the player spawned. */
+  placeMovers(ticks: number, tickRate: number): void {
+    this.movers.place(ticks, tickRate);
   }
 
   /** Does nothing when the shadows are those of the room as it is. */
@@ -89,10 +102,12 @@ export class RoomView {
     this.shadow?.dispose();
     this.shadow = bakeSunShadow(this.renderer, [geometry], room.bounds);
     this.look.setShadow(this.shadow);
+    this.movers.bakeShadow();
   }
 
   dispose(): void {
     this.clear();
+    this.movers.dispose();
     this.shadow?.dispose();
     this.shadow = null;
     this.look.dispose();

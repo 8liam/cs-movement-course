@@ -46,8 +46,8 @@ export function faceKind(surface: Surface | 'ladder', normal: Point): number {
   return FACE_KIND[surface];
 }
 
-/** Can someone see this side of the water? Not where a wall or more water lies against all of it. */
-function isOpen(world: World, { normal, points }: Face): boolean {
+/** Can someone see this side of water, or of a booster? Not where a wall or water lies against all of it. */
+export function isOpen(world: World, { normal, points }: Face): boolean {
   const middle = average(points);
   return points.some((corner) =>
     EDGE_PROBES.some((part) => {

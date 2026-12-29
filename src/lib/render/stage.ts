@@ -13,6 +13,7 @@ import {
 import type { IUniform, Object3D, Texture } from 'three';
 import type { BuiltRoom, SandboxMap } from '../map/map.types';
 import type { GhostSpot } from '../replay/ghost';
+import { DEFAULT_TICK_RATE } from '../room/room.config';
 import type { RoomId } from '../room/room.types';
 import { GhostMarker } from './ghost-marker';
 import { LiveRoom } from './live-room';
@@ -185,6 +186,8 @@ export class Stage {
     const camera = this.aim(view);
     for (const [id, { group }] of this.views) group.visible = id === view.room;
     if (this.live !== null) this.live.group.visible = view.room === null;
+    const shown = view.room === null ? this.live : this.views.get(view.room);
+    shown?.placeMovers(view.ticks ?? 0, view.tickRate ?? DEFAULT_TICK_RATE);
     this.sky.visible = camera === this.camera;
     this.submerged.value = view.submerged ? 1 : 0;
     this.fogDensity.value = view.isClear === true ? 0 : view.submerged ? UNDERWATER_FOG_DENSITY : FOG_DENSITY;

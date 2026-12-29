@@ -14,6 +14,9 @@ export interface View {
   submerged: boolean;
   /** Only this one is drawn. All rooms share the same coordinates. Null draws the live room. */
   room: RoomId | null;
+  /** How long ago the player started, in ticks and parts of one. It says where the platforms are. */
+  ticks?: number;
+  tickRate?: number;
   /** Without fog, to see a whole map at once. */
   isClear?: boolean;
   /** Without perspective, for exact work: so many units fit between the top and the bottom of the picture. */

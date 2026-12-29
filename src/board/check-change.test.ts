@@ -5,6 +5,7 @@ import { LIMITS } from '../lib/map-file/map-file.config';
 import type { MapFile } from '../lib/map-file/map-file.types';
 import { mapHash } from '../lib/map-file/map-hash';
 import { writeMap } from '../lib/map-file/write-map';
+import { platform } from '../lib/testing/mover-rooms';
 import { changeSummary, changeText, checkChange } from './check-change';
 import type { BoardState, FileChange } from './check-change';
 import { makeBoard } from './make-board';
@@ -23,6 +24,12 @@ function change(path: string, content: string | Uint8Array = writeMap(STEPS), mo
 /** One more board can not be read, and the runs on it are from this map. */
 function lost(name: string): BoardState {
   return { ...STATE, broken: new Map([['b'.repeat(64), [name]]]), owners: new Map([['mapper', 42], ['before', 42], ['other', 10]]) };
+}
+
+/** A map with so many platforms on the same way. */
+function withLifts(count: number): FileChange {
+  const lifts = Array.from({ length: count }, (_, index) => platform({ id: `lift-${index}`, travel: [0, 0, -900] }));
+  return change('maps/mapper/lifts.json', writeMap({ ...STEPS, parts: [...STEPS.parts, ...lifts] }));
 }
 
 function steps(folder: string): FileChange[] {
@@ -203,6 +210,11 @@ describe('a pull request', () => {
   it('turns away a map that would take minutes to play a run in', async () => {
     const parts = [...STEPS.parts, ...Array.from({ length: 20 }, (_, index) => stairs(index))];
     expect(await textOf(change('maps/mapper/slow.json', writeMap({ ...STEPS, killY: -9000, parts })))).toMatch(/There are 1\d{3} solids in one place, and 1000 is the most/);
+  });
+
+  it('counts a platform as more than one solid, along its whole way', async () => {
+    expect(await checkChange([withLifts(20)], AUTHOR, STATE)).toMatchObject({ ok: true });
+    expect(await textOf(withLifts(100))).toMatch(/There are 1\d{3} solids in one place, and 1000 is the most. A moving platform counts as 10/);
   });
 
   it('reads a file as it will be read from the disk', async () => {

@@ -10,6 +10,7 @@ import { MENU_TEXT } from '../../components/menu/menu.config';
 import { Menu } from '../../components/menu/menu.component';
 import { RunPanel } from '../../components/run-panel/run-panel.component';
 import { RUN_TEXT, copied, meaning, unkept, unknownMap, watching } from '../../components/run-panel/run-panel.config';
+import { keysFor } from '../../components/settings-panel/settings-panel.config';
 import { SettingsPanel } from '../../components/settings-panel/settings-panel.component';
 import { el } from '../../utils/dom';
 import { score } from '../../utils/format';
@@ -174,11 +175,14 @@ export class Game {
         onTooLong: () => this.hud.announce(RUN_TEXT.tooLong),
       },
     });
-    this.panel = new SettingsPanel(this.sandbox.room.definition.settings, this.saved.personal, {
+    const hasHub = map.rooms.length > 1;
+    const hasCheckpoints = map.rooms.some(({ definition }) => definition.checkpoints === true);
+    this.panel = new SettingsPanel(this.sandbox.room.definition.settings, this.saved.personal, keysFor(hasHub, hasCheckpoints), {
       onMovement: (movement) => this.changeMovement(movement),
       onPersonal: (personal) => this.changePersonal(personal),
     });
     this.runPanel = new RunPanel({
+      onSubmit: (run) => void this.leaderboard.submit(run),
       onWatch: (run) => this.startWatching(run),
       onCopy: (run) => void this.copyLink(run),
       onSave: (run) => this.saveFile(run),
@@ -191,7 +195,11 @@ export class Game {
         if (this.mode === 'menu' && !this.isDisposed) this.startWatching(run);
       },
       onRival: () => this.haunt(),
-      onBoard: () => this.showFinish(),
+      onBoard: () => {
+        this.showFinish();
+        this.showAuthor();
+      },
+      onDraw: () => this.showOwnRuns(),
       person: () => this.saved.person,
       onArrived: (place, person) => {
         this.saved.person = person;
@@ -209,8 +217,10 @@ export class Game {
       rooms: map.rooms,
       pictureOf: (id) => this.previews.canvasOf(id),
       settingsPanel: this.panel.root,
+      sentPanel: this.leaderboard.panel.sentRoot,
       runPanel: this.runPanel.root,
       boardPanel: this.leaderboard.panel.root,
+      runOpener: this.runPanel.opener,
       handlers: { onPlay: () => this.play(), onRoom: (id) => this.playRoom(id) },
     });
     overlay.append(this.hud.root, this.menu.root);
@@ -268,22 +278,31 @@ export class Game {
     this.showFinish();
     if (document.pointerLockElement !== null) document.exitPointerLock();
     this.hud.root.hidden = true;
-    this.previews.fitStage();
+    this.fitStage();
     this.showMenu();
-    this.requestFrame();
   }
 
   private showMenu(): void {
     this.menu.show(this.sandbox.room.definition.id, (room) => this.bestOf(room).pro);
-    this.runPanel.show(this.shelf.of(this.hashOf(this.sandbox.room)), this.hasCheckpoints);
+    this.showAuthor();
+    this.showOwnRuns();
     void this.leaderboard.enter(this.sandbox.room, this.hashOf(this.sandbox.room));
+    this.requestFrame();
+  }
+
+  private showAuthor(): void {
+    this.menu.showAuthor(this.leaderboard.authorOf(this.hashOf(this.sandbox.room)));
+  }
+
+  private showOwnRuns(): void {
+    this.runPanel.show(this.shelf.of(this.hashOf(this.sandbox.room)), this.hasCheckpoints, (run) => this.leaderboard.canSubmit(run));
   }
 
   /** Starts once the browser hands over the mouse (see onLockChange). */
   private play(): void {
     this.menu.say('');
     void this.takeControls().then((result) => {
-      if (result !== 'locked') this.menu.say(LOCK_MESSAGES[result]);
+      if (result !== 'locked') this.menu.sayAtPlay(LOCK_MESSAGES[result]);
     });
   }
 
@@ -336,7 +355,8 @@ export class Game {
   private listen(): void {
     const { signal } = this.listeners;
     window.addEventListener('resize', () => {
-      if (this.mode !== 'menu') this.fitStage();
+      this.fitStage();
+      this.requestFrame();
     }, { signal });
     window.addEventListener('blur', () => this.pause(), { signal });
     document.addEventListener('visibilitychange', () => {
@@ -506,6 +526,8 @@ export class Game {
     this.override = movement;
     this.live.setMovement(movement);
     this.showRoom(this.sandbox.room);
+    // The player is back at the start, and the menu shows the map from there.
+    this.requestFrame();
   }
 
   private changePersonal(personal: PersonalSettings): void {
@@ -615,8 +637,7 @@ export class Game {
   private showRuns(): void {
     const runs = this.shelf.of(this.hashOf(this.sandbox.room));
     this.hud.showWatchHint(fastestOf(runs) !== null);
-    this.runPanel.show(runs, this.hasCheckpoints);
-    this.leaderboard.showOwn(runs);
+    this.showOwnRuns();
     this.haunt();
   }
 
@@ -810,10 +831,16 @@ export class Game {
     else this.drawGame(elapsed, now / 1000);
   };
 
+  /** The map from where the player stands. Before that the pictures of a course with several maps, on the same canvas. */
   private drawMenu(seconds: number): void {
-    if (!this.picturesDue) return;
+    if (this.picturesDue && this.map.rooms.length > 1) {
+      this.previews.fitStage();
+      this.previews.drawAll(seconds, this.saved.personal.fov);
+      this.fitStage();
+    }
     this.picturesDue = false;
-    this.previews.drawAll(seconds, this.saved.personal.fov);
+    aimView(this.view, this.sandbox, 1);
+    this.stage.render(this.view, seconds);
   }
 
   private drawGame(elapsed: number, seconds: number): void {

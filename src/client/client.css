@@ -1,1028 +1,403 @@
+/* The menu and the pages in place of the game. docs/design.md has the rules, tokens.css the numbers. */
 @import './tokens.css';
+@import './hud.css';
 
-/* Everything is inside one element, so that the page around it keeps its own look. */
 .cs-movement-course {
-  --ink: #161616;
-  --soft: #5b5b5b;
-  --line: rgba(22, 22, 22, 0.22);
-  --paper: #f4f4f4;
-  --mist: #e6e6e6;
-  /* The HUD is the only thing with colour: cool glass over a grey world. */
-  --glass: linear-gradient(160deg, rgba(255, 255, 255, 0.72), rgba(204, 225, 255, 0.62) 55%, rgba(214, 232, 255, 0.68));
-  --glass-ink: #0d1b2e;
-  --glass-soft: #22344b;
-  --glass-line: rgba(20, 60, 120, 0.2);
-  --glass-shade: 0 10px 30px rgba(18, 44, 84, 0.2), 0 1px 3px rgba(18, 44, 84, 0.16);
-  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
-  --glow: linear-gradient(180deg, #2870e2, #1558cf);
-  color: var(--ink);
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: var(--mist);
-  font: 500 17px/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  letter-spacing: 0.01em;
-
-  & * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-  }
-
-  & [hidden] {
-    display: none !important;
-  }
-
-  & button,
-  & input {
-    font: inherit;
-    color: inherit;
-  }
-
-  & button {
-    border: 1px solid var(--ink);
-    background: none;
-    cursor: pointer;
-  }
-
-  & :focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-
-  .view {
+  .menu,
+  .notice {
     position: fixed;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
+    color: var(--cs-ink);
+    font: 500 var(--cs-text) / 1.25 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    letter-spacing: 0;
   }
 
-  /* -- Over the game --------------------------------------------------------- */
-
-  .hud {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    user-select: none;
-    font-variant-numeric: tabular-nums;
-    color: var(--glass-ink);
-  }
-
-  .plate,
-  .toast,
-  .tuning,
-  .stats {
-    background: var(--glass);
-    backdrop-filter: blur(14px) brightness(1.35);
-    border-radius: 16px;
-    box-shadow: var(--glass-rim), var(--glass-shade);
-  }
-
-  .plate {
-    position: absolute;
-  }
-
-  .flash {
-    position: absolute;
-    inset: 0;
-    background: var(--mist);
-    opacity: 0;
-  }
-
-  .crosshair {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 4px;
-    height: 4px;
-    margin: -2px;
-    background: var(--ink);
-    box-shadow: 0 0 0 1px var(--paper);
-  }
-
-  .card {
-    left: 20px;
-    top: 20px;
-    max-width: 480px;
-    padding: 10px 14px 12px;
-  }
-
-  .card h2 {
-    font-size: 26px;
-    line-height: 1.1;
+  .menu :is(h1, h2, h3, b),
+  .notice :is(h1, strong) {
     font-weight: 600;
   }
 
-  .card-goal,
-  .card-hint {
-    display: block;
+  .menu h1,
+  .notice h1 {
+    font-size: var(--cs-text-title);
+    line-height: 1;
+    overflow-wrap: anywhere;
   }
 
-  .card-hint {
-    margin-top: 6px;
-    color: var(--glass-soft);
-    white-space: pre-line;
+  .menu h2 {
+    font-size: var(--cs-text-heading);
+    line-height: 1;
   }
 
-  /* -- Checkpoints, left of the middle -- */
-
-  .practice {
-    left: 20px;
-    top: 50%;
-    transform: translateY(-50%);
-    padding: 8px;
+  .note {
+    color: var(--cs-soft);
+    font-size: var(--cs-text-small);
   }
 
-  .practice-row {
+  /* -- What can be pressed --------------------------------------------------- */
+
+  .button,
+  .segment {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--cs-height);
+    padding: 0 var(--cs-space-3) var(--cs-lift);
+    border: 1px solid var(--cs-edge);
+    border-radius: var(--cs-radius-control);
+    background: var(--cs-paper);
+    color: var(--cs-ink);
+    font-size: var(--cs-text-control);
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .button:hover {
+    border-color: var(--cs-ink);
+  }
+
+  /* The one thing to do next. */
+  .button-main {
+    height: var(--cs-height-main);
+    border-color: var(--cs-act);
+    background: var(--cs-act);
+    color: var(--cs-paper);
+    font-size: var(--cs-text-heading);
+  }
+
+  .button-main:hover {
+    border-color: var(--cs-act-hover);
+    background: var(--cs-act-hover);
+  }
+
+  /* In the rows of a list, where many are in sight. */
+  .button-dense {
+    height: var(--cs-height-dense);
+    padding-inline: var(--cs-space-2);
+    font-size: var(--cs-text);
+    font-weight: 500;
+  }
+
+  /* Several choices of which one is on share one frame. */
+  .segments {
+    display: flex;
+  }
+
+  .segment {
+    padding-inline: var(--cs-space-2);
+    border-radius: 0;
+  }
+
+  .segment + .segment {
+    margin-left: -1px;
+  }
+
+  .segment:first-child {
+    border-radius: var(--cs-radius-control) 0 0 var(--cs-radius-control);
+  }
+
+  .segment:last-child {
+    border-radius: 0 var(--cs-radius-control) var(--cs-radius-control) 0;
+  }
+
+  .segment:hover {
+    background: var(--cs-ground);
+  }
+
+  :is(.button, .segment)[aria-pressed='true'] {
     position: relative;
-    display: grid;
-    grid-template-columns: 28px 1fr 20px;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 6px;
+    border-color: var(--cs-on);
+    background: var(--cs-on);
+    color: var(--cs-paper);
   }
 
-  /* Lit for a moment when it is used. */
-  .practice-row::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: 10px;
-    background: rgba(40, 112, 226, 0.45);
-    opacity: 0;
+  .segment:focus-visible {
+    z-index: 1;
   }
 
-  .practice .key {
-    grid-column: auto;
-    height: 24px;
-  }
-
-  .practice-count {
-    text-align: right;
-    font-weight: 600;
-  }
-
-  .practice-row.off > * {
-    opacity: 0.45;
-  }
-
-  /* The hint has done its job once the clock is running. */
-  .is-running .card-hint {
-    display: none;
-  }
-
-  .corner {
-    position: absolute;
-    right: 20px;
-    top: 20px;
-    display: grid;
-    justify-items: end;
-    gap: 10px;
-  }
-
-  .corner .plate {
-    position: static;
-  }
-
-  .ahead {
-    color: #0a6b3d;
-  }
-
-  .behind {
-    color: #b3261e;
-  }
-
-  /* -- The stages of a run, under the clock -- */
-
-  .stage-table {
-    max-width: 280px;
-    padding: 8px 14px 10px;
-  }
-
-  /* It is about the run of the player. */
-  .hud:has(.watching:not([hidden])) .stage-table {
-    display: none;
-  }
-
-  .stage-table > b {
-    font-size: 20px;
-    line-height: 1.1;
-    font-weight: 600;
-  }
-
-  .stage-table table {
-    width: 100%;
-    border-spacing: 0;
-    line-height: 1.2;
-  }
-
-  .stage-table :is(td, th) {
-    padding: 1px 0 1px 14px;
-    text-align: right;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-
-  .stage-table :is(td, th):first-child {
-    padding-left: 0;
-    text-align: left;
-  }
-
-  .stage-table thead th {
-    color: var(--glass-soft);
-  }
-
-  .stage-table :is(.ahead, .behind),
-  .stage-table tfoot :is(td, th) {
-    font-weight: 600;
-  }
-
-  .stage-table tfoot :is(td, th) {
-    border-top: 1px solid var(--glass-line);
-  }
-
-  /* The fastest time so far for this stage. */
-  .stage-table .is-new::before {
-    content: 'new ';
-    color: var(--glass-soft);
-    font-weight: 500;
-  }
-
-  .stage-table .is-new {
-    font-weight: 600;
-  }
-
-  .stage-table p {
-    margin-top: 4px;
-    font-size: 15px;
-    line-height: 1.15;
-    color: var(--glass-soft);
-    overflow-wrap: anywhere;
-  }
-
-  .clock {
-    min-width: 128px;
-    padding: 8px 14px 10px;
-    text-align: right;
-  }
-
-  .clock-time {
-    display: block;
-    font-size: 40px;
-    line-height: 1;
-    font-weight: 600;
-  }
-
-  .clock-respawn {
-    display: block;
-  }
-
-  .clock-best {
-    white-space: pre-line;
-    color: var(--glass-soft);
-  }
-
-  .clock-watch {
-    display: block;
-    color: var(--glass-soft);
-  }
-
-  .watching {
-    left: 50%;
-    top: 20px;
-    transform: translateX(-50%);
-    max-width: 420px;
-    padding: 8px 16px 10px;
-    text-align: center;
-  }
-
-  .watching b {
-    font-size: 26px;
-    line-height: 1.1;
-    font-weight: 600;
-  }
-
-  .watching p {
-    color: var(--glass-soft);
-  }
-
-  .toast {
-    position: absolute;
-    left: 50%;
-    top: 27%;
-    transform: translate(-50%, 8px);
-    padding: 4px 22px 7px;
-    font-size: 40px;
-    line-height: 1.1;
-    font-weight: 600;
-    text-align: center;
-    white-space: pre;
-    opacity: 0;
-    transition: opacity 0.2s, transform 0.2s;
-  }
-
-  .toast span {
-    margin-left: 18px;
-  }
-
-  .toast small {
-    display: block;
-    max-width: 480px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 18px;
-    font-weight: 500;
-    color: var(--glass-soft);
-  }
-
-  .toast.on {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-
-  /* A best run, until the player goes on. */
-  .finish {
-    position: absolute;
-    left: 50%;
-    top: 15%;
-    transform: translateX(-50%);
-    width: min(430px, calc(100% - 24px));
-    padding: 14px 18px 16px;
-    border-radius: 18px;
-    background: var(--glass);
-    backdrop-filter: blur(14px) brightness(1.35);
-    box-shadow: var(--glass-rim), var(--glass-shade);
-    text-align: center;
-  }
-
-  /* Short messages go under it. */
-  .hud:has(.finish:not([hidden])) .toast {
-    top: calc(15% + 290px);
-    font-size: 24px;
-  }
-
-  .finish-word {
-    display: inline-block;
-    padding: 2px 12px 4px;
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.5);
-    font-size: 19px;
-    font-weight: 600;
-  }
-
-  .finish-word.on {
-    background: var(--glow);
-    color: #fff;
-  }
-
-  .finish-time {
-    display: block;
-    margin-top: 6px;
-    font-size: 76px;
-    line-height: 0.95;
-    font-weight: 600;
-  }
-
-  .finish-lines {
-    font-size: 21px;
-    text-wrap: balance;
-    color: var(--glass-soft);
-    overflow-wrap: anywhere;
-  }
-
-  .finish kbd {
-    padding: 1px 9px 3px;
-    border: 1px solid var(--glass-line);
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.4);
-    font: inherit;
-    font-size: 16px;
-  }
-
-  .finish-send {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin-top: 12px;
-    padding: 9px;
-    border-radius: 12px;
-    background: var(--glow);
-    color: #fff;
-    font-size: 23px;
-    font-weight: 600;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(21, 88, 207, 0.35);
-  }
-
-  .finish-send kbd {
-    border-color: rgba(255, 255, 255, 0.6);
-    background: none;
-  }
-
-  .finish-keys {
-    display: flex;
-    justify-content: center;
-    gap: 22px;
-    margin-top: 10px;
-    color: var(--glass-soft);
-  }
-
-  .finish-keys kbd {
-    margin-right: 6px;
-  }
-
-  .dash {
-    position: absolute;
-    left: 50%;
-    bottom: 28px;
-    transform: translateX(-50%);
-  }
-
-  /* Beside the speed. The numbers in the corner are under it. */
-  .trainer {
-    left: calc(100% + 12px);
-    bottom: 22px;
-    width: 264px;
-    padding: 9px 14px 7px;
-  }
-
-  /* Nothing to show but a word. */
-  .trainer.is-empty {
-    width: auto;
-  }
-
-  .trainer.is-empty :is(.trainer-bars, .trainer-line) {
-    display: none;
-  }
-
-  .trainer-bars {
-    display: block;
-    width: 236px;
-    height: 40px;
-    margin-bottom: 2px;
-  }
-
-  .trainer-line {
-    display: flex;
-    justify-content: space-between;
-    min-height: 18px;
-    font-size: 16px;
-    line-height: 18px;
-    white-space: pre;
-  }
-
-  .trainer-hint {
-    display: block;
-    min-height: 21px;
-    font-size: 18px;
-    line-height: 21px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .deck {
-    position: static;
-    display: flex;
-    align-items: stretch;
-  }
-
-  .deck > * {
-    padding: 10px 14px;
-  }
-
-  .gauge {
-    width: 294px;
-    border: solid var(--glass-line);
-    border-width: 0 1px;
-    text-align: center;
-  }
-
-  .speed {
-    display: block;
-    font-size: 68px;
-    line-height: 0.86;
-    font-weight: 600;
-  }
-
-  .graph {
-    display: block;
-    width: 264px;
-    height: 36px;
-    margin: 4px 0 2px;
-  }
-
-  .jump-line {
-    display: flex;
-    justify-content: space-between;
-    font-size: 15px;
-    line-height: 1.1;
-    color: var(--glass-soft);
-    white-space: pre;
-  }
-
-  .keys {
-    display: grid;
-    grid-template-columns: repeat(6, 24px);
-    grid-auto-rows: 1fr;
-    gap: 4px;
-  }
-
-  .key,
-  .state {
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--glass-line);
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.3);
-    color: var(--glass-soft);
-    font: inherit;
-    font-size: 14px;
-    line-height: 1;
-  }
-
-  .key {
-    grid-column: span 2;
-  }
-
-  .key-forward {
-    grid-column: 3 / span 2;
-  }
-
-  .key-left {
-    grid-column: 1 / span 2;
-  }
-
-  .key-duck,
-  .key-walk {
-    grid-row: 3;
-  }
-
-  .key-jump {
-    grid-row: 3;
-  }
-
-  .states {
-    display: grid;
-    grid-template-columns: repeat(2, 78px);
-    gap: 4px;
-  }
-
-  .state {
-    grid-auto-flow: column;
-    gap: 4px;
-  }
-
-  .on.key,
-  .on.state {
-    background: var(--glow);
-    border-color: transparent;
-    color: #fff;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 8px rgba(21, 88, 207, 0.35);
-  }
-
-  .tuning,
-  .stats {
-    position: absolute;
-    bottom: 14px;
-    padding: 4px 11px 5px;
-    border-radius: 10px;
-    font-size: 15px;
-    white-space: pre;
-  }
-
-  .tuning {
-    left: 20px;
-  }
-
-  .stats {
-    right: 20px;
-  }
-
-  /* With all its lines the card would reach the middle, where the player aims. */
-  @media (max-height: 800px) {
-    .finish {
-      top: 56px;
-    }
-  }
-
-  /* No room beside the speed, so it goes on top of it. */
-  @media (max-width: 1240px) {
-    .trainer {
-      left: 50%;
-      bottom: calc(100% + 8px);
-      transform: translateX(-50%);
-    }
-  }
-
-  @media (max-width: 1180px) {
-    .dash {
-      bottom: 48px;
-    }
-  }
-
-  @media (max-width: 980px) {
-    .tuning {
-      display: none;
-    }
-
-    /* The two would be on top of each other. */
-    .hud:has(.finish:not([hidden])) .stage-table {
-      display: none;
-    }
-  }
-
-  @media (max-width: 760px) {
-    .keys,
-    .states {
-      display: none;
-    }
-
-    .stats {
-      display: none;
-    }
-  }
-
-  /* -- Menu ------------------------------------------------------------------ */
+  /* -- Menu: the map as it is, and one panel over it --------------------------- */
 
   .menu {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 10px;
-    overflow: auto;
-    color: var(--glass-ink);
-    background: linear-gradient(160deg, #eef4fd, #c3d6f0) fixed;
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    gap: var(--cs-space-4);
+    padding: var(--cs-space-4);
   }
 
-  .menu button {
-    border: 0;
+  /* The script puts the focus on Play, so that the keyboard works at once. The first key shows where it is. */
+  .menu.is-fresh :focus-visible {
+    outline: none;
   }
 
-  .cell {
-    position: relative;
-    min-height: 170px;
-    overflow: hidden;
-    border-radius: 18px;
-    box-shadow: var(--glass-shade);
-  }
-
-  .cell canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  /* Blurred here and not by the panel: cheaper, and Firefox and Safari ignore the panel's. */
-  .cell.title canvas {
-    filter: blur(14px) brightness(1.35);
-    scale: 1.1;
-  }
-
-  /* The rim sits over the picture. */
-  .cell::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: var(--glass-rim);
-    pointer-events: none;
-  }
-
-  .cell.on::after {
-    box-shadow: inset 0 0 0 4px #1558cf;
-  }
-
-  .enter {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    border-radius: inherit;
-    text-align: left;
-  }
-
-  .enter:focus-visible {
-    outline: 4px solid #1558cf;
-    outline-offset: -4px;
-  }
-
-  .tag,
-  .best,
+  .start,
   .drawer {
-    background: var(--glass);
-    backdrop-filter: blur(14px) brightness(1.35);
-    box-shadow: var(--glass-rim), var(--glass-shade);
-  }
-
-  .tag,
-  .best {
-    position: absolute;
-    padding: 4px 13px 6px;
-    border-radius: 12px;
-    font-size: 19px;
-    line-height: 1.2;
-  }
-
-  .tag {
-    left: 12px;
-    bottom: 12px;
-    max-width: calc(100% - 110px);
-  }
-
-  .tag b {
-    font-size: 25px;
-    line-height: 1.1;
-    font-weight: 600;
-    white-space: pre;
-  }
-
-  .goal {
-    display: none;
-    color: var(--glass-soft);
-  }
-
-  .cell:hover .goal,
-  .enter:focus-visible .goal {
-    display: block;
-  }
-
-  .best {
-    right: 12px;
-    bottom: 12px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .best:empty {
-    display: none;
-  }
-
-  .menu .quiet:hover {
-    background: #fff;
-  }
-
-  .title {
-    flex: 1 0 auto;
-    display: grid;
-  }
-
-  /* With pictures under it, the title leaves the first row of them in sight. */
-  .title:has(+ .rooms) {
-    min-height: calc(100dvh - 250px);
-  }
-
-  .rooms {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-    grid-auto-rows: 210px;
-    gap: 10px;
-  }
-
-  .sheet {
-    position: relative;
-    background: var(--glass);
-    padding: 12px 26px 14px;
     display: flex;
     flex-direction: column;
-    justify-content: safe center;
-    align-items: flex-start;
-    gap: 10px;
+    min-height: 0;
+    border: 1px solid var(--cs-line);
+    border-radius: var(--cs-radius-panel);
+    background: var(--cs-paper);
+    overflow: hidden;
+  }
+
+  .start {
+    align-self: start;
+    max-height: calc(100dvh - 2 * var(--cs-space-4));
+  }
+
+  .start-parts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cs-space-6);
+    padding: var(--cs-space-4);
     overflow: auto;
   }
 
-  .sheet h1 {
-    font-size: clamp(44px, min(5.4vw, 8.6vh), 92px);
-    line-height: 0.88;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    max-width: 100%;
+  .start-head {
+    display: grid;
+    gap: var(--cs-space-2);
     overflow-wrap: anywhere;
   }
 
-  .lead {
-    max-width: 46ch;
-    font-size: 18px;
-    line-height: 1.22;
+  .start-by {
+    color: var(--cs-soft);
   }
 
   .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-top: 4px;
+    display: grid;
+    gap: var(--cs-space-2);
   }
 
-  .play,
-  .quiet {
-    padding: 7px 12px 10px;
-    border-radius: 12px;
-    font-size: 23px;
-    line-height: 1.1;
+  .actions-more {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--cs-space-2);
+  }
+
+  .open-run {
+    justify-self: start;
+  }
+
+  .message {
     font-weight: 600;
   }
 
-  .play {
-    padding-inline: 24px;
-    background: var(--glow);
-    color: #fff;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(21, 88, 207, 0.35);
+  .message:empty {
+    display: none;
   }
 
-  .play:hover {
-    background: #1149b0;
+  /* What was done further up may be out of sight, so what it did is said at the edge. */
+  .start > .message {
+    padding: var(--cs-space-3) var(--cs-space-4);
+    border-top: 1px solid var(--cs-line);
   }
 
-  .quiet {
-    background: rgba(255, 255, 255, 0.55);
-    color: inherit;
-    text-decoration: none;
+  /* -- Runs and the leaderboard -- */
+
+  .part {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cs-space-3);
+    padding-top: var(--cs-space-4);
+    border-top: 1px solid var(--cs-line);
   }
 
-  .run {
+  .part-head {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 6px;
-    font-variant-numeric: tabular-nums;
+    justify-content: space-between;
+    min-height: var(--cs-height);
   }
 
-  .run > span {
-    min-width: 132px;
-  }
-
-  .small {
-    padding: 3px 10px 5px;
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.45);
-  }
-
-  .menu .small:hover {
-    background: #fff;
-  }
-
-  .board {
-    width: min(620px, 100%);
-  }
-
-  .board-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    margin-bottom: 8px;
-  }
-
-  .board-head h2 {
-    margin-right: 10px;
-    font-size: 24px;
-    line-height: 1.1;
-    font-weight: 600;
-  }
-
-  .board-runs {
+  .part ol,
+  .part ul {
     list-style: none;
   }
 
-  .board-runs .run {
-    margin-bottom: 4px;
-  }
-
-  .run > .board-name {
-    min-width: 190px;
-    overflow-wrap: anywhere;
-  }
-
-  .run > .board-time {
-    min-width: 74px;
-    text-align: right;
-  }
-
-  .board-about {
-    margin: 0 0 8px;
-  }
-
-  /* The run of the player. */
-  .run.mine {
-    margin-left: -8px;
-    padding: 2px 0 2px 8px;
-    border-radius: 9px;
-    background: rgba(40, 112, 226, 0.16);
-  }
-
-  .run.mine b {
-    font-weight: 600;
-  }
-
-  .sent {
-    margin-bottom: 14px;
-    padding: 12px 16px 14px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.62);
-    box-shadow: var(--glass-rim), var(--glass-shade);
-  }
-
-  .sent > b {
-    font-size: 24px;
-    line-height: 1.1;
-    font-weight: 600;
-  }
-
-  .sent > p {
-    margin: 2px 0 9px;
-    font-size: 18px;
-  }
-
-  .sent-actions {
+  .buttons {
     display: flex;
     flex-wrap: wrap;
+    gap: var(--cs-space-2);
+  }
+
+  .own-run + .own-run {
+    margin-top: var(--cs-space-4);
+  }
+
+  .own-run-line {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: var(--cs-space-1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .run {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto 102px;
     align-items: center;
-    gap: 8px;
+    gap: var(--cs-space-2);
+    min-height: var(--cs-height);
+    padding-block: var(--cs-space-1);
+    font-variant-numeric: tabular-nums;
   }
 
-  .sent-actions .play {
-    padding: 5px 16px 8px;
-    font-size: 19px;
+  .run + .run {
+    border-top: 1px solid var(--cs-line);
   }
 
-  .board .sent-actions a {
-    color: inherit;
-    text-decoration: none;
+  .run > .buttons {
+    flex-wrap: nowrap;
+    justify-content: end;
+    gap: var(--cs-space-1);
   }
 
-  .board .sent-actions a.play {
-    color: #fff;
+  .board-place,
+  .run small {
+    color: var(--cs-soft);
   }
 
-  .board-submit:empty {
-    display: none;
+  .run small {
+    display: block;
+    font-size: var(--cs-text-small);
   }
 
-  .board a {
-    color: inherit;
+  .board-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .message:not(:empty) {
-    order: 1;
-    max-width: 60ch;
+  .run.mine :is(.board-name, .board-time) {
     font-weight: 600;
   }
 
-  /* A message takes the place of the lead, so the panel keeps its height. */
-  .sheet:has(.message:not(:empty)) .lead {
-    display: none;
+  .board-notes {
+    display: grid;
+    gap: var(--cs-space-1);
   }
 
-  .sheet:has(.message:not(:empty)) :is(.actions, .runs, .board) {
-    order: 2;
+  /* -- Maps of a course -- */
+
+  .rooms {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    align-content: start;
+    gap: var(--cs-space-4);
+    margin: calc(-1 * var(--cs-space-4));
+    padding: var(--cs-space-4);
+    overflow: auto;
   }
+
+  .enter {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--cs-edge);
+    border-radius: var(--cs-radius-panel);
+    background: var(--cs-paper);
+    text-align: left;
+    overflow: hidden;
+  }
+
+  .enter:hover {
+    border-color: var(--cs-ink);
+  }
+
+  .enter canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2;
+    object-fit: cover;
+  }
+
+  .tag {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--cs-space-2);
+    padding: var(--cs-space-2) var(--cs-space-3);
+    border-top: 1px solid var(--cs-line);
+  }
+
+  .tag b {
+    overflow: hidden;
+    font-size: var(--cs-text-heading);
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .best {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* The map that the player is in. */
+  .cell.on .tag {
+    border-color: var(--cs-on);
+    background: var(--cs-on);
+    color: var(--cs-paper);
+  }
+
+  /* -- Settings -- */
 
   .drawer {
     position: fixed;
     z-index: 1;
-    top: 10px;
-    right: 10px;
-    bottom: 10px;
-    width: min(470px, calc(100% - 20px));
-    padding: 24px 26px;
-    border-radius: 18px;
+    top: var(--cs-space-4);
+    right: var(--cs-space-4);
+    width: min(512px, calc(100% - 2 * var(--cs-space-4)));
+    max-height: calc(100% - 2 * var(--cs-space-4));
+    box-shadow: var(--cs-float);
+  }
+
+  .drawer > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--cs-space-3) var(--cs-space-4);
+    border-bottom: 1px solid var(--cs-line);
+  }
+
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cs-space-6);
+    padding: var(--cs-space-4);
     overflow: auto;
-    backdrop-filter: blur(26px) brightness(1.35);
   }
 
-  .drawer > .quiet {
-    float: right;
-    font-size: 19px;
+  .settings-group {
+    display: grid;
+    gap: var(--cs-space-2);
   }
 
-  .drawer h2 {
-    margin-bottom: 10px;
-    font-size: 24px;
-    line-height: 1.1;
-    font-weight: 600;
-  }
-
-  .settings h2:not(:first-child) {
-    margin-top: 20px;
+  .settings h3 {
+    font-size: var(--cs-text-control);
+    line-height: 1.25;
   }
 
   .row {
     display: grid;
-    grid-template-columns: 112px 1fr 40px;
-    gap: 10px;
+    grid-template-columns: 112px minmax(0, 1fr) 40px;
     align-items: center;
-    min-height: 32px;
+    column-gap: var(--cs-space-2);
+    min-height: var(--cs-height);
+  }
+
+  .row > :is(small, .segments) {
+    grid-column: 2 / -1;
   }
 
   .row small {
-    font-size: 15px;
-    color: var(--glass-soft);
+    color: var(--cs-soft);
+    font-size: var(--cs-text-small);
+  }
+
+  .row.toggle small {
+    grid-column: 2;
   }
 
   .row output {
@@ -1031,90 +406,92 @@
   }
 
   .row input {
-    accent-color: #1558cf;
+    accent-color: var(--cs-on);
   }
 
   .row input[type='checkbox'] {
     justify-self: end;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
 
-  .segments {
-    display: flex;
-    margin-bottom: 8px;
-  }
-
-  .row .segments {
-    margin: 0;
-  }
-
-  .segment {
-    padding: 3px 12px 4px;
-    border-radius: 9px;
-    margin-right: 4px;
-    background: rgba(255, 255, 255, 0.45);
-  }
-
-  .segment.custom {
-    background: none;
-    color: var(--glass-soft);
-  }
-
-  & button.segment:hover {
-    background: #fff;
-  }
-
-  .segment.on,
-  & button.segment.on:hover {
-    background: var(--glow);
-    color: #fff;
-  }
-
-  .note {
-    margin-top: 4px;
-    color: var(--glass-soft);
-  }
-
-  .controls {
-    margin-top: 20px;
-  }
-
-  .controls dl {
+  .key-groups {
     display: grid;
-    grid-template-columns: repeat(2, max-content 1fr);
-    gap: 2px 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--cs-space-4);
   }
 
-  .controls dt {
+  .key-groups dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--cs-space-1) var(--cs-space-2);
+  }
+
+  .key-groups h4 {
+    margin-bottom: var(--cs-space-1);
+    color: var(--cs-soft);
+    font-size: var(--cs-text);
+    font-weight: 500;
+  }
+
+  .key-groups dt {
+    display: flex;
+    gap: var(--cs-space-1);
+  }
+
+  .cap {
+    display: grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 var(--cs-space-1) var(--cs-lift);
+    border-radius: var(--cs-radius-control);
+    background: var(--cs-ground);
+    font: inherit;
+    font-size: var(--cs-text-small);
     font-weight: 600;
+    line-height: 1;
   }
 
-  .controls dd {
-    color: var(--glass-soft);
-  }
+  /* -- In place of the game -- */
 
   .notice {
-    position: fixed;
-    inset: 0;
-    overflow: auto;
     display: grid;
     align-content: center;
-    gap: 12px;
-    padding: clamp(18px, 6vw, 80px);
-    color: var(--glass-ink);
-    background: linear-gradient(160deg, #eef4fd, #c3d6f0);
-    font-size: 20px;
-    line-height: 1.35;
+    justify-content: center;
+    grid-template-columns: minmax(0, 480px);
+    gap: var(--cs-space-4);
+    padding: var(--cs-space-4);
+    background: var(--cs-ground);
+    font-size: var(--cs-text-control);
+    overflow: auto;
   }
 
-  .notice h1 {
-    font-size: clamp(44px, 12vw, 92px);
-    line-height: 0.9;
-    font-weight: 600;
+  .notice strong {
+    display: block;
+    margin-bottom: var(--cs-space-1);
+    font-size: var(--cs-text-heading);
+    line-height: 1.25;
   }
 
-  .notice p {
-    max-width: 62ch;
+  @media (max-width: 800px) {
+    .menu {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: max-content;
+      align-content: start;
+      overflow: auto;
+    }
+
+    .start {
+      min-height: auto;
+      max-height: none;
+    }
+
+    .rooms {
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
   }
 }

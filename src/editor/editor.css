@@ -558,6 +558,12 @@
     min-height: var(--cs-height-dense);
   }
 
+  .ed-controls input[type='range'] {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--cs-on);
+  }
+
   .ed-field:has(.ed-long) {
     align-items: start;
   }

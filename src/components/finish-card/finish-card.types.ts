@@ -12,6 +12,8 @@ export interface Finish {
   readonly falls: number;
   /** The best of this kind before, in seconds. */
   readonly before: number | undefined;
+  /** The one who is raced, if any. */
+  readonly rival: { readonly login: string; readonly ticks: number } | null;
   /** Null while there is no board that takes runs. */
   readonly placing: Placing | null;
   /** Null when there is nowhere to send it. too-long: it does not fit into the form. slower: the player has one there that is as fast. */

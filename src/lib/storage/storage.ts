@@ -3,6 +3,7 @@ import * as z from 'zod/mini';
 import { SENSITIVITY_RANGE } from '../input/view-angles.config';
 import type { ScoreKind } from '../room/room.types';
 import type { ScoreEvent } from '../sandbox/sandbox.types';
+import { bestStagesSchema, noStages } from './best-stages';
 import { FOV_RANGE, STORAGE_KEY } from './storage.config';
 
 // Each field falls back on its own, so one bad value never costs the best scores.
@@ -17,6 +18,8 @@ const personalSchema = z.object({
   ),
   /** The best run as a second player beside this one. */
   ghost: z.catch(z.boolean(), true),
+  /** What the strafes of each jump were like, beside the speed. */
+  trainer: z.catch(z.boolean(), false),
 });
 
 const scoreSchema = z.number().check(z.positive());
@@ -40,6 +43,8 @@ const savedSchema = z.object({
    */
   best: scoresSchema,
   bestWithTeleports: scoresSchema,
+  /** Since 0.6.0. */
+  stages: bestStagesSchema,
 });
 
 /** Settings that belong to the player, not to a room. */
@@ -107,7 +112,7 @@ function keepScores(entries: Record<string, unknown>): Record<string, number> {
 }
 
 export function defaultSaved(): Saved {
-  return { personal: personalSchema.parse({}), person: null, pro: noScores(), tp: noScores(), best: noScores(), bestWithTeleports: noScores() };
+  return { personal: personalSchema.parse({}), person: null, pro: noScores(), tp: noScores(), best: noScores(), bestWithTeleports: noScores(), stages: noStages() };
 }
 
 /** Falls back to the defaults when nothing was saved, or when it cannot be read. */

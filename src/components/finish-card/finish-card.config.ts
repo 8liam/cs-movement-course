@@ -15,6 +15,8 @@ export const FINISH_TEXT = {
   nobody: 'Nobody is on the leaderboard yet.',
   nobodyOf: (kind: RunKind) => `Nobody is on the ${KIND_NAMES[kind]} list yet.`,
   fasterThan: (by: string, login: string) => `${by} faster than ${login}.`,
+  slowerThan: (by: string, login: string) => `${by} slower than ${login}.`,
+  asFast: (login: string) => `As fast as ${login}.`,
   fasterThanOwn: (by: string) => `${by} faster than your record.`,
   fasterThanBefore: (by: string) => `${by} faster than before.`,
   place: (place: number) => `Would be ${ordinal(place)}.`,
@@ -33,9 +35,15 @@ function wordOf({ kind, hasCheckpoints }: Finish, about: 'record' | 'first' | 'b
   return hasCheckpoints ? FINISH_TEXT[`${about}Of`](kind) : FINISH_TEXT[about];
 }
 
+function againstRival(time: number, { login, ticks }: NonNullable<Finish['rival']>, tickRate: number): string {
+  const than = ticks / tickRate;
+  if (time === than) return FINISH_TEXT.asFast(login);
+  return time < than ? FINISH_TEXT.fasterThan(gap(time, than, tickRate), login) : FINISH_TEXT.slowerThan(gap(than, time, tickRate), login);
+}
+
 /** Everything that the card says. */
 export function wordsFor(finish: Finish): FinishWords {
-  const { kind, hasCheckpoints, ticks, tickRate, teleports, falls, before, placing, sending } = finish;
+  const { kind, hasCheckpoints, ticks, tickRate, teleports, falls, before, rival, placing, sending } = finish;
   const time = ticks / tickRate;
   const isRecord = placing?.place === 1 && sending !== 'slower';
   const on = [...(teleports > 0 ? [counted(teleports, 'teleport')] : []), ...(falls > 0 ? [counted(falls, 'fall')] : [])];
@@ -49,6 +57,8 @@ export function wordsFor(finish: Finish): FinishWords {
     if (before !== undefined) lines.push(FINISH_TEXT.fasterThanBefore(gap(time, before, tickRate)));
     if (placing !== null && sending !== 'slower') lines.push(placing.place === null ? FINISH_TEXT.behind : FINISH_TEXT.place(placing.place));
   }
+  // A record is often one over the rival, and then it is said already.
+  if (rival !== null && !(isRecord && placing.leader?.user.login === rival.login)) lines.push(againstRival(time, rival, tickRate));
   if (sending === 'too-long') lines.push(FINISH_TEXT.tooLong);
   if (sending === 'slower') lines.push(FINISH_TEXT.slower);
   return {

@@ -1,6 +1,6 @@
 {
   "name": "cs-movement-course",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Build, play and share Counter-Strike movement maps in the browser: bhop, surf and KZ",
   "license": "MIT",
   "author": "unsurf",

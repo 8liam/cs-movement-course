@@ -1,6 +1,7 @@
 import { CopyPanel } from '../components/editor/copy-panel/copy-panel.component';
 import { CornerPanel } from '../components/editor/corner-panel/corner-panel.component';
 import { LineUpPanel } from '../components/editor/line-up-panel/line-up-panel.component';
+import { PlatformPanel } from '../components/editor/platform-panel/platform-panel.component';
 import { CORNER_TOOL } from '../lib/editor-view/corner-tool.config';
 import type { Panel, PanelSource } from './extensions.types';
 
@@ -29,6 +30,13 @@ export const copyPanel: PanelSource = {
   id: 'copies',
   place: 'above',
   make: ({ editor, context, say, note }) => shown(new CopyPanel({ editor, say, onNote: note, onPlan: context.redraw })),
+};
+
+/** The time that the platforms in the picture are at. */
+export const platformPanel: PanelSource = {
+  id: 'platforms',
+  place: 'above',
+  make: ({ editor, context }) => shown(new PlatformPanel(editor, context.redraw)),
 };
 
 /** For several things at once. */

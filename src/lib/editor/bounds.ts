@@ -1,8 +1,8 @@
 import { boundsOf } from '../geometry/convex';
-import type { Box, Point } from '../geometry/geometry.types';
+import type { Box, Convex, Point } from '../geometry/geometry.types';
 import { turnerOf } from '../geometry/turn';
 import { add } from '../geometry/vector';
-import { partBounds } from '../map-file/lay-map';
+import { shapeBounds } from '../map-file/lay-map';
 import { layPart } from '../map-file/lay-part';
 import type { MapPart, MapSign } from '../map-file/map-file.types';
 import { LABEL_SIZE } from '../room/room.config';
@@ -17,11 +17,16 @@ export function laidPart(part: MapPart): { readonly laid: LaidParts; readonly bo
   const known = LAID.get(part);
   if (known !== undefined) return known;
   const laid = layPart(part);
-  const bounds = partBounds(laid);
+  const bounds = shapeBounds(laid);
   if (bounds === null) throw new Error(`The part "${part.id}" takes up no space.`);
   const entry = { laid, bounds };
   LAID.set(part, entry);
   return entry;
+}
+
+/** Everything of a part that can be seen, whatever it is to a player. */
+export function shapesOf({ solids, ladders, water, platforms, boosters }: LaidParts): readonly Convex[] {
+  return [...solids, ...ladders, ...water, ...platforms, ...boosters];
 }
 
 /** Roughly where the text is. The renderer measures it, this only has to be good enough to click on. */

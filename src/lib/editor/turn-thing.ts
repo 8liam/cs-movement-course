@@ -66,7 +66,13 @@ export function flipHole({ min, max }: PartOf<'window'>['hole'], width: number):
   return { min: [minus(width, max[0]), min[1]], max: [minus(width, min[0]), max[1]] };
 }
 
-type BoxPart = Exclude<MapPart, PartOf<'column'> | PartOf<'ramp'>>;
+/** A booster looks somewhere, so its yaw has to stay. A quarter turn of a plain box can be left out of it. */
+function turnBooster(part: PartOf<'booster'>, degrees: number, pivot: Point): PartOf<'booster'> {
+  const middle = middleOf(part);
+  return withYaw(moveBox(part, subtract(turnAbout(middle, pivot, degrees), middle)), plainYaw(plus(part.yaw ?? 0, degrees)));
+}
+
+type BoxPart = Exclude<MapPart, PartOf<'column'> | PartOf<'ramp'> | PartOf<'booster'>>;
 
 /** The part with quarter turns worked into its numbers instead of a yaw. Null where that can not be written. */
 function bake(part: BoxPart, turns: QuarterTurns): BoxPart | null {
@@ -96,7 +102,9 @@ function shift(part: BoxPart, by: Point): BoxPart {
 function turnBoxPart(part: BoxPart, degrees: number, pivot: Point): BoxPart {
   const yaw = plainYaw(plus(part.yaw ?? 0, degrees));
   const middle = middleOfPart(part);
-  const moved = shift(part, subtract(turnAbout(middle, pivot, degrees), middle));
+  const placed = shift(part, subtract(turnAbout(middle, pivot, degrees), middle));
+  // The way of a platform is written along the axes of the map, so it turns by itself.
+  const moved = placed.type === 'platform' ? { ...placed, travel: turnAbout(placed.travel, [0, 0, 0], degrees) } : placed;
   const turns = quartersOf(yaw);
   const baked = turns === null ? null : bake(moved, turns);
   return baked === null ? withYaw(moved, yaw) : withYaw(baked, 0);
@@ -116,6 +124,7 @@ export function turnThing(thing: Thing, degrees: number, pivot: Point): Thing {
   switch (thing.kind) {
     case 'part': {
       const { item } = thing;
+      if (item.type === 'booster') return { kind: 'part', item: turnBooster(item, degrees, pivot) };
       if (item.type !== 'column' && item.type !== 'ramp') return { kind: 'part', item: turnBoxPart(item, degrees, pivot) };
       const yaw = plainYaw(plus(item.yaw ?? 0, degrees));
       return { kind: 'part', item: withYaw({ ...item, at: turnAbout(item.at, pivot, degrees) }, yaw) };

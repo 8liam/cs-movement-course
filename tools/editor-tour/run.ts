@@ -23,6 +23,7 @@ import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, GRAPHICS_WAIT, HOPS, HOPS_TIMEO
 import { fromNothing } from './from-nothing.ts';
 import { Hands, part } from './hands.ts';
 import type { Tour } from './hands.ts';
+import { movers } from './movers.ts';
 import { precise } from './precise.ts';
 import { publish } from './publish.ts';
 
@@ -392,7 +393,7 @@ async function course(tour: Tour): Promise<void> {
 /** Neither half needs the other one. */
 const PARTS: Readonly<Record<string, readonly ((tour: Tour) => Promise<void>)[]>> = {
   maps: [course, files, newGraphics, fromNothing],
-  checks: [precise, check, publish],
+  checks: [precise, movers, check, publish],
 };
 
 function wantedParts(): readonly string[] {

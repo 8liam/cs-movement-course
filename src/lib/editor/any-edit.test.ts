@@ -18,6 +18,7 @@ import { lineUp, spreadOut } from './line-up';
 import { MapEditor } from './map-editor';
 import { mirrorThing } from './mirror-thing';
 import { moveThing } from './move-thing';
+import { aimUp, moveEnd } from './mover-shape';
 import { newItem } from './new-items';
 import { NEW_KINDS } from './new-items.config';
 import { chainRamp, fitRamp, withRampNumber } from './ramp-numbers';
@@ -109,7 +110,7 @@ class WildHand {
     });
   }
 
-  /** Corners of a free shape, and the hole of a window. */
+  /** Corners of a free shape, the hole of a window, the way of a platform and the push of a booster. */
   private pullShape(): void {
     const { editor } = this;
     const choice = cornerChoice(editor);
@@ -123,6 +124,8 @@ class WildHand {
       const { item } = thing;
       if (item.type === 'hull') return { kind: 'part', item: moveCorners(item, new Set([this.below(item.points.length)]), [far, this.far(), 0]) };
       if (item.type === 'window') return { kind: 'part', item: pullHole(item, this.oneOf([[-1, 0], [1, 1], WHOLE_HOLE]), [far, this.far()], this.oneOf([null, 16]), 1) };
+      if (item.type === 'platform') return { kind: 'part', item: moveEnd(item, [far, this.far(), 0]) };
+      if (item.type === 'booster') return { kind: 'part', item: aimUp(item, far) };
       return thing;
     });
   }

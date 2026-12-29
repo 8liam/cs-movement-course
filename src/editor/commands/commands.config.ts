@@ -19,6 +19,7 @@ export const COMMAND_TEXT = {
   spawnNoCopy: 'There is one spawn in a map. It can not be copied.',
   chainNeedsRamp: 'Select one ramp first. The next one begins where it ends.',
   noBlock: 'Select a block or a wedge first.',
+  noPlatform: 'There is no platform in this map yet.',
   noStage: 'Select a stage or its spawn first.',
   copied: (count: number) => (count === 1 ? 'Copied.' : `Copied ${count} things.`),
 } as const;

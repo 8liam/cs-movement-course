@@ -4,7 +4,7 @@ import { turnerOf } from '../geometry/turn';
 import { add, subtract } from '../geometry/vector';
 import type { MapPart } from '../map-file/map-file.types';
 import { EVERY_PART, EVERY_ZONE } from '../testing/every-part';
-import { boundsOfAll, laidPart, thingBounds } from './bounds';
+import { boundsOfAll, laidPart, shapesOf, thingBounds } from './bounds';
 import { readPart, readZone } from './check';
 import type { Axis, Thing } from './editor.types';
 import { furthest, minus, plus, slide, snap } from './exact';
@@ -19,8 +19,7 @@ const asPart = (item: MapPart): Thing => ({ kind: 'part', item });
 /** All corners of what a part is laid out as, in an order that depends on nothing but where they are. */
 function corners(thing: Thing, change: (point: Point) => Point = (point) => point): string[] {
   if (thing.kind !== 'part') throw new Error('Not a part.');
-  const { solids, ladders, water } = laidPart(thing.item).laid;
-  const all = [...solids, ...ladders, ...water].flatMap(({ faces }) => faces.flatMap(({ points }) => points));
+  const all = shapesOf(laidPart(thing.item).laid).flatMap(({ faces }) => faces.flatMap(({ points }) => points));
   return [...new Set(all.map((point) => change(point).map((value) => (Math.round(value * 50) / 50 + 0).toFixed(2)).join(' ')))].toSorted();
 }
 
@@ -163,8 +162,7 @@ describe('sizing', () => {
     /** How far the part reaches along its own axes. */
     const reach = (thing: Thing, axis: Axis): readonly [number, number] => {
       if (thing.kind !== 'part') throw new Error('Not a part.');
-      const { solids, ladders, water } = laidPart(thing.item).laid;
-      const along = [...solids, ...ladders, ...water].flatMap(({ faces }) => faces.flatMap(({ points }) => points.map((point) => back(point)[axis])));
+      const along = shapesOf(laidPart(thing.item).laid).flatMap(({ faces }) => faces.flatMap(({ points }) => points.map((point) => back(point)[axis])));
       return [Math.min(...along), Math.max(...along)];
     };
     for (const axis of [0, 1, 2] as const) {

@@ -2,7 +2,7 @@
 
 For whoever changes the editor or puts it on a page of their own. How to build a map with it is in [editor.md](editor.md).
 
-`cs-movement-course/editor` has one function, `startEditor({ store, open?, parent?, onOpen?, loadChecker? })`. It shows the map with the id `open`, or the first one in the store, and saves through the [`MapStore`](../src/lib/map-store/map-store.types.ts). In a project it opens by itself, see [project.md](project.md). `onOpen` hears the id of each map that comes on the page, and the workshop puts it in the address. In this repository `npm run dev` has it at `/?edit=bhop`, on any map in `fixtures/maps`, with a store that lives in the browser tab. `?edit=new-bhop`, `new-surf` and `new-kz` start small, `?edit=1000` is large, `?edit=none` and `?edit=broken` show what happens then.
+`cs-movement-course/editor` has one function, `startEditor({ store, open?, parent?, onOpen?, loadChecker?, leaderboard? })`. It shows the map with the id `open`, or the first one in the store, and saves through the [`MapStore`](../src/lib/map-store/map-store.types.ts). In a project it opens by itself, see [project.md](project.md). `onOpen` hears the id of each map that comes on the page, and the workshop puts it in the address. In this repository `npm run dev` has it at `/?edit=bhop`, on any map in `fixtures/maps`, with a store that lives in the browser tab. `?edit=new-bhop`, `new-surf` and `new-kz` start small, `?edit=1000` is large, `?edit=none` and `?edit=broken` show what happens then.
 
 ## How it is built
 
@@ -158,6 +158,12 @@ The button beside the warnings, or B, says whether somebody has shown that the m
 
 The engine is the search from [check.md](check.md), in threads that start with a check and end with it. `startEditor` takes another `Checker` as `loadChecker`, or null for none. Without an engine there is no button until a player has finished the map. `?edit=new-bhop&checker=pretend` in the playground has one that plays with a script and makes up how hard it is. `checker=slow` is the same one, but takes a minute for each step.
 
+## Publishing
+
+`leaderboard` of `startEditor` is the repository that maps go to, as `owner/repository`. Without it there is no button and no key. In the playground it is `&board=8liam/cs-movement-maps` in the address.
+
+`src/lib/publish` has the names, the addresses and the look at what is there. `publish-card.ts` turns that into words, without a page. [leaderboard.md](leaderboard.md#sending-a-map) says why it works as it does.
+
 ## Trying it
 
-`npm run e2e:editor` starts Chromium, Firefox and WebKit. In each it builds a course with mouse and keyboard, breaks files, and builds a chain of bent ramps, a row of blocks, a free shape and a hole, makes a small bhop, surf and KZ map from "New map" on, and asks whether a map can be done, with the real search and with an engine that pretends. It plays the maps to the finish and surfs the chain, and in Chromium it measures a drag in a map of 1,000 parts. The WebKit of Playwright does not give the mouse to a page, so nothing is played there. A folder after `--` keeps the pictures, and `--browsers` picks browsers: `npm run e2e:editor -- shots --browsers firefox`.
+`npm run e2e:editor` starts Chromium, Firefox and WebKit. In each it builds a course with mouse and keyboard, breaks files, and builds a chain of bent ramps, a row of blocks, a free shape and a hole, makes a small bhop, surf and KZ map from "New map" on, asks whether a map can be done, with the real search and with an engine that pretends, and publishes maps, with every request to GitHub answered by the test. It plays the maps to the finish and surfs the chain, and in Chromium it measures a drag in a map of 1,000 parts. The WebKit of Playwright does not give the mouse to a page, so nothing is played there. A folder after `--` keeps the pictures, and `--browsers` picks browsers: `npm run e2e:editor -- shots --browsers firefox`.

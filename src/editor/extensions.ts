@@ -19,6 +19,7 @@ import { drawCommands } from './commands/draw-commands';
 import { viewCommands } from './commands/view-commands';
 import type { EditorExtensions } from './extensions.types';
 import { PANELS } from './panels';
+import { publishCommands, publishPanel } from './publish';
 
 /**
  * Everything the editor can do beyond holding a map. To add a tool, a handle, something that is drawn, a
@@ -28,6 +29,6 @@ export const EXTENSIONS: EditorExtensions = {
   tools: [selectTool, cornerTool, measureTool, ...zoneTools, textTool],
   handles: [moveHandles, sizeHandles, turnHandles, rampHandles, holeHandles, copyHandles],
   layers: [...BASE_LAYERS, warningLayer, stuckLayer, copyLayer],
-  commands: [viewCommands, changeCommands, buildCommands, drawCommands],
-  panels: [...PANELS, copyPanel, lineUpPanel, cornerPanel],
+  commands: [viewCommands, changeCommands, buildCommands, drawCommands, publishCommands],
+  panels: [...PANELS, copyPanel, lineUpPanel, cornerPanel, publishPanel],
 };

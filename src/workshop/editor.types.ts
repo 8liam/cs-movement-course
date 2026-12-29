@@ -8,6 +8,8 @@ export interface EditorOptions {
   readonly parent?: HTMLElement;
   /** Gets what answers "Can a person do it?". Without it that is the one of this package, and with null there is none. */
   readonly loadChecker?: LoadChecker | null;
+  /** The repository on GitHub that maps are published to, as `owner/repository`. Without it, or with false, there is no button for that. */
+  readonly leaderboard?: string | false;
   /** Another map is on the page, or none (null) while there is no map. */
   readonly onOpen?: (id: string | null) => void;
 }

@@ -12,6 +12,7 @@
 
   /* 28 high, and centred in it with the lift of the font. */
   --bar: calc(var(--cs-height-dense) + 2 * var(--cs-space-2));
+  --top: var(--bar);
   /* Four tiles with the longest name, and three numbers of five digits beside a label. */
   --left: 264px;
   --right: 280px;
@@ -37,7 +38,7 @@
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template: var(--bar) minmax(0, 1fr) var(--bar) / var(--left) minmax(0, 1fr) var(--right);
+    grid-template: var(--top) minmax(0, 1fr) var(--bar) / var(--left) minmax(0, 1fr) var(--right);
     background: var(--cs-paper);
     user-select: none;
   }
@@ -315,6 +316,17 @@
   @media (width < 1360px) {
     .ed-top {
       gap: var(--cs-space-4);
+    }
+  }
+
+  /* The bar does not fit in one line any more, so it gets two. */
+  @media (width < 1200px) {
+    --top: calc(2 * var(--cs-height-dense) + 3 * var(--cs-space-2));
+
+    .ed-top {
+      flex-wrap: wrap;
+      gap: var(--cs-space-2) var(--cs-space-4);
+      padding-block: var(--cs-space-2);
     }
   }
 
@@ -747,7 +759,7 @@
     z-index: 3;
     /* A title of a map with its three buttons, or five words of text in a line. */
     width: 400px;
-    max-height: min(560px, calc(100vh - 2 * var(--bar) - 2 * var(--cs-space-4)));
+    max-height: min(560px, calc(100vh - var(--top) - var(--bar) - 2 * var(--cs-space-4)));
     padding: var(--cs-space-4);
     border-radius: var(--cs-radius-panel);
     background: var(--cs-paper);
@@ -761,9 +773,9 @@
     position: fixed;
     left: auto;
     right: calc(var(--right) + var(--cs-space-4));
-    top: calc(var(--bar) + var(--cs-space-4));
+    top: calc(var(--top) + var(--cs-space-4));
     width: 340px;
-    max-height: min(420px, calc(100vh - 2 * var(--bar) - 2 * var(--cs-space-4)));
+    max-height: min(420px, calc(100vh - var(--top) - var(--bar) - 2 * var(--cs-space-4)));
   }
 
   .ed-status .ed-flyout-box.ed-stays {

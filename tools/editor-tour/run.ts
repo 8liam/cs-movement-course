@@ -16,7 +16,7 @@ import type { BrowserName } from '../browsers/browsers.types.ts';
 import { launch } from '../browsers/launch.ts';
 import { wantedBrowsers } from '../browsers/wanted.ts';
 import { check } from './check.ts';
-import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, GRAPHICS_WAIT, HOPS, JUMP_AT, HOP_X, LOCK_SPOT, LOCK_WAIT, PLAY_TIMEOUT, SHOTS_FOLDER, SIZES } from './editor-tour.config.ts';
+import { BROWSER_ARGS, CHANNEL, DRAG, FINISH_BY, GRAPHICS_WAIT, HOPS, HOPS_TIMEOUT, JUMP_AT, HOP_X, LOCK_SPOT, LOCK_WAIT, PLAY_TIMEOUT, PLAY_TRIES, SHOTS_FOLDER, SIZES } from './editor-tour.config.ts';
 import { fromNothing } from './from-nothing.ts';
 import { Hands, part } from './hands.ts';
 import type { Tour } from './hands.ts';
@@ -170,12 +170,23 @@ async function play(hands: Hands, { done }: Tour): Promise<void> {
   await page.waitForFunction('document.pointerLockElement !== null');
   await hands.shot('07-playing');
   const isPast = (ahead: number): Promise<unknown> =>
-    page.waitForFunction(`window.editor.workspace.playing.sandbox.player.currPos.z < ${ahead}`, undefined, { timeout: PLAY_TIMEOUT, polling: 'raf' });
-  await page.keyboard.down('w');
-  await isPast(JUMP_AT);
-  await page.keyboard.down('Space');
-  // Who falls is put back, so nobody gets here without the blocks before it.
-  await isPast(HOPS[1]);
+    page.waitForFunction(`window.editor.workspace.playing.sandbox.player.currPos.z < ${ahead}`, undefined, { timeout: HOPS_TIMEOUT, polling: 'raf' });
+  // A busy computer can press Space too late, as a person can, and then the first jump misses.
+  for (let left = PLAY_TRIES - 1; ; left--) {
+    await page.keyboard.down('w');
+    try {
+      await isPast(JUMP_AT);
+      await page.keyboard.down('Space');
+      // Who falls is put back, so nobody gets here without the blocks before it.
+      await isPast(HOPS[1]);
+      break;
+    } catch (error) {
+      if (left === 0) throw error;
+      await page.keyboard.up('Space');
+      await page.keyboard.up('w');
+      await hands.key('r');
+    }
+  }
   await hands.shot('08-on-another-block');
   await page.waitForFunction('window.editor.workspace.playing.sandbox.run.phase === "finished"', undefined, { timeout: PLAY_TIMEOUT });
   await page.keyboard.up('Space');

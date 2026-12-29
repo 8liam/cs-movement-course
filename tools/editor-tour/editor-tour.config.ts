@@ -4,6 +4,9 @@ export const GRIP = { reach: 8, step: 2 } as const;
 /** Milliseconds until something has to be there. */
 export const PAGE_TIMEOUT = 15_000;
 export const PLAY_TIMEOUT = 8_000;
+/** Until the player is over the first blocks, for each of the tries. */
+export const HOPS_TIMEOUT = 4_000;
+export const PLAY_TRIES = 5;
 /** Where the pictures go, unless another folder is named on the command line. */
 export const SHOTS_FOLDER = 'course-editor-tour';
 /** A graphics card where there is one. */

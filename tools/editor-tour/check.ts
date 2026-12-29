@@ -17,7 +17,7 @@ async function stands(hands: Hands, short: string, timeout: number = CHECK_WAIT)
 }
 
 /** Nothing at the top lies on anything else or is cut off. */
-async function fits(hands: Hands): Promise<void> {
+export async function fits(hands: Hands): Promise<void> {
   const trouble = z.array(z.string()).parse(await hands.page.evaluate(`(() => {
     const top = document.querySelector('.ed-top');
     const nodes = [...top.children].filter((node) => node.getBoundingClientRect().width > 0);

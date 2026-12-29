@@ -5,6 +5,8 @@ import type { RoomBest } from '../../lib/storage/storage';
 import { LiveFlag, LiveText, el } from '../../utils/dom';
 import { score, seconds, signed, whole } from '../../utils/format';
 import { CheckpointPanel } from '../checkpoint-panel/checkpoint-panel.component';
+import { FinishCard } from '../finish-card/finish-card.component';
+import type { Finish } from '../finish-card/finish-card.types';
 import { BEST_NAMES, CLOCK_INTERVAL, KEY_CAPS, RESPAWN_HINT, STATS_INTERVAL, TOAST_MS, WATCH_HINT } from './hud.config';
 import { SpeedGraph } from './speed-graph';
 
@@ -18,6 +20,7 @@ export interface FrameStats {
 export class Hud {
   readonly root: HTMLElement;
   readonly checkpoints = new CheckpointPanel();
+  private readonly finishCard = new FinishCard();
   private readonly title = new LiveText('card-title');
   private readonly goal = new LiveText('card-goal');
   private readonly hint = new LiveText('card-hint');
@@ -78,6 +81,7 @@ export class Hud {
       this.watching,
       this.checkpoints.root,
       this.toast,
+      this.finishCard.root,
       el(
         'section',
         'plate deck',
@@ -114,13 +118,11 @@ export class Hud {
 
   showBest(
     { score: kind, checkpoints }: BuiltRoom['definition'],
-    { any, pro }: RoomBest,
+    { pro, tp }: RoomBest,
   ): void {
     const line = (name: string, value: number | undefined): string =>
       `${name} ${value === undefined ? 'none yet' : score(value, kind)}`;
-    const lines = [line(BEST_NAMES.any, any)];
-    if (checkpoints === true) lines.push(line(BEST_NAMES.pro, pro));
-    this.best.set(lines.join('\n'));
+    this.best.set(checkpoints === true ? `${line(BEST_NAMES.pro, pro)}\n${line(BEST_NAMES.tp, tp)}` : line(BEST_NAMES.all, pro));
   }
 
   /** There is a best run that a key shows. */
@@ -143,6 +145,12 @@ export class Hud {
     this.toast.classList.add('on');
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toast.classList.remove('on'), TOAST_MS);
+  }
+
+  /** A best run and what to do with it, or null for none. Stands where short messages are, so those go. */
+  showFinish(finish: Finish | null): void {
+    this.finishCard.show(finish);
+    if (finish !== null) this.toast.classList.remove('on');
   }
 
   /** A blink of mist that covers a teleport. */

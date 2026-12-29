@@ -27,6 +27,23 @@ export function count(value: number, name: string): string {
   return `${value} ${name}${value === 1 ? '' : 'S'}`;
 }
 
+/** Like "3 teleports", for a sentence. */
+export function counted(value: number, name: string): string {
+  return `${value} ${name}${value === 1 ? '' : 's'}`;
+}
+
+/** Like 1st, 2nd, 11th. */
+export function ordinal(value: number): string {
+  const isTeen = Math.floor(value / 10) % 10 === 1;
+  return `${value}${(isTeen ? undefined : ['st', 'nd', 'rd'][(value % 10) - 1]) ?? 'th'}`;
+}
+
+/** How much less `time` is, by the numbers on the screen. In ticks where those are the same. */
+export function gap(time: number, than: number, tickRate: number): string {
+  const shown = Math.ceil(than * 100) - Math.ceil(time * 100);
+  return shown > 0 ? `${(shown / 100).toFixed(2)} s` : counted(Math.round((than - time) * tickRate), 'tick');
+}
+
 export function signed(value: number): string {
   const rounded = Math.round(value);
   return rounded < 0 ? `${rounded}` : `+${rounded}`;

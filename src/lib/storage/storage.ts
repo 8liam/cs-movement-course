@@ -3,7 +3,7 @@ import * as z from 'zod/mini';
 import { SENSITIVITY_RANGE } from '../input/view-angles.config';
 import type { ScoreKind } from '../room/room.types';
 import type { ScoreEvent } from '../sandbox/sandbox.types';
-import { DEFAULT_TICK_RATE, FOV_RANGE, STORAGE_KEY, TICK_RATES } from './storage.config';
+import { FOV_RANGE, STORAGE_KEY } from './storage.config';
 
 // Each field falls back on its own, so one bad value never costs the best scores.
 const personalSchema = z.object({
@@ -15,7 +15,6 @@ const personalSchema = z.object({
     z.number().check(z.gte(FOV_RANGE.min), z.lte(FOV_RANGE.max)),
     DEFAULT_SETTINGS.fov,
   ),
-  tickRate: z.catch(z.union(TICK_RATES.map((rate) => z.literal(rate))), DEFAULT_TICK_RATE),
   /** The best run as a second player beside this one. */
   ghost: z.catch(z.boolean(), true),
 });
@@ -29,47 +28,67 @@ const scoresSchema = z.pipe(
 
 const savedSchema = z.object({
   personal: z.catch(personalSchema, () => personalSchema.parse({})),
+  /** The number of the player on GitHub, known since a run that they sent was found on a board. */
+  person: z.catch(z.nullable(z.int().check(z.gte(1))), null),
+  /** Best score without a teleport, by the hash of the room, as with replays: seconds or units, whichever the room counts. */
+  pro: scoresSchema,
+  /** For runs with teleports. They are a list of their own. */
+  tp: scoresSchema,
   /**
-   * Best score by the hash of the room, as with replays: seconds or units,
-   * whichever the room counts. Never with teleports.
+   * The same two from before 0.5.0, when players chose the tick rate, so nobody knows which one a score is from. They
+   * are shown until the player enters the map. See `settleBest`.
    */
   best: scoresSchema,
-  /** For runs with teleports, kept when they beat every other run. */
   bestWithTeleports: scoresSchema,
 });
 
 /** Settings that belong to the player, not to a room. */
 export type PersonalSettings = z.infer<typeof personalSchema>;
 export type Saved = z.infer<typeof savedSchema>;
-export type BestScores = Pick<Saved, 'best' | 'bestWithTeleports'>;
+export type BestScores = Pick<Saved, 'pro' | 'tp' | 'best' | 'bestWithTeleports'>;
 
 /** What a room shows as its best scores. */
 export interface RoomBest {
-  /** Teleports or not. */
-  readonly any: number | undefined;
-  /** Without a teleport. */
+  /** Without a teleport. In a room that has no checkpoints that is every run. */
   readonly pro: number | undefined;
+  /** With at least one teleport. */
+  readonly tp: number | undefined;
 }
 
 /** The best scores of a room, by its hash. A room without a hash has none. */
-export function bestOf({ best, bestWithTeleports }: BestScores, hash: string | undefined): RoomBest {
-  if (hash === undefined) return { any: undefined, pro: undefined };
-  const pro = best[hash];
-  const other = bestWithTeleports[hash];
-  // Only timed rooms have teleports, so lower wins.
-  const any = pro === undefined || other === undefined ? (pro ?? other) : Math.min(pro, other);
-  return { any, pro };
+export function bestOf({ pro, tp, best, bestWithTeleports }: BestScores, hash: string | undefined): RoomBest {
+  return hash === undefined ? { pro: undefined, tp: undefined } : { pro: pro[hash] ?? best[hash], tp: tp[hash] ?? bestWithTeleports[hash] };
 }
 
-/** Every run can be the best. Runs without teleports also have a best of their own. True when this one is. */
+function isBetter(value: number, than: number | undefined, kind: ScoreKind): boolean {
+  return than === undefined || (kind === 'distance' ? value > than : value < than);
+}
+
+/** Runs with and without teleports have a best each. True when this one is. */
 export function keepBest(scores: BestScores, hash: string | undefined, kind: ScoreKind, { value, teleports }: Pick<ScoreEvent, 'value' | 'teleports'>): boolean {
   if (hash === undefined) return false;
-  const isPro = teleports === 0;
-  const { any, pro } = bestOf(scores, hash);
-  const best = isPro ? pro : any;
-  if (best !== undefined && (kind === 'distance' ? value <= best : value >= best)) return false;
-  (isPro ? scores.best : scores.bestWithTeleports)[hash] = value;
+  const list = teleports === 0 ? scores.pro : scores.tp;
+  if (!isBetter(value, list[hash], kind)) return false;
+  list[hash] = value;
   return true;
+}
+
+/**
+ * Call when the best runs of a room are known. Its scores are never worse than those. Times from before 0.5.0 that no
+ * run stands for are gone after this, because they may be from another tick rate. True when something changed.
+ */
+export function settleBest(scores: BestScores, hash: string, kind: ScoreKind, runs: RoomBest): boolean {
+  const before = bestOf(scores, hash);
+  const old = { pro: scores.best[hash], tp: scores.bestWithTeleports[hash] };
+  delete scores.best[hash];
+  delete scores.bestWithTeleports[hash];
+  for (const name of ['pro', 'tp'] as const) {
+    for (const value of [runs[name], kind === 'time' ? undefined : old[name]]) {
+      if (value !== undefined && isBetter(value, scores[name][hash], kind)) scores[name][hash] = value;
+    }
+  }
+  const after = bestOf(scores, hash);
+  return old.pro !== undefined || old.tp !== undefined || before.pro !== after.pro || before.tp !== after.tp;
 }
 
 /** Without a prototype, so that no key finds anything that was not saved. */
@@ -88,7 +107,7 @@ function keepScores(entries: Record<string, unknown>): Record<string, number> {
 }
 
 export function defaultSaved(): Saved {
-  return { personal: personalSchema.parse({}), best: noScores(), bestWithTeleports: noScores() };
+  return { personal: personalSchema.parse({}), person: null, pro: noScores(), tp: noScores(), best: noScores(), bestWithTeleports: noScores() };
 }
 
 /** Falls back to the defaults when nothing was saved, or when it cannot be read. */

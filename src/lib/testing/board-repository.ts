@@ -6,7 +6,7 @@ import { writeMap } from '../map-file/write-map';
 import { MAPS_FOLDER } from '../map-folder/map-folder.config';
 import { syncBoards } from '../../board/sync-boards';
 
-export { hopping, runText } from './scripted-run';
+export { hopping, runText, stepping } from './scripted-run';
 export type { Act } from './scripted-run';
 
 /** The body of an issue as the form writes it. */

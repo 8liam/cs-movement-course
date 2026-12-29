@@ -2,6 +2,8 @@ import { seconds } from '../../utils/format';
 
 export const RUN_TEXT = {
   best: 'Best run',
+  bestPro: 'Best Pro run',
+  bestTp: 'Best TP run',
   last: 'Last run',
   watch: 'Watch',
   copy: 'Copy link',

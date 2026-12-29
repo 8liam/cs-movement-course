@@ -8,11 +8,15 @@ import { storeRun } from '../../src/board/store-run';
 import { syncBoards } from '../../src/board/sync-boards';
 import { emptyMap } from '../../src/lib/map-file/empty-map';
 import { writeMap } from '../../src/lib/map-file/write-map';
-import { hopping, issueBody, runText } from '../../src/lib/testing/board-repository';
+import { layMap } from '../../src/lib/map-file/lay-map';
+import { mapHash } from '../../src/lib/map-file/map-hash';
+import { REPLAY_KEY_PREFIX } from '../../src/lib/storage/storage.config';
+import { hopping, issueBody, runText, stepping } from '../../src/lib/testing/board-repository';
+import { seededRandom } from '../../src/lib/testing/fuzz';
 import { mustRead } from '../../src/lib/testing/map-files';
 import { course } from '../../src/vite/vite';
 import { GAME_MODULE } from '../../src/vite/vite.config';
-import { BOARD_MAP, DAY, PEOPLE, REPOSITORY, SITE_MAP } from './board.config';
+import { BOARD_MAP, DAY, KZ_BOARD_MAP, KZ_PEOPLE, KZ_SITE_MAP, LONG_WAIT, PEOPLE, REPOSITORY, SITE_MAP } from './board.config';
 
 let issues = 0;
 
@@ -31,13 +35,31 @@ export async function makeBoards(base: string, original: string | null): Promise
   await mkdir(dirname(file), { recursive: true });
   if (original === null) await writeFile(file, writeMap(emptyMap('bhop')));
   else for (const name of ['maps', 'boards']) await cp(join(original, name), join(root, name), { recursive: true });
+  await writeFile(join(root, 'maps', `${KZ_BOARD_MAP}.json`), writeMap(emptyMap('kz')));
   await syncBoards(root);
+  for (const { id, login, isPro } of KZ_PEOPLE) {
+    const problem = await submit(root, { id, login }, KZ_BOARD_MAP, await runText(emptyMap('kz'), stepping(!isPro)));
+    if (problem !== null) throw new Error(`The run of ${login} was turned away: ${problem}.`);
+  }
   const map = mustRead(await readFile(file, 'utf8'));
-  for (const { id, login, wait, tickRate } of PEOPLE) {
-    const problem = await submit(root, { id, login }, BOARD_MAP, await runText(map, hopping({ wait }), tickRate));
+  for (const { id, login, wait, rest } of PEOPLE) {
+    const problem = await submit(root, { id, login }, BOARD_MAP, await runText(map, hopping({ wait, rest })));
     if (problem !== null) throw new Error(`The run of ${login} was turned away: ${problem}.`);
   }
   return root;
+}
+
+/** What the browser of somebody holds whose best run is too long for an address: the key in its storage, and the text. */
+export async function longRun(boards: string): Promise<{ readonly key: string; readonly value: string; readonly data: string }> {
+  const map = mustRead(await readFile(join(boards, 'maps', `${BOARD_MAP}.json`), 'utf8'));
+  const hop = hopping({ wait: LONG_WAIT });
+  const random = seededRandom(1);
+  const data = await runText(map, (live, tick) => {
+    hop(live, tick);
+    // A hand that trembles, up and down so that the way stays the same.
+    live.turn(0, Math.round((random() - 0.5) * 200));
+  });
+  return { key: REPLAY_KEY_PREFIX + mapHash(layMap(map)), value: JSON.stringify({ savedAt: 1, data }), data };
 }
 
 export interface SiteFile {
@@ -52,6 +74,7 @@ export async function buildSite(base: string, boards: string): Promise<ReadonlyM
   const root = await mkdtemp(join(base, 'site-'));
   await mkdir(join(root, 'maps'));
   await cp(join(boards, 'maps', `${BOARD_MAP}.json`), join(root, 'maps', `${SITE_MAP}.json`));
+  await cp(join(boards, 'maps', `${KZ_BOARD_MAP}.json`), join(root, 'maps', `${KZ_SITE_MAP}.json`));
   await writeFile(join(root, 'course.config.ts'), `export default { title: 'Board tour', leaderboard: '${REPOSITORY}' };\n`);
   const result = await build({
     root,

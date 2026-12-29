@@ -126,6 +126,11 @@ export function tickRateOf(list: ListId): (typeof TICK_RATES)[number] {
   return list === '64' || list === '64-teleports' ? 64 : 128;
 }
 
+/** The list of a map for runs with or without teleports. */
+export function listIdOf(tickRate: JudgedRun['tickRate'], kind: 'pro' | 'tp'): ListId {
+  return listOf({ tickRate, teleports: kind === 'pro' ? 0 : 1 });
+}
+
 /** The text of any file here, so that a change to one run is a small change to a file. */
 export function fileText(content: Board | RunFile | PersonFile | OwnerFile | RemovedFile): string {
   return `${JSON.stringify(content, null, 2)}\n`;

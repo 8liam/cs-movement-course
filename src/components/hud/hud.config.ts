@@ -21,8 +21,8 @@ export function stageReached(stage: number, time: number): string {
   return `STAGE ${stage}  ${seconds(time)} s`;
 }
 
-/** Pro is a run without a single teleport, in a room with checkpoints. */
-export const BEST_NAMES = { any: 'BEST', pro: 'PRO' } as const;
+/** Pro is a run without a single teleport, and TP is one with some, in a room with checkpoints. */
+export const BEST_NAMES = { all: 'BEST', pro: 'PRO', tp: 'TP' } as const;
 
 export const GRAPH = {
   width: 264,

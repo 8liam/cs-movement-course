@@ -1,7 +1,8 @@
 /**
  * Builds a site with a leaderboard and uses it in a real browser: looks at the board, watches a run, races one,
- * plays, and sends the run. The board comes from a folder, GitHub is never asked, and the form is not opened.
- * What Submit put into the clipboard then goes through the same check as an issue.
+ * plays, sends the run and waits for it to be on the board. The board comes from a folder, GitHub is never asked,
+ * and the form is not opened. What the game wrote into its address, or into the clipboard, then goes through the same
+ * check as an issue.
  *
  * node tools/board/run.ts [folder of a board repository] [folder for pictures]
  */
@@ -10,10 +11,13 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
-import type { BrowserContext, Page } from 'playwright-core';
+import type { BrowserContext, Page, Route } from 'playwright-core';
 import { createServer, createServerModuleRunner } from 'vite';
 import { launch } from '../browsers/launch.ts';
-import { BOARD_MAP, BROWSER_ARGS, CHANNEL, GHOST_AHEAD, GITHUB, JUMP_AFTER, PAGE_TIMEOUT, PLAYER, RAW, REPOSITORY, RUN_TIMEOUT, SHOTS_FOLDER, SITE, VIEW } from './board.config.ts';
+import {
+  BOARD_MAP, BROWSER_ARGS, CHANNEL, GHOST_AHEAD, GITHUB, JUMP_AFTER, KZ_SITE_MAP, LONG_PLAYER, PAGE_TIMEOUT, PLAYER, POLL_TIME, RAW, REPOSITORY,
+  RUN_TIMEOUT, SHOTS_FOLDER, SITE, SITE_MAP, STEP_TIMES, VIEW,
+} from './board.config.ts';
 
 const [original, pictures = join(tmpdir(), SHOTS_FOLDER)] = process.argv.slice(2);
 const shots = resolve(pictures);
@@ -26,12 +30,12 @@ function done(what: string): void {
 /** How GitHub answers: with the files, with nothing, or not at all. */
 type Weather = 'good' | 'empty' | 'offline' | 'hostile';
 
-async function openSite(context: BrowserContext): Promise<{ readonly page: Page; readonly errors: readonly string[] }> {
+async function openSite(context: BrowserContext, map: string = SITE_MAP): Promise<{ readonly page: Page; readonly errors: readonly string[] }> {
   const page = await context.newPage();
   page.setDefaultTimeout(PAGE_TIMEOUT);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`${SITE}/`);
+  await page.goto(`${SITE}/#${map}`);
   await page.locator('.play').waitFor();
   return { page, errors };
 }
@@ -50,6 +54,10 @@ async function letGhostPass(page: Page): Promise<void> {
   await page.keyboard.up('Space');
 }
 
+function hasCard(page: Page, timeout = RUN_TIMEOUT): Promise<boolean> {
+  return page.locator('.finish:not([hidden])').waitFor({ timeout }).then(() => true, () => false);
+}
+
 /** Plays with W and Space until a run is finished. A slow computer may need more than one try. */
 async function playRun(page: Page): Promise<void> {
   for (const wait of JUMP_AFTER) {
@@ -58,13 +66,41 @@ async function playRun(page: Page): Promise<void> {
     await page.keyboard.down('KeyW');
     await page.waitForTimeout(wait);
     await page.keyboard.down('Space');
-    const toast = page.locator('.toast.on', { hasText: 'NEW BEST' });
-    const isThere = await toast.waitFor({ timeout: RUN_TIMEOUT }).then(() => true, () => false);
+    const isThere = await hasCard(page);
     await page.keyboard.up('Space');
     await page.keyboard.up('KeyW');
     if (isThere) return;
   }
   throw new Error('No try reached the finish.');
+}
+
+/** Jumps onto the step, sets a checkpoint, teleports to it and jumps on to the finish. */
+async function playSteps(page: Page): Promise<void> {
+  const { jump, stand, beforeSecond } = STEP_TIMES;
+  const leap = async (wait: number): Promise<void> => {
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(wait);
+    await page.keyboard.press('Space', { delay: 60 });
+  };
+  for (const first of JUMP_AFTER) {
+    for (const second of beforeSecond) {
+      await page.keyboard.press('KeyR');
+      await page.waitForTimeout(400);
+      await leap(first);
+      await page.waitForTimeout(jump);
+      await page.keyboard.up('KeyW');
+      await page.waitForTimeout(stand);
+      await page.keyboard.press('Digit1');
+      await page.waitForTimeout(100);
+      await page.keyboard.press('Digit2');
+      await page.waitForTimeout(200);
+      await leap(second);
+      const isThere = await hasCard(page, 1500);
+      await page.keyboard.up('KeyW');
+      if (isThere) return;
+    }
+  }
+  throw new Error('No try reached the finish of the steps.');
 }
 
 const base = await realpath(await mkdtemp(join(tmpdir(), 'course-board-tour-')));
@@ -76,13 +112,13 @@ try {
   const prepare = await runner.import<typeof import('./prepare')>(resolve(import.meta.dirname, 'prepare.ts'));
   const boards = await prepare.makeBoards(base, original === undefined ? null : resolve(original));
   const site = await prepare.buildSite(base, boards);
-  done('made a board with three people, and a site');
+  done('made a board with three people, another one for KZ, and a site');
 
   let weather: Weather = 'good';
   const forms: string[] = [];
   const asked: string[] = [];
   const context = await browser.newContext({ viewport: VIEW, permissions: ['clipboard-read', 'clipboard-write'] });
-  await context.route(/.*/, async (route) => {
+  const answer = async (route: Route): Promise<void> => {
     const url = new URL(route.request().url());
     if (url.origin === SITE) {
       const file = site.get(url.pathname === '/' ? '/index.html' : url.pathname);
@@ -104,20 +140,19 @@ try {
     const text = weather === 'empty' ? null : await readFile(join(boards, url.pathname.slice(place.length)), 'utf8').catch(() => null);
     if (text === null) await route.fulfill({ status: 404, headers, body: '404: Not Found' });
     else await route.fulfill({ headers, contentType: 'text/plain', body: weather === 'hostile' ? text.replace('first-one', '<img src=x onerror=alert(1)>') : text });
-  });
+  };
+  await context.route(/.*/, answer);
 
   const { page, errors } = await openSite(context);
   const board = page.locator('.board');
   await board.locator('.board-runs li').first().waitFor();
-  assert.deepEqual(await board.locator('.board-name').allTextContents(), ['1. first-one', '2. second_one']);
+  assert.deepEqual(await board.locator('.board-name').allTextContents(), ['1. first-one', '2. second_one', '3. slow-one']);
   assert.match((await board.textContent()) ?? '', /does not prove that a person pressed them/);
-  assert.ok(await board.getByText('Map by 8liam, version 1', { exact: true }).isVisible());
+  assert.ok(await board.getByText('128 ticks. Map by 8liam, version 1.', { exact: true }).isVisible());
   assert.equal(asked.length, 1);
-  await board.getByRole('button', { name: '64 ticks' }).click();
-  assert.deepEqual(await board.locator('.board-name').allTextContents(), ['1. slow-ticks']);
-  await board.getByRole('button', { name: '128 ticks' }).click();
+  assert.equal(await board.locator('.segment').count(), 0);
   await page.screenshot({ path: join(shots, 'board.png') });
-  done('the board shows both lists, and what a time means');
+  done('the board shows one list, the tick rate, and what a time means');
 
   const time = (await board.locator('.board-time').first().textContent()) ?? '';
   await board.getByRole('button', { name: 'Watch' }).first().click();
@@ -136,48 +171,108 @@ try {
   await page.locator('.hud').waitFor();
   await letGhostPass(page);
   await playRun(page);
-  await page.screenshot({ path: join(shots, 'raced.png') });
-  await page.keyboard.press('Escape');
-  await board.waitFor();
-  done('raced it and finished a run with the keyboard');
+  const card = page.locator('.finish');
+  await card.locator('.finish-send', { hasText: 'Submit to the leaderboard' }).waitFor();
+  const own = (await card.locator('.finish-time').textContent()) ?? '';
+  await page.screenshot({ path: join(shots, 'finished.png') });
+  // Longer than a short message stays.
+  await page.waitForTimeout(3000);
+  assert.ok(await card.isVisible());
+  await page.keyboard.press('KeyV');
+  await page.locator('.watching b', { hasText: `WATCHING ${own}` }).waitFor();
+  assert.ok(await card.isHidden());
+  await page.keyboard.press('KeyV');
+  await card.waitFor();
+  done(`raced it and finished a run of ${own} with the keyboard, and the card stays until there is another run`);
 
-  const send = board.getByRole('button', { name: /^Submit best, / });
-  const own = (await send.textContent()) ?? '';
+  await page.clock.install();
   const opening = context.waitForEvent('page');
-  await send.click();
+  await page.keyboard.press('Enter');
   const form = await opening;
   await form.waitForLoadState();
+  assert.equal(forms.length, 1);
   const address = new URL(forms[0] ?? '');
+  const text = address.searchParams.get('run') ?? '';
   assert.equal(address.origin + address.pathname, `${GITHUB}/${REPOSITORY}/issues/new`);
-  assert.deepEqual(Object.fromEntries(address.searchParams), { template: 'run.yml', title: `Run on ${BOARD_MAP}`, map: BOARD_MAP });
+  assert.deepEqual(Object.fromEntries(address.searchParams), { template: 'run.yml', title: `Run on ${BOARD_MAP}`, map: BOARD_MAP, run: text });
   assert.equal(await form.evaluate('window.opener'), null);
   await form.close();
-  const text = String(await page.evaluate('navigator.clipboard.readText()'));
-  assert.ok(await page.locator('.message', { hasText: 'in the clipboard' }).isVisible());
-  assert.equal(await board.getByRole('link', { name: 'Open the form' }).getAttribute('href'), address.href);
+  const sent = board.locator('.sent');
+  await sent.locator('b', { hasText: 'One step left' }).waitFor();
+  assert.equal(await sent.getByRole('link', { name: 'Open GitHub again' }).getAttribute('href'), address.href);
+  assert.match((await board.locator('.run.mine').textContent()) ?? '', /You.*not on the board yet/);
+  await sent.getByRole('button', { name: 'Copy the run' }).click();
+  await page.locator('.message', { hasText: 'in the clipboard' }).waitFor();
+  assert.equal(await page.evaluate('navigator.clipboard.readText()'), text);
   await page.screenshot({ path: join(shots, 'submitted.png') });
-  done(`"${own}" filled the clipboard with ${text.length} characters and opened the form`);
+  done(`Enter opened the form with the run in it, ${address.href.length} characters`);
 
+  await page.clock.fastForward(POLL_TIME);
+  await page.waitForTimeout(500);
+  assert.ok(await sent.locator('b', { hasText: 'One step left' }).isVisible());
   assert.equal(await prepare.submit(boards, PLAYER, address.searchParams.get('map') ?? '', text), null);
-  const again = await openSite(context);
-  await again.page.locator('.board-name', { hasText: PLAYER.login }).waitFor();
-  await again.page.screenshot({ path: join(shots, 'on-the-board.png') });
-  done('the check took what was in the clipboard, and the run is on the board');
+  await page.clock.fastForward(POLL_TIME);
+  await sent.locator('b', { hasText: /You hold the record|You are \d/ }).waitFor();
+  assert.match((await board.locator('.run.mine').textContent()) ?? '', new RegExp(`^\\d\\. ${PLAYER.login}${own}`));
+  await sent.getByRole('button', { name: 'Copy link to your run' }).click();
+  assert.equal(await page.evaluate('navigator.clipboard.readText()'), `${SITE}/#run=${text}`);
+  await page.screenshot({ path: join(shots, 'on-the-board.png') });
+  done('the check took what was in the address, and the menu says by itself that the run is on the board');
+
+  assert.equal(await board.getByRole('button', { name: /^Submit/ }).count(), 0);
+  assert.equal(await page.evaluate("JSON.parse(localStorage.getItem('cs-movement-course.v1')).person"), PLAYER.id);
+  done('it knows the player there now, and offers no run again that is no faster');
+
+  const long = await prepare.longRun(boards);
+  const other = await browser.newContext({ viewport: VIEW, permissions: ['clipboard-read', 'clipboard-write'] });
+  await other.route(/.*/, answer);
+  await other.addInitScript(`if (localStorage.getItem('${long.key}') === null) localStorage.setItem('${long.key}', '${long.value}')`);
+  const { page: longPage, errors: longErrors } = await openSite(other);
+  const longOpening = other.waitForEvent('page');
+  await longPage.locator('.board').getByRole('button', { name: /^Submit best, / }).click();
+  await longOpening;
+  assert.equal(new URL(forms[1] ?? '').searchParams.get('run'), null);
+  await longPage.locator('.sent', { hasText: 'Paste it into the field' }).waitFor();
+  assert.equal(await longPage.evaluate('navigator.clipboard.readText()'), long.data);
+  assert.equal(await prepare.submit(boards, LONG_PLAYER, BOARD_MAP, long.data), null);
+  await other.close();
+  done(`a run of ${long.data.length} characters goes through the clipboard`);
+
+  const kz = await openSite(context, KZ_SITE_MAP);
+  const lists = kz.page.locator('.board');
+  await lists.locator('.board-name', { hasText: 'pro-one' }).waitFor();
+  assert.deepEqual(await lists.locator('.segment').allTextContents(), ['Pro', 'TP']);
+  await lists.getByRole('button', { name: 'TP', exact: true }).click();
+  assert.deepEqual(await lists.locator('.board-name').allTextContents(), ['1. tp-one']);
+  assert.match((await lists.textContent()) ?? '', /1 teleport.*/);
+  await kz.page.screenshot({ path: join(shots, 'kz-board.png') });
+  await kz.page.locator('.play').click();
+  await kz.page.locator('.hud').waitFor();
+  await playSteps(kz.page);
+  assert.match((await kz.page.locator('.finish').textContent()) ?? '', /TP.*1 teleport.*Submit to TP/);
+  assert.match((await kz.page.locator('.clock-best').textContent()) ?? '', /^PRO none yet\nTP \d/);
+  await kz.page.screenshot({ path: join(shots, 'kz-finished.png') });
+  const kzOpening = context.waitForEvent('page');
+  await kz.page.keyboard.press('Enter');
+  await (await kzOpening).close();
+  await lists.locator('.sent').waitFor();
+  assert.ok(await lists.locator('.segment.on', { hasText: 'TP' }).isVisible());
+  done('a map with checkpoints has Pro and TP, and a run with a teleport goes to TP');
 
   const lines = { empty: 'This version of the map is not on the leaderboard.', offline: 'The leaderboard does not answer.', hostile: 'The leaderboard can not be read.' } as const;
   for (const kind of ['empty', 'offline', 'hostile'] as const) {
     weather = kind;
-    const other = await openSite(context);
-    await other.page.locator('.board', { hasText: lines[kind] }).waitFor();
-    assert.equal(await other.page.locator('.board button').count(), 0);
-    assert.equal(await other.page.locator('.board img').count(), 0);
-    await other.page.locator('.play').click();
-    await other.page.locator('.hud').waitFor();
-    assert.deepEqual(other.errors, []);
-    await other.page.close();
+    const empty = await openSite(context);
+    await empty.page.locator('.board', { hasText: lines[kind] }).waitFor();
+    assert.equal(await empty.page.locator('.board button').count(), 0);
+    assert.equal(await empty.page.locator('.board img').count(), 0);
+    await empty.page.locator('.play').click();
+    await empty.page.locator('.hud').waitFor();
+    assert.deepEqual(empty.errors, []);
+    await empty.page.close();
   }
   done('with no board, no network or a broken board there is one line, and the game plays');
-  assert.deepEqual([...errors, ...again.errors], []);
+  assert.deepEqual([...errors, ...longErrors, ...kz.errors], []);
   assert.ok((await readdir(shots)).length > 0);
   console.log(`Pictures are in ${shots}`);
 } finally {

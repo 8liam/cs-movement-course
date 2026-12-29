@@ -69,6 +69,12 @@ function withHeaderText(text: string, change: (header: string) => string): strin
 }
 
 describe('a run in an issue', () => {
+  it('is refused when it was played at another tick rate than the map has', async () => {
+    const other = await runText({ ...HOPS, tickRate: 64 });
+    const text = await changed(other, (replay) => ({ ...replay, header: { ...replay.header, hash: mapHash(layMap(HOPS)) } }));
+    expect(await judge(issueBody('mapper/hops', text))).toMatchObject({ kind: 'refused', reason: 'other-ticks' });
+  });
+
   it('is taken, with the time that playing it gives', async () => {
     expect(await judge(issueBody('mapper/hops', good))).toMatchObject({
       kind: 'accepted',

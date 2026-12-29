@@ -1,11 +1,19 @@
 import type { Board, BoardEntry, ListId, RunFile } from '../../board/board-file';
+import { listIdOf } from '../../board/board-file';
 import { BOARD_LIMITS } from '../../board/board-file.config';
 import type { BoardSource } from '../../board/board-source';
 import { BoardPanel } from '../../components/board-panel/board-panel.component';
 import { BOARD_TEXT, QUIET_TEXT } from '../../components/board-panel/board-panel.config';
+import type { SentRun } from '../../components/board-panel/board-panel.types';
 import type { BuiltRoom } from '../map/map.types';
-import { NO_RUNS, readRun } from './run-shelf';
+import { isSameRun } from '../replay/same-run';
+import { tickRateOf } from '../room/tick-rate';
+import { SENT_POLL_MS, SENT_WAIT_MS } from './leaderboard.config';
+import { placingOf } from './placing';
+import type { Placing } from './placing';
+import { NO_RUNS, kindOf, readRun } from './run-shelf';
 import type { KeptRun, Runs } from './run-shelf';
+import type { RunKind } from './run-shelf.config';
 
 export interface LeaderboardHost {
   /** Says something in the menu. */
@@ -13,17 +21,30 @@ export interface LeaderboardHost {
   readonly watch: (run: KeptRun) => void;
   /** Another run is raced now, or none. */
   readonly onRival: () => void;
-  readonly tickRate: () => 64 | 128;
+  /** There is a board now, or another one. */
+  readonly onBoard: () => void;
+  /** A run that the player sent is on the board, and so it is known who they are there. The menu says so by itself. */
+  readonly onArrived: (place: number | null, person: number) => void;
+  /** The number of the player on GitHub, or null as long as nothing is known. */
+  readonly person: () => number | null;
   /** Puts text into the clipboard. Rejects when the browser does not allow it. */
   readonly copy: (text: string) => Promise<void>;
+  readonly copyLink: (run: KeptRun) => void;
   readonly open: (address: string) => void;
 }
 
 interface Rival {
   readonly hash: string;
-  readonly list: ListId;
+  readonly list: RunKind;
   readonly person: number;
   readonly run: KeptRun;
+}
+
+/** A run that was sent, and the map it belongs to. */
+interface Sent extends SentRun {
+  readonly room: BuiltRoom;
+  readonly hash: string;
+  readonly since: number;
 }
 
 /** Does playing it give the run that the file is about? */
@@ -47,9 +68,13 @@ export class Leaderboard {
   private room: BuiltRoom | null = null;
   private hash: string | null = null;
   private board: Board | null = null;
-  private list: ListId = '128';
+  private list: RunKind = 'pro';
   private own: Runs = NO_RUNS;
   private rival: Rival | null = null;
+  /** The last run that was sent to each list. */
+  private readonly sent = new Map<string, Sent>();
+  private isDisposed = false;
+  private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(source: BoardSource | null, host: LeaderboardHost) {
     this.source = source;
@@ -62,12 +87,28 @@ export class Leaderboard {
       onWatch: (list, entry) => void this.watch(list, entry),
       onRace: (list, entry) => void this.race(list, entry),
       onSubmit: (run) => void this.submit(run),
+      onCopy: (run) => void this.copy(run),
+      onCopyLink: host.copyLink,
     });
+  }
+
+  dispose(): void {
+    this.isDisposed = true;
+    clearInterval(this.timer);
+    this.timer = undefined;
+    this.sent.clear();
   }
 
   /** The run that is raced in this map. */
   rivalIn(hash: string | undefined): KeptRun | null {
     return this.rival !== null && this.rival.hash === hash ? this.rival.run : null;
+  }
+
+  /** Where this run would stand in its list. Null while there is no board that takes runs. */
+  placing({ result }: KeptRun): Placing | null {
+    const { board, room } = this;
+    if (board === null || room === null || !board.isOpen) return null;
+    return placingOf(board.lists[listIdOf(tickRateOf(room.definition), kindOf(result))], result.ticks, this.host.person());
   }
 
   /** Call when a map is entered and when the menu opens. The source knows when it is time to ask again. */
@@ -81,7 +122,7 @@ export class Leaderboard {
       this.board = null;
       // Those of the map before this one must not be sent to the board of this one.
       this.own = NO_RUNS;
-      this.list = `${this.host.tickRate()}`;
+      this.list = 'pro';
     }
     if (wanted === null) {
       this.panel.show({ kind: 'hidden' });
@@ -90,12 +131,9 @@ export class Leaderboard {
     if (isOther) this.panel.show({ kind: 'quiet', message: BOARD_TEXT.loading });
     const found = await this.source.board(wanted);
     if (this.hash !== wanted) return;
-    if (found.ok) {
-      if (found.value === this.board) return;
-      this.board = found.value;
-      this.draw();
-      // One that is on the page already stays, also when nobody answers any more.
-    } else if (this.board === null) this.panel.show({ kind: 'quiet', message: QUIET_TEXT[found.reason] });
+    if (found.ok) this.take(found.value);
+    // One that is on the page already stays, also when nobody answers any more.
+    else if (this.board === null) this.panel.show({ kind: 'quiet', message: QUIET_TEXT[found.reason] });
   }
 
   /** The runs of the player in this map, for sending them. */
@@ -104,24 +142,136 @@ export class Leaderboard {
     this.draw();
   }
 
+  /** Opens the form with the run in it. One that is too long for an address goes through the clipboard. */
+  async submit(run: KeptRun): Promise<void> {
+    const { source, board, room, hash } = this;
+    if (source === null || board === null || room === null || hash === null) return;
+    if (run.text.length > BOARD_LIMITS.run) {
+      this.host.say(BOARD_TEXT.tooLong);
+      return;
+    }
+    const { address, hasRun } = source.formFor(board.map, run.text);
+    if (!hasRun && !(await this.copy(run))) return;
+    if (this.isDisposed) return;
+    const list = kindOf(run.result);
+    this.sent.set(`${hash} ${list}`, { run, list, address, hasRun, state: 'waiting', room, hash, since: Date.now() });
+    this.timer ??= setInterval(() => void this.askForSent(), SENT_POLL_MS);
+    if (this.hash === hash) this.list = list;
+    this.host.say('');
+    this.draw();
+    this.host.open(address);
+  }
+
+  /** A board of the map that is looked at. */
+  private take(board: Board): void {
+    if (board === this.board) return;
+    // The same board again would only take the focus away from a button.
+    const isNew = JSON.stringify(board) !== JSON.stringify(this.board);
+    this.board = board;
+    if (isNew) {
+      this.draw();
+      this.host.onBoard();
+    }
+    void this.findSent(board);
+  }
+
   private draw(): void {
-    const { board, room, rival, own } = this;
-    if (board === null || room === null) return;
+    const { board, room, rival, own, source, list } = this;
+    if (board === null || room === null || source === null) return;
     this.panel.show({
       kind: 'board',
       board,
+      tickRate: tickRateOf(room.definition),
       hasCheckpoints: room.definition.checkpoints === true,
-      list: this.list,
+      list,
       rival: rival !== null && rival.hash === board.hash ? rival : null,
       own,
+      sent: this.sent.get(`${board.hash} ${list}`) ?? null,
+      person: this.host.person(),
+      answersAddress: source.answersAddress,
     });
   }
 
+  // -- Runs that were sent ----------------------------------------------------
+
+  /** Asks for the boards that a run is on its way to. */
+  private async askForSent(): Promise<void> {
+    const waiting = [...this.sent].filter(([, { state }]) => state === 'waiting');
+    if (waiting.length === 0) {
+      clearInterval(this.timer);
+      this.timer = undefined;
+      return;
+    }
+    await Promise.all([...new Set(waiting.map(([, { hash }]) => hash))].map((hash) => this.askFor(hash)));
+    for (const [key, sent] of waiting) {
+      if (this.sent.get(key) !== sent || Date.now() - sent.since < SENT_WAIT_MS) continue;
+      this.sent.set(key, { ...sent, state: 'late' });
+      if (this.hash === sent.hash) this.draw();
+    }
+  }
+
+  private async askFor(hash: string): Promise<void> {
+    const found = await this.source?.board(hash, true);
+    if (found?.ok !== true) return;
+    if (hash === this.hash) this.take(found.value);
+    else await this.findSent(found.value);
+  }
+
+  /** Looks for the runs of the player on a board that just came. Also for late ones: they may only be slow. */
+  private async findSent(board: Board): Promise<void> {
+    const missing = [...this.sent].filter(([, { hash, state }]) => hash === board.hash && typeof state === 'string');
+    await Promise.all(
+      missing.map(async ([key, sent]) => {
+        const place = await this.placeOf(sent, board);
+        // Another run may have been sent since, or the page of this one may be gone.
+        if (place === null || this.isDisposed || this.sent.get(key)?.run !== sent.run || typeof this.sent.get(key)?.state !== 'string') return;
+        this.sent.set(key, { ...sent, state: { person: place.person } });
+        this.host.onArrived(place.place, place.person);
+        if (this.hash === sent.hash) this.draw();
+      }),
+    );
+  }
+
+  /** The numbers of a run can be those of somebody else, so its keys are compared. */
+  private async placeOf({ run, list, room, hash }: Sent, board: Board): Promise<{ readonly person: number; readonly place: number | null } | null> {
+    const { ticks, falls, teleports } = run.result;
+    const id = listIdOf(tickRateOf(room.definition), list);
+    for (const [index, entry] of board.lists[id].runs.entries()) {
+      if (entry.ticks !== ticks || entry.falls !== falls || entry.teleports !== teleports) continue;
+      // There is hardly ever a second one.
+      // oxlint-disable-next-line no-await-in-loop
+      if (await this.isRunOf(entry.user.id, id, { run, room, hash })) return { person: entry.user.id, place: index + 1 };
+    }
+    // Behind the runs that a board shows there is only the file of the run, and it has the number of the person.
+    const person = this.host.person();
+    const isFar = board.lists[id].count > board.lists[id].runs.length;
+    return isFar && person !== null && (await this.isRunOf(person, id, { run, room, hash })) ? { person, place: null } : null;
+  }
+
+  private async isRunOf(person: number, list: ListId, { run, room, hash }: Pick<Sent, 'run' | 'room' | 'hash'>): Promise<boolean> {
+    const found = await this.source?.run(hash, list, person);
+    const other = found?.ok === true ? await readRun(room, hash, found.value.data).catch(() => null) : null;
+    return other !== null && isSameRun(other.replay, run.replay);
+  }
+
+  private async copy({ text }: KeptRun): Promise<boolean> {
+    try {
+      await this.host.copy(text);
+      this.host.say(BOARD_TEXT.copied);
+      return true;
+    } catch {
+      this.host.say(BOARD_TEXT.copyFailed);
+      return false;
+    }
+  }
+
+  // -- Runs of others ---------------------------------------------------------
+
   /** Gets a run and plays it. Null when that does not give what the file says. */
-  private async fetchRun(list: ListId, { user }: BoardEntry): Promise<KeptRun | null> {
+  private async fetchRun(list: RunKind, { user }: BoardEntry): Promise<KeptRun | null> {
     const { source, room, hash } = this;
     if (source === null || room === null || hash === null) return null;
-    const found = await source.run(hash, list, user.id);
+    const found = await source.run(hash, listIdOf(tickRateOf(room.definition), list), user.id);
     const run = found.ok ? await readRun(room, hash, found.value.data).catch(() => null) : null;
     if (this.hash !== hash) return null;
     if (found.ok && run !== null && isAsSaid(run, found.value)) return run;
@@ -129,12 +279,12 @@ export class Leaderboard {
     return null;
   }
 
-  private async watch(list: ListId, entry: BoardEntry): Promise<void> {
+  private async watch(list: RunKind, entry: BoardEntry): Promise<void> {
     const run = await this.fetchRun(list, entry);
     if (run !== null) this.host.watch(run);
   }
 
-  private async race(list: ListId, entry: BoardEntry): Promise<void> {
+  private async race(list: RunKind, entry: BoardEntry): Promise<void> {
     const { user: { id, login } } = entry;
     if (this.rival !== null && this.rival.hash === this.hash && this.rival.list === list && this.rival.person === id) {
       this.rival = null;
@@ -147,25 +297,5 @@ export class Leaderboard {
     }
     this.host.onRival();
     this.draw();
-  }
-
-  /** The run goes through the clipboard: it is too long for an address. */
-  private async submit({ text }: KeptRun): Promise<void> {
-    const { source, board } = this;
-    if (source === null || board === null) return;
-    if (text.length > BOARD_LIMITS.run) {
-      this.host.say(BOARD_TEXT.tooLong);
-      return;
-    }
-    try {
-      await this.host.copy(text);
-    } catch {
-      this.host.say(BOARD_TEXT.copyFailed);
-      return;
-    }
-    const address = source.formAddress(board.map);
-    this.host.say(BOARD_TEXT.copied);
-    this.panel.offerForm(address);
-    this.host.open(address);
   }
 }

@@ -2,7 +2,7 @@ import type * as z from 'zod/mini';
 import { BOARDS_FOLDER, BOARD_BRANCH, BOARD_LIMITS, FILE_EXTENSION, RUNS_FOLDER } from './board-file.config';
 import { boardSchema, listOf, runFileSchema } from './board-file';
 import type { Board, ListId, RunFile } from './board-file';
-import { FORM_FILE, FORM_TITLE, RAW_ADDRESS, SITE_ADDRESS, SOURCE_KEEP_MS, SOURCE_TIMEOUT_MS } from './board-source.config';
+import { FORM_ADDRESS_LIMIT, FORM_FILE, FORM_TITLE, RAW_ADDRESS, SITE_ADDRESS, SOURCE_KEEP_MS, SOURCE_TIMEOUT_MS } from './board-source.config';
 
 /**
  * missing: the repository has no such file. offline: no answer that can be used.
@@ -11,12 +11,21 @@ import { FORM_FILE, FORM_TITLE, RAW_ADDRESS, SITE_ADDRESS, SOURCE_KEEP_MS, SOURC
 export type SourceProblem = 'missing' | 'offline' | 'broken';
 export type Found<Content> = { readonly ok: true; readonly value: Content } | { readonly ok: false; readonly reason: SourceProblem };
 
+/** A form with the map filled in, and with the run too unless that is too long for an address. */
+export interface RunForm {
+  readonly address: string;
+  readonly hasRun: boolean;
+}
+
 /** The boards as the game sees them. */
 export interface BoardSource {
-  board(hash: string): Promise<Found<Board>>;
+  /** `isFresh` asks again, also when the answer from before is not old. */
+  board(hash: string, isFresh?: boolean): Promise<Found<Board>>;
   run(hash: string, list: ListId, person: number): Promise<Found<RunFile>>;
-  /** The page where a run of this map is sent, with the map filled in. The run is too long for an address. */
-  formAddress(map: string): string;
+  /** The page where a run of this map is sent. */
+  formFor(map: string, run: string): RunForm;
+  /** What came of the runs that the player sent. */
+  readonly answersAddress: string;
 }
 
 export type Fetch = (address: string, options: RequestInit) => Promise<Response>;
@@ -53,9 +62,10 @@ function parse<Content>(text: string | null, schema: z.ZodMiniType<Content>): Fo
 export function createBoardSource(repository: string, ask: Fetch = (address, options) => fetch(address, options), now: () => number = Date.now): BoardSource {
   const boards = new Map<string, { readonly until: number; readonly found: Promise<Found<Board>> }>();
 
-  async function get<Content>(path: string, limit: number, schema: z.ZodMiniType<Content>): Promise<Found<Content>> {
+  async function get<Content>(path: string, limit: number, schema: z.ZodMiniType<Content>, cache: 'default' | 'no-cache' = 'default'): Promise<Found<Content>> {
     try {
       const response = await ask(`${RAW_ADDRESS}/${repository}/${BOARD_BRANCH}/${path}${FILE_EXTENSION}`, {
+        cache,
         credentials: 'omit',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
@@ -69,8 +79,8 @@ export function createBoardSource(repository: string, ask: Fetch = (address, opt
     }
   }
 
-  async function getBoard(hash: string): Promise<Found<Board>> {
-    const found = await get(`${BOARDS_FOLDER}/${hash}`, BOARD_LIMITS.boardFile, boardSchema);
+  async function getBoard(hash: string, isFresh: boolean): Promise<Found<Board>> {
+    const found = await get(`${BOARDS_FOLDER}/${hash}`, BOARD_LIMITS.boardFile, boardSchema, isFresh ? 'no-cache' : 'default');
     // No answer may be over in a moment. Anything else stays the same for a while.
     if (!found.ok && found.reason === 'offline') boards.delete(hash);
     return found.ok && found.value.hash !== hash ? { ok: false, reason: 'broken' } : found;
@@ -83,14 +93,19 @@ export function createBoardSource(repository: string, ask: Fetch = (address, opt
   }
 
   return {
-    board: (hash) => {
+    board: (hash, isFresh = false) => {
       const kept = boards.get(hash);
-      if (kept !== undefined && kept.until > now()) return kept.found;
-      const found = getBoard(hash);
+      if (!isFresh && kept !== undefined && kept.until > now()) return kept.found;
+      const found = getBoard(hash, isFresh);
       boards.set(hash, { until: now() + SOURCE_KEEP_MS, found });
       return found;
     },
     run: getRun,
-    formAddress: (map) => `${SITE_ADDRESS}/${repository}/issues/new?${new URLSearchParams({ template: FORM_FILE, title: FORM_TITLE + map, map }).toString()}`,
+    formFor: (map, run) => {
+      const address = `${SITE_ADDRESS}/${repository}/issues/new?${new URLSearchParams({ template: FORM_FILE, title: FORM_TITLE + map, map }).toString()}`;
+      const whole = `${address}&${new URLSearchParams({ run }).toString()}`;
+      return whole.length <= FORM_ADDRESS_LIMIT ? { address: whole, hasRun: true } : { address, hasRun: false };
+    },
+    answersAddress: `${SITE_ADDRESS}/${repository}/issues?${new URLSearchParams({ q: 'is:issue author:@me' }).toString()}`,
   };
 }

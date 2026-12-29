@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from '@unsurf/cs-movement';
 import * as z from 'zod/mini';
+import { personSchema } from '../../board/board-file';
 import { SENSITIVITY_RANGE } from '../input/view-angles.config';
 import type { ScoreKind } from '../room/room.types';
 import type { ScoreEvent } from '../sandbox/sandbox.types';
@@ -30,6 +31,8 @@ const savedSchema = z.object({
   personal: z.catch(personalSchema, () => personalSchema.parse({})),
   /** The number of the player on GitHub, known since a run that they sent was found on a board. */
   person: z.catch(z.nullable(z.int().check(z.gte(1))), null),
+  /** Their name there, once they typed it to publish a map. */
+  login: z.catch(z.nullable(personSchema.shape.login), null),
   /** Best score without a teleport, by the hash of the room, as with replays: seconds or units, whichever the room counts. */
   pro: scoresSchema,
   /** For runs with teleports. They are a list of their own. */
@@ -107,7 +110,7 @@ function keepScores(entries: Record<string, unknown>): Record<string, number> {
 }
 
 export function defaultSaved(): Saved {
-  return { personal: personalSchema.parse({}), person: null, pro: noScores(), tp: noScores(), best: noScores(), bestWithTeleports: noScores() };
+  return { personal: personalSchema.parse({}), person: null, login: null, pro: noScores(), tp: noScores(), best: noScores(), bestWithTeleports: noScores() };
 }
 
 /** Falls back to the defaults when nothing was saved, or when it cannot be read. */

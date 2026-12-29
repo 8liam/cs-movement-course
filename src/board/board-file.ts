@@ -16,7 +16,7 @@ import { LONGEST_NAME, readName } from './board-map';
 export const numberSchema = z.int().check(z.gte(1));
 export const hashSchema = z.string().check(z.regex(HASH_PATTERN));
 /** `some-one/long-bend` */
-const mapNameSchema = z.string().check(z.maxLength(LONGEST_NAME), z.refine((name) => readName(name) !== null));
+export const mapNameSchema = z.string().check(z.maxLength(LONGEST_NAME), z.refine((name) => readName(name) !== null));
 /** Boards and runs from before maps had an owner still say only `long-bend`. */
 const oldNameSchema = z.union([mapNameSchema, z.string().check(z.refine(isMapId))]);
 export const listIdSchema = z.enum(LIST_IDS);

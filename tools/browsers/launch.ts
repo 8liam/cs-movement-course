@@ -1,10 +1,10 @@
 import { setTimeout } from 'node:timers/promises';
 import type { Browser, BrowserType } from 'playwright-core';
-import { FIRST_PAGE, LAUNCH_TIMEOUT } from './browsers.config.ts';
+import { FIREFOX_PREFERENCES, FIRST_PAGE, LAUNCH_TIMEOUT } from './browsers.config.ts';
 import { newestCached } from './find-browser.ts';
 
 async function start(type: BrowserType, args: readonly string[], channel: string | undefined): Promise<Browser> {
-  const options = { timeout: LAUNCH_TIMEOUT, args: [...args] };
+  const options = { timeout: LAUNCH_TIMEOUT, args: [...args], ...(type.name() === 'firefox' && { firefoxUserPrefs: FIREFOX_PREFERENCES }) };
   try {
     return await type.launch(channel === undefined ? options : { ...options, channel });
   } catch (error) {

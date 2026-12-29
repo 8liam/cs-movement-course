@@ -29,6 +29,7 @@ export default defineConfig({
   deps: { neverBundle: [/\.css$/, /^node:/] },
   copy: [
     { from: 'src/client/client.css', to: 'dist/client' },
+    { from: 'src/client/tokens.css', to: 'dist/client' },
     { from: 'src/workshop/workshop.css', to: 'dist/workshop' },
     { from: 'src/editor/editor.css', to: 'dist/editor' },
   ],

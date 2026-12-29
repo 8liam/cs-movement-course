@@ -1,3 +1,5 @@
+@import './tokens.css';
+
 /* Everything is inside one element, so that the page around it keeps its own look. */
 .cs-movement-course {
   --ink: #161616;

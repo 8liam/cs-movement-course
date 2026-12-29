@@ -1,6 +1,5 @@
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-600.css';
-import './tokens.css';
 import './client.css';
 import { buildNotice } from '../components/notice/notice.component';
 import type { NoticeKind } from '../components/notice/notice.config';

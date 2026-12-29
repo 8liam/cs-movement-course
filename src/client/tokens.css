@@ -1,0 +1,51 @@
+/*
+ * The sizes and colours of everything that is drawn over a map. docs/design.md says which one to take.
+ * A page of your own gets them with the class `cs-movement-page` on its root.
+ */
+:where(.cs-movement-course, .cs-movement-page) {
+  /* Room inside and between things. There is nothing in between. */
+  --cs-space-1: 4px;
+  --cs-space-2: 8px;
+  --cs-space-3: 12px;
+  --cs-space-4: 16px;
+  --cs-space-6: 24px;
+  --cs-space-8: 32px;
+  --cs-space-12: 48px;
+
+  /* What a person presses or types into, and what holds things. */
+  --cs-radius-control: 4px;
+  --cs-radius-panel: 8px;
+
+  --cs-height-dense: 28px;
+  --cs-height: 36px;
+  --cs-height-main: 48px;
+  /* The letters of Barlow Condensed stand a little low in their line. */
+  --cs-lift: 0.1em;
+
+  --cs-text-small: 14px;
+  --cs-text: 16px;
+  --cs-text-control: 18px;
+  --cs-text-heading: 24px;
+  --cs-text-title: 48px;
+
+  --cs-ink: #14181d;
+  --cs-soft: #55606c;
+  --cs-ground: #e9ebed;
+  --cs-paper: #fff;
+  /* Between things, and around panels. */
+  --cs-line: #d3d7dc;
+  /* Around what can be pressed or typed into. */
+  --cs-edge: #7c8590;
+
+  /* The one thing to do next. */
+  --cs-act: #1558cf;
+  --cs-act-hover: #1149b0;
+  /* What is chosen or switched on. */
+  --cs-on: var(--cs-ink);
+  --cs-good: #13693c;
+  --cs-advice: #964500;
+  --cs-bad: #b3261e;
+
+  /* Only for what lies over something else and goes away again. */
+  --cs-float: 0 8px 24px rgb(20 24 29 / 0.24);
+}

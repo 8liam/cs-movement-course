@@ -42,6 +42,19 @@ export const LIMITS = {
   corners: { min: 4, max: 32 },
   sides: { min: 3, max: 32 },
   steps: { min: 2, max: 64 },
+  /** All of them are looked at in every tick, wherever the player is. */
+  platforms: 100,
+  boosters: 200,
+  /** The physics cuts every speed to this. */
+  boosterSpeed: { min: 1, max: 3500 },
+  /** Straight up and straight down. */
+  boosterPitch: 90,
+  /** From one end of the way of a platform to the other. */
+  travelSeconds: { min: 0.1, max: 600 },
+  platformWait: 600,
+  /** Up to a whole round with the longest way and the longest wait. */
+  platformOffset: 2400,
+  platformSpeed: 3500,
 } as const;
 
 export const PRESETS = ['bhop', 'surf', 'kz', 'kzt', 'skz', 'vnl', 'stock'] as const;
@@ -65,7 +78,7 @@ export const KEY_ORDER = [
   'airAccelerate', 'autobhop', 'bhopSpeedClamp', 'prestrafe', 'stamina',
   'id', 'type', 'name', 'text', 'at', 'yaw', 'pitch', 'on', 'size', 'align', 'tone',
   'min', 'max', 'rise', 'low', 'steps', 'hole', 'points', 'radius', 'height', 'sides',
-  'face', 'length', 'fall', 'fallAtEnd', 'turn', 'width', 'steepness', 'back', 'surface',
+  'face', 'length', 'fall', 'fallAtEnd', 'turn', 'width', 'steepness', 'back', 'speed', 'travel', 'seconds', 'wait', 'offset', 'surface',
   'spawn', 'fallsBelow', 'isWarp', 'parts', 'zones', 'signs',
 ] as const;
 /** Written with one entry on a line, so that a change to one part is a change to one line. */
@@ -87,4 +100,8 @@ export const WARNING_LIMITS = {
   positions: 100_000,
   /** So far off a wall a player is not touching it. */
   gap: 0.1,
+  /** A platform that goes a shorter way than this stands still. */
+  travel: 1,
+  /** Units a second. Hardly anybody gets on a platform that is faster. */
+  platformSpeed: 1000,
 } as const;

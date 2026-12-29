@@ -13,6 +13,8 @@ export const CHECK_TEXT = {
     most < LIMITS.steps.min
       ? `it is too small for stairs. Every step has to be at least ${LIMITS.leastSize} high and deep. Make it larger, or make it a block.`
       : `it has too many steps for its size. Every step has to be at least ${LIMITS.leastSize} high and deep, so it can have ${most}. It has ${steps}.`,
+  platformSpeed: (speed: number, least: number) =>
+    `it is too fast. It goes ${speed} units a second, and ${LIMITS.platformSpeed} is the most. Make seconds at least ${least}, or travel shorter.`,
   rampTight: (length: number, reach: number) =>
     `the bend is too tight for a length of ${length}. On the inside of the bend the solid reaches ${reach} from the ridge, which is past the middle of the bend.`,
   rampPieces: (pieces: number) => `it is too short for the ${pieces} pieces it is cut into. Each has to be at least ${LIMITS.leastSize} long.`,
@@ -52,6 +54,7 @@ export const PROBLEM_TEXT = {
   sameId: (id: string, other: string) => `the id ${id} is taken by ${other}. Give one of them another.`,
   solids: (count: number) =>
     `Map: it is made of too many pieces. It has ${count} when all bends, stairs and windows are cut up, and a map can have ${LIMITS.solids}.`,
+  movers: (list: 'platforms' | 'boosters', count: number) => `Map: there are too many ${list}. It has ${count}, and a map can have ${LIMITS[list]}.`,
   tooFar: `it reaches too far out. Everything has to stay within ${LIMITS.coordinate} units of the middle of the map.`,
   missing: (what: string) => `is missing. It has to be ${what}.`,
   wrong: (what: string, value: string) => `has to be ${what}. It is ${value}.`,
@@ -98,5 +101,14 @@ export const WARNING_TEXT = {
   zoneBlocked: 'nobody can get into this zone. It is inside something solid, or under the height at which a player has fallen by then.',
   unchecked: (count: number) =>
     `Map: there is too much in it to look everywhere, so ${count} of its zones and spawns ${count === 1 ? 'was' : 'were'} not checked. Try yourself whether a player has room there.`,
+  platformStill: 'it goes nowhere. Drag the dot at the end of its way, or change travel.',
+  platformFast: (speed: number) => `it goes ${speed} units a second, which is hard to get on. Make seconds longer.`,
+  platformBegins: 'its way begins inside something solid.',
+  platformEnds: 'its way ends inside something solid.',
+  platformTooLow: 'its way goes under the height at which a player has fallen, so whoever stands on it falls. Move it up, or make that height lower.',
+  platformInWay: 'a platform comes through the spawn. Move one of the two.',
+  boosterBlocked: 'nobody can get into this booster. Move it out of the solid around it.',
+  boosterWeak: (least: number) => `it is too weak to lift anybody off the ground. Make its speed more than ${least}.`,
+  boosterHeld: 'with this movement nobody runs faster than 250 on the ground, so it only helps who jumps. Give it a pitch, so that it lifts players.',
   samePlace: (other: string) => `it is in exactly the same place as ${other}. One of them can go.`,
 } as const;

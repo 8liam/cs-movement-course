@@ -18,6 +18,10 @@ export const EVERY_PART: readonly MapPart[] = [
   { id: 'ramp-1', type: 'ramp', at: [10, 200, -30], yaw: 0, face: 'left', length: 400, fall: 0.3, width: 128, steepness: 1.25 },
   { id: 'ramp-bent', type: 'ramp', at: [10, 200, -30], yaw: 60, face: 'right', length: 600, fall: 0.3, fallAtEnd: 0.1, turn: 45, width: 128, steepness: 1.25, back: 16 },
   { id: 'ladder-1', type: 'ladder', min: [0, 0, 0], max: [32, 128, 8] },
+  { id: 'platform-1', type: 'platform', min: [0, 0, 0], max: [96, 16, 64], travel: [32, 48, -256], seconds: 2, wait: 1, offset: 3 },
+  { id: 'platform-turned', type: 'platform', min: [0, 0, 0], max: [96, 16, 64], yaw: 20, travel: [0, 128, 0], seconds: 1.5, surface: 'glass' },
+  { id: 'booster-1', type: 'booster', min: [0, 0, 0], max: [96, 32, 64], yaw: 90, pitch: 30, speed: 700 },
+  { id: 'booster-turned', type: 'booster', min: [0, 0, 0], max: [96, 32, 64], yaw: -35, speed: 1200 },
   { id: 'water-1', type: 'water', min: [0, -64, 0], max: [128, 0, 256] },
 ];
 

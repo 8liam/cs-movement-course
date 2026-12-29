@@ -1,5 +1,6 @@
 import type { Brush } from '@unsurf/cs-movement';
 import type { Box, Point } from '../geometry/geometry.types';
+import { add } from '../geometry/vector';
 import { buildRoom } from '../map/map';
 import type { BuiltRoom } from '../map/map.types';
 import { FREE_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
@@ -38,10 +39,21 @@ function boxOf({ min, max }: Brush): Box {
   return { min: [min.x, min.y, min.z], max: [max.x, max.y, max.z] };
 }
 
-/** The box around everything a player can touch, or null for a map without parts. */
-export function partBounds({ solids, ladders, water }: LaidParts): Box | null {
+/** The box around parts as they are built, or null for none. */
+export function shapeBounds({ solids, ladders, water, platforms, boosters }: LaidParts): Box | null {
   let bounds: Box | null = null;
-  for (const { brush } of [...solids, ...ladders, ...water]) bounds = grow(bounds, boxOf(brush));
+  for (const { brush } of [...solids, ...ladders, ...water, ...platforms, ...boosters]) bounds = grow(bounds, boxOf(brush));
+  return bounds;
+}
+
+/** The box around everything a player can touch, or null for a map without parts. A platform counts with all of its way. */
+export function partBounds(laid: LaidParts): Box | null {
+  const { platforms } = laid;
+  let bounds = shapeBounds(laid);
+  for (const { brush, travel } of platforms) {
+    const { min, max } = boxOf(brush);
+    bounds = grow(bounds, { min: add(min, travel), max: add(max, travel) });
+  }
   return bounds;
 }
 
@@ -64,6 +76,8 @@ export function joinParts(laid: readonly LaidParts[]): LaidParts {
     solids: laid.flatMap(({ solids }) => solids),
     ladders: laid.flatMap(({ ladders }) => ladders),
     water: laid.flatMap(({ water }) => water),
+    platforms: laid.flatMap(({ platforms }) => platforms),
+    boosters: laid.flatMap(({ boosters }) => boosters),
   };
 }
 

@@ -1,6 +1,7 @@
 import { hullProblem } from '../geometry/hull-check';
 import { MERGE_EPSILON } from '../geometry/geometry.config';
 import type { Point } from '../geometry/geometry.types';
+import { length } from '../geometry/vector';
 import { countPieces, insideReach, isRampTooShort, leastRampLength, mostRampTurn } from '../room/ramp';
 import type { RampShape } from '../room/ramp.types';
 import { LIMITS } from './map-file.config';
@@ -26,6 +27,8 @@ interface Wall extends Corners {
 }
 
 const AXES = [0, 1, 2] as const;
+/** Times that are proposed have this many steps in a second. */
+const TIME_STEPS = 100;
 
 function complain(to: Complaints, path: (string | number)[], message: string): void {
   to.addIssue({ code: 'custom', path, message });
@@ -47,6 +50,20 @@ export function checkWedge(wedge: Corners & { readonly low?: number }, to: Compl
   const height = max[1] - min[1];
   if (height > 0 && low > height - LIMITS.leastSize) complain(to, ['low'], CHECK_TEXT.wedge(low, height));
   else if (low > 0 && low < LIMITS.leastSize) complain(to, ['low'], CHECK_TEXT.wedgeLow(low));
+}
+
+export function checkPlatform(platform: Corners & { readonly travel: Point; readonly seconds: number }, to: Complaints): void {
+  checkBox(platform, to);
+  const { travel, seconds } = platform;
+  // The schema says so itself when it takes no time at all.
+  if (seconds < LIMITS.travelSeconds.min) return;
+  const speed = length(travel) / seconds;
+  if (speed > LIMITS.platformSpeed) complain(to, ['seconds'], CHECK_TEXT.platformSpeed(Math.ceil(speed), leastSeconds(travel)));
+}
+
+/** The shortest time that a platform may take for its way, with a digit more than it needs. */
+export function leastSeconds(travel: Point): number {
+  return Math.max(LIMITS.travelSeconds.min, Math.ceil((length(travel) / LIMITS.platformSpeed) * TIME_STEPS) / TIME_STEPS);
 }
 
 /** Each step has a size of its own. */

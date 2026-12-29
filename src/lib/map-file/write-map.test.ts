@@ -23,6 +23,8 @@ const FULL: MapFile = mapWith({
     { id: 'stairs', type: 'stairs', min: [0, 0, -2000], max: [100, 100, -1900], rise: 'east', steps: 4 },
     { id: 'ladder', type: 'ladder', min: [0, 0, -2100], max: [10, 100, -2096] },
     { id: 'water', type: 'water', min: [0, 0, -2300], max: [100, 100, -2200] },
+    { id: 'platform', type: 'platform', min: [0, 0, -2500], max: [100, 16, -2400], yaw: 30, travel: [0, 64, -12.5], seconds: 1.5, wait: 1, offset: 0.25, surface: 'goal' },
+    { id: 'booster', type: 'booster', min: [0, 0, -2700], max: [100, 16, -2600], yaw: 90, pitch: 45, speed: 800 },
   ],
   zones: [
     { id: 'middle', type: 'stage', min: [0, 0, -500], max: [10, 50, -400], spawn: { at: [0, 0, 0], yaw: 0 }, fallsBelow: -100, isWarp: true },

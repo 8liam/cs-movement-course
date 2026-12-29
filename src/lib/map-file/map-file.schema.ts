@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MODES, TICK_RATES } from '../room/room.config';
-import { checkBox, checkHull, checkRamp, checkStairs, checkWedge, checkWindow } from './part-checks';
+import { checkBox, checkHull, checkPlatform, checkRamp, checkStairs, checkWedge, checkWindow } from './part-checks';
 import { ID_PATTERN, LIMITS, MAP_VERSION, PRESETS, RISES, SURFACES } from './map-file.config';
 
 /** The + 0 turns a negative zero into a plain one, which JSON has no way to write. */
@@ -64,6 +64,28 @@ const part = z.discriminatedUnion('type', [
   }).superRefine(checkRamp),
   z.strictObject({ ...named, type: z.literal('ladder'), ...box, ...turned }).superRefine(checkBox),
   z.strictObject({ ...named, type: z.literal('water'), ...box, ...turned }).superRefine(checkBox),
+  z
+    .strictObject({
+      ...named,
+      type: z.literal('platform'),
+      ...box,
+      ...solid,
+      travel: point,
+      seconds: between(LIMITS.travelSeconds.min, LIMITS.travelSeconds.max),
+      wait: between(0, LIMITS.platformWait).exactOptional(),
+      offset: between(0, LIMITS.platformOffset).exactOptional(),
+    })
+    .superRefine(checkPlatform),
+  z
+    .strictObject({
+      ...named,
+      type: z.literal('booster'),
+      ...box,
+      ...turned,
+      pitch: upTo(LIMITS.boosterPitch).exactOptional(),
+      speed: between(LIMITS.boosterSpeed.min, LIMITS.boosterSpeed.max),
+    })
+    .superRefine(checkBox),
 ]);
 
 const zone = z.discriminatedUnion('type', [

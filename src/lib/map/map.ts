@@ -13,7 +13,7 @@ function fullSpawn({ at, yaw, pitch = 0 }: Spawn): Required<Spawn> {
 export function buildRoom(definition: RoomDefinition): BuiltRoom {
   const geometry = layOutRoom(definition);
   const zonesOf = (kind: ZoneKind): Box[] => geometry.zones.filter((zone) => zone.kind === kind);
-  const { solids, ladders, water } = geometry;
+  const { solids, ladders, water, platforms, boosters } = geometry;
   const world = new World();
   world.solids.push(...solids.map(({ brush }) => brush));
   world.ladders.push(...ladders.map(({ brush }) => brush));
@@ -26,6 +26,8 @@ export function buildRoom(definition: RoomDefinition): BuiltRoom {
     solids,
     ladders,
     water,
+    platforms,
+    boosters,
     zones: { start: zonesOf('start'), finish: zonesOf('finish'), reset: zonesOf('reset') },
     stages: geometry.stages.map((stage) => ({ ...stage, spawn: fullSpawn(stage.spawn) })),
     portals: geometry.portals.map((portal) => ({

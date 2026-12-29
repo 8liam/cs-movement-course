@@ -1,8 +1,10 @@
-import { DEFAULT_SETTINGS, HULL_HALF_WIDTH, PlayerController, cos, resetKztPrestrafe, resetSimpleKz, set, sin, vec3 } from '@unsurf/cs-movement';
+import { DEFAULT_SETTINGS, HULL_DUCK_HEIGHT, HULL_HALF_WIDTH, HULL_STAND_HEIGHT, PlayerController, cos, resetKztPrestrafe, resetSimpleKz, set, sin, vec3 } from '@unsurf/cs-movement';
 import type { Settings, Vec3 } from '@unsurf/cs-movement';
 import { HALF_TURN } from '../geometry/geometry.config';
 import type { Box, Point } from '../geometry/geometry.types';
 import type { BuiltRoom, SandboxMap } from '../map/map.types';
+import { moversOf } from '../movers/movers';
+import type { Movers } from '../movers/movers';
 import { isFacing } from '../room/portal';
 import { HUB_ID } from '../room/room.config';
 import type { MovementSettings, RoomId, Spawn, ZoneKind } from '../room/room.types';
@@ -41,6 +43,8 @@ export class Sandbox {
   private currentPlayer: PlayerController;
   private readonly startRules = new StartRules();
   private currentRoom: BuiltRoom;
+  /** Null in a room without platforms and boosters. */
+  private movers: Movers | null;
   private readonly events: SandboxEvents;
   private movementOverride: MovementSettings | null = null;
   private checkpoint: Checkpoint | null = null;
@@ -54,7 +58,8 @@ export class Sandbox {
     this.events = events;
     this.currentRoom = first;
     this.settings = structuredClone(DEFAULT_SETTINGS);
-    this.currentPlayer = new PlayerController(first.world, this.settings, vec3(...first.spawn.at));
+    this.movers = moversOf(first);
+    this.currentPlayer = this.newPlayer();
     applyMovement(this.settings, first.definition.settings);
     this.moveToSpawn();
   }
@@ -76,6 +81,16 @@ export class Sandbox {
   /** The clock in seconds, exactly: both tick rates are powers of two. */
   get seconds(): number {
     return this.run.ticks / this.settings.tickRate;
+  }
+
+  /** Since the player was last on the spawn, which is what the place of a platform follows from. Falls and teleports do not stop it. */
+  get ticksSinceSpawn(): number {
+    return Math.round(this.player.time * this.settings.tickRate);
+  }
+
+  /** Whether a booster had the player in the last tick. */
+  get isBoosted(): boolean {
+    return this.movers?.isBoosted ?? false;
   }
 
   private get movement(): MovementSettings {
@@ -155,19 +170,25 @@ export class Sandbox {
     const { origin, yaw, pitch, ducked, onGround } = this.player;
     if (!onGround || !this.allowsCheckpoints) return false;
     const at = [origin.x, origin.y, origin.z] as const;
-    this.checkpoint = { at, yaw, pitch, ducked, inStart: this.isTouching('start') };
+    const footing = this.movers?.footingOf(this.player, this.ticksSinceSpawn, this.settings.tickRate) ?? null;
+    this.checkpoint = { at, yaw, pitch, ducked, inStart: this.isTouching('start'), footing };
     return true;
   }
 
   /**
    * Back to the checkpoint, standing still. The run it was set in goes on, even
    * after a walk into the start zone. A finished one stays finished. False
-   * without a checkpoint, and in a map that has none.
+   * without a checkpoint, in a map that has none, and while a platform is in
+   * its place.
    */
   teleport(): boolean {
     const { checkpoint, player, run } = this;
     if (checkpoint === null || !this.allowsCheckpoints) return false;
-    this.placePlayer(checkpoint.at, checkpoint.yaw, checkpoint.pitch);
+    const at = this.placeOf(checkpoint);
+    if (at === null) return false;
+    this.placePlayer(at, checkpoint.yaw, checkpoint.pitch);
+    // So that the platform takes them along from the first tick on.
+    if (checkpoint.footing !== null) player.onGround = true;
     if (checkpoint.ducked) {
       // There may be no room to stand. The player gets up by itself where there is.
       player.ducked = true;
@@ -195,20 +216,49 @@ export class Sandbox {
     return true;
   }
 
+  /** Where a checkpoint is by now. Null when there is no room, as platforms do not go back in time. */
+  private placeOf({ at, footing, ducked }: Checkpoint): Point | null {
+    const { movers, ticksSinceSpawn, settings: { tickRate } } = this;
+    if (movers === null) return at;
+    const spot = footing === null ? vec3(...at) : movers.follow(vec3(...at), footing, ticksSinceSpawn, tickRate);
+    const half = HULL_HALF_WIDTH;
+    const maxs = vec3(half, ducked ? HULL_DUCK_HEIGHT : HULL_STAND_HEIGHT, half);
+    return movers.isFree(spot, vec3(-half, 0, -half), maxs, ticksSinceSpawn, tickRate) ? [spot.x, spot.y, spot.z] : null;
+  }
+
   tick(dt: number): void {
-    const { player } = this;
+    const { player, movers } = this;
     if (player.input.reset) {
       player.input.reset = false;
       this.reset('player');
       return;
     }
+    const tickRate = Math.round(1 / dt);
+    if (movers?.beforeTick(player, Math.round(player.time * tickRate), tickRate) === false) {
+      // Crushed. The tick counts all the same, for the clock and for the platforms.
+      player.time += dt;
+      this.moveClock();
+      this.fall('fell');
+      return;
+    }
     this.jumps.beforeTick(player);
     this.startRules.beforeTick(player, this.isAtStart());
     player.tick(dt);
+    movers?.afterTick(player, tickRate);
+    // It was the booster that went so far.
+    if (movers?.isBoosted === true) this.jumps.cancel();
     this.startRules.afterTick(player, dt, this.isAtStart(), this.currentRoom.definition.prespeed);
     const landed = this.jumps.afterTick(player);
     if (landed) this.scoreJump();
     this.followPlayer();
+  }
+
+  /** Only the physics of a tick, without clock, zones and falls. For a search that puts a player back. */
+  tickBody(dt: number): void {
+    const { player, movers } = this;
+    const tickRate = Math.round(1 / dt);
+    movers?.beforeTick(player, Math.round(player.time * tickRate), tickRate);
+    player.tick(dt);
   }
 
   private scoreJump(): void {
@@ -356,11 +406,17 @@ export class Sandbox {
     );
   }
 
+  private newPlayer(): PlayerController {
+    const { world, spawn } = this.currentRoom;
+    return new PlayerController(this.movers?.world ?? world, this.settings, vec3(...spawn.at));
+  }
+
   private changeRoom(room: BuiltRoom): void {
     if (room === this.currentRoom) return;
     this.currentRoom = room;
+    this.movers = moversOf(room);
     const { input } = this.currentPlayer;
-    this.currentPlayer = new PlayerController(room.world, this.settings, vec3(...room.spawn.at));
+    this.currentPlayer = this.newPlayer();
     // Whoever walks through a portal still holds the same keys.
     Object.assign(this.currentPlayer.input, input);
     applyMovement(this.settings, this.movement);

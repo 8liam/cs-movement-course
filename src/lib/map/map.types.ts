@@ -15,7 +15,7 @@ export interface BuiltPortal extends Portal {
 /** A room ready to be played and drawn: its physics world, and the same solids for the renderer. */
 export interface BuiltRoom extends LaidParts, Pick<RoomGeometry, 'labels'> {
   readonly definition: RoomDefinition;
-  /** Holds this room and nothing else, so that a run in it never depends on other rooms. */
+  /** Holds this room and nothing else, so that a run in it never depends on other rooms. Without its platforms: each player has those at another place. */
   readonly world: World;
   readonly bounds: Box;
   readonly spawn: Required<Spawn>;

@@ -13,7 +13,7 @@ const HOPS = emptyMap('bhop');
 const STEPS = emptyMap('kz');
 const BOARDS = [makeBoard('mapper/hops', 1, mapHash(layMap(HOPS)), [])];
 const AUTHOR = { id: 42, login: 'Mapper' };
-const STATE: BoardState = { boards: BOARDS, owners: new Map([['mapper', 42]]), maps: new Map([[mapHash(layMap(HOPS)), ['mapper/hops']]]) };
+const STATE: BoardState = { boards: BOARDS, broken: new Set(), owners: new Map([['mapper', 42]]), maps: new Map([[mapHash(layMap(HOPS)), ['mapper/hops']]]) };
 
 function change(path: string, content: string | Uint8Array = writeMap(STEPS), more: Partial<FileChange> = {}): FileChange {
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
@@ -64,6 +64,27 @@ describe('a pull request', () => {
     expect(changeText(back)).toMatch(/older version of the map\. Its board opens again, with 3 runs/);
     const third = await checkChange([change('maps/mapper/hops.json', writeMap({ ...HOPS, killY: -600 }), { kind: 'changed' })], AUTHOR, both);
     expect(changeText(third)).toContain('version 3 of the map');
+    // The same under another name, of the map or of the folder.
+    const moving = await checkChange([change('maps/mapper/steps.json', writeMap(HOPS))], AUTHOR, both);
+    expect(changeText(moving)).toMatch(/Its board opens again, with 3 runs/);
+    const renamed = { ...both, owners: new Map([['mapper', 42], ['new-name', 42]]), boards: both.boards.map((board) => (board.isOpen ? { ...board, map: 'new-name/hops' } : board)) };
+    const later = await checkChange([change('maps/new-name/hops.json', writeMap(HOPS), { kind: 'changed' })], { id: 42, login: 'new-name' }, renamed);
+    expect(changeText(later)).toMatch(/Its board opens again, with 3 runs/);
+  });
+
+  it('can not bring a map whose board can not be read', async () => {
+    const hash = mapHash(layMap(STEPS));
+    const report = await checkChange([change('maps/mapper/steps.json')], AUTHOR, { ...STATE, broken: new Set([hash]) });
+    expect(report.ok).toBe(false);
+    expect(changeText(report)).toContain('nobody can say whose it is');
+  });
+
+  it('counts no old board that has neither a number nor a run', async () => {
+    const [first] = BOARDS;
+    if (first === undefined) throw new Error('There is no board.');
+    const { mapVersion: _, ...old } = first;
+    const next = await checkChange([change('maps/mapper/hops.json', writeMap({ ...HOPS, killY: -500 }), { kind: 'changed' })], AUTHOR, { ...STATE, boards: [old] });
+    expect(changeText(next)).toContain('version 1 of the map');
   });
 
   it.each([

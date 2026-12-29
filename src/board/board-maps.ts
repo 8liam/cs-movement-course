@@ -43,6 +43,8 @@ export async function openBoardMaps(root: string): Promise<BoardMaps> {
 export interface MapHashes {
   /** The names of the maps that can have a board, for each hash. Nearly always one. */
   readonly names: ReadonlyMap<string, readonly string[]>;
+  /** The names of all maps that could be read, with and without a clock. */
+  readonly read: ReadonlySet<string>;
   /** Maps without a clock. */
   readonly notes: readonly string[];
   /** Files that can not be read or are in the wrong place, one text for each. */
@@ -53,6 +55,7 @@ export interface MapHashes {
 export async function readMapHashes(root: string): Promise<MapHashes> {
   const { owners, problems } = await openBoardMaps(root);
   const names = new Map<string, string[]>();
+  const read = new Set<string>();
   const notes: string[] = [];
   const bad = [...problems];
   for (const { owner, path, folder } of owners) {
@@ -60,6 +63,7 @@ export async function readMapHashes(root: string): Promise<MapHashes> {
     bad.push(...check.problems);
     for (const { id, map } of check.maps) {
       const name = nameOf({ owner, id });
+      read.add(name);
       const room = layMap(map, name);
       if (room.definition.score !== 'time') {
         notes.push(SYNC_TEXT.noClock(name));
@@ -69,5 +73,5 @@ export async function readMapHashes(root: string): Promise<MapHashes> {
       names.set(hash, [...(names.get(hash) ?? []), name]);
     }
   }
-  return { names, notes, problems: bad.map(({ file, messages }) => [file, ...messages].join('\n  ')) };
+  return { names, read, notes, problems: bad.map(({ file, messages }) => [file, ...messages].join('\n  ')) };
 }

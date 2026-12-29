@@ -1,10 +1,9 @@
 import { SYNC_TEXT } from './board.config';
 import type { Board } from './board-file';
 import { BoardFolder } from './board-folder';
-import { readName } from './board-map';
 import { readMapHashes } from './board-maps';
 import { makeBoard } from './make-board';
-import { nextVersion, numberBoards } from './map-version';
+import { isSameMap, isSameOwner, nextVersion, numberBoards } from './map-version';
 
 export interface Sync {
   /** What changed, from the root of the repository. */
@@ -13,15 +12,6 @@ export interface Sync {
   readonly notes: readonly string[];
   /** What a person has to look at. Everything else was still done. */
   readonly problems: readonly string[];
-}
-
-/** Do both maps belong to one account? Two names can, after somebody changed theirs. */
-export function isSameOwner(name: string, other: string, accounts: ReadonlyMap<string, number>): boolean {
-  const [one, two] = [readName(name)?.owner, readName(other)?.owner];
-  // Boards from before maps had owners belong to nobody.
-  if (one === undefined || two === undefined || one === two) return true;
-  const account = accounts.get(one);
-  return account !== undefined && account === accounts.get(two);
 }
 
 /** Goes by the files of the runs, and not by what the board says. One that can not be read is a run too. */
@@ -36,58 +26,79 @@ async function hasNoRuns(folder: BoardFolder, hash: string): Promise<boolean> {
  */
 export async function syncBoards(root: string): Promise<Sync> {
   const folder = new BoardFolder(root);
-  const { names, notes, problems } = await readMapHashes(root);
+  const { names, read, notes, problems } = await readMapHashes(root);
   const { boards: found, broken } = await folder.boards();
-  const maps = new Set(names.keys());
-  const kept: Board[] = [];
-  const empty: Board[] = [];
-  // A board that nobody ever had a run on says nothing, once no map has it any more.
-  for (const board of found) (maps.has(board.hash) || !(await hasNoRuns(folder, board.hash)) ? kept : empty).push(board);
-  const boards = [...numberBoards(kept), ...empty];
-  const unnumbered = new Set(found.filter((board) => board.mapVersion === undefined).map((board) => board.hash));
   const accounts = await folder.owners();
-  const known = new Map(boards.map((board) => [board.hash, board]));
   const paths: string[] = [];
   const allNotes = [...notes];
   const allProblems = [...problems];
+  /** A map that can not be read may still have its board. One that was read says for itself which it has. */
+  const isKnown = ({ map }: Board): boolean => problems.length === 0 || read.has(map);
+
+  const kept: Board[] = [];
+  const empty: Board[] = [];
+  // A board that nobody ever had a run on says nothing, once no map has it any more.
+  for (const board of found) (!names.has(board.hash) && isKnown(board) && (await hasNoRuns(folder, board.hash)) ? empty : kept).push(board);
+  /** As they are going to be. The empty ones only count for the numbers. */
+  const boards = new Map([...numberBoards(kept, accounts), ...empty].map((board) => [board.hash, board]));
+  const before = new Map(found.map((board) => [board.hash, board]));
+  const placed = new Set<string>();
   const healed = new Set<string>();
 
-  const place = async (hash: string, ids: readonly string[], board: Board | undefined): Promise<void> => {
-    // A board keeps its map while that map is still the same one.
-    const owner = board === undefined ? ids[0] : ids.includes(board.map) ? board.map : ids.find((id) => isSameOwner(board.map, id, accounts));
+  const add = async (hash: string, ids: readonly string[]): Promise<void> => {
+    const runs = await folder.runs(hash);
+    // With runs on it a lost board is more than its runs: whose it is, and its number. Those are in the history.
+    if (runs.length > 0 && broken.includes(folder.boardPath(hash))) return;
+    const old = runs[0]?.map;
+    const owner = old === undefined ? ids[0] : ids.find((id) => isSameOwner(old, id, accounts));
     if (owner === undefined) {
-      allProblems.push(...ids.map((id) => SYNC_TEXT.taken(id, board?.map ?? '')));
+      allProblems.push(...ids.map((id) => SYNC_TEXT.taken(id, old ?? '')));
       return;
     }
-    if (board === undefined && !ids.every((id) => isSameOwner(owner, id, accounts))) allProblems.push(SYNC_TEXT.copies(ids, owner));
+    if (!ids.every((id) => isSameOwner(owner, id, accounts))) allProblems.push(SYNC_TEXT.copies(ids, owner));
     for (const id of ids) if (id !== owner) allNotes.push(SYNC_TEXT.shared(id, owner));
-    // One that is broken is made again too: there is nothing in a board that is not in its runs.
-    if (board === undefined) {
-      healed.add(await folder.writeBoard(makeBoard(owner, nextVersion(boards, owner), hash, await folder.runs(hash))));
+    const board = makeBoard(owner, nextVersion([...boards.values()], owner, accounts), hash, runs);
+    healed.add(await folder.writeBoard(board));
+    boards.set(hash, board);
+    placed.add(hash);
+  };
+
+  const keep = (board: Board, ids: readonly string[]): void => {
+    // A board keeps its map while that map is still the same one.
+    const owner = ids.includes(board.map) ? board.map : ids.find((id) => isSameOwner(board.map, id, accounts));
+    if (owner === undefined) {
+      allProblems.push(...ids.map((id) => SYNC_TEXT.taken(id, board.map)));
       return;
     }
+    for (const id of ids) if (id !== owner) allNotes.push(SYNC_TEXT.shared(id, owner));
+    const all = [...boards.values()];
     // Two maps that became one, after somebody changed their name, can both have a version 1.
-    const isFree = !boards.some((other) => other !== board && other.map === owner && other.mapVersion === board.mapVersion);
-    const mapVersion = isFree ? board.mapVersion : nextVersion(boards, owner);
-    if (!board.isOpen || board.map !== owner || board.mapVersion !== mapVersion || unnumbered.has(hash)) paths.push(await folder.writeBoard({ ...board, map: owner, mapVersion, isOpen: true }));
+    const isFree = !all.some((other) => other !== board && other.mapVersion === board.mapVersion && isSameMap(other.map, owner, accounts));
+    boards.set(board.hash, { ...board, map: owner, mapVersion: isFree ? board.mapVersion : nextVersion(all, owner, accounts), isOpen: true });
+    placed.add(board.hash);
   };
 
   for (const [hash, ids] of names) {
-    try {
-      await place(hash, ids, known.get(hash));
-    } catch {
-      allProblems.push(SYNC_TEXT.brokenRuns(ids.join(', ')));
+    const board = boards.get(hash);
+    if (board !== undefined) keep(board, ids);
+    else {
+      try {
+        await add(hash, ids);
+      } catch {
+        allProblems.push(SYNC_TEXT.brokenRuns(ids.join(', ')));
+      }
     }
+  }
+  for (const { hash } of empty) {
+    boards.delete(hash);
+    paths.push(await folder.deleteBoard(hash));
+  }
+  for (const board of boards.values()) {
+    const now = placed.has(board.hash) || !isKnown(board) ? board : { ...board, isOpen: false };
+    const was = before.get(board.hash);
+    if (was !== undefined && (was.isOpen !== now.isOpen || was.map !== now.map || was.mapVersion !== now.mapVersion)) paths.push(await folder.writeBoard(now));
   }
   paths.push(...healed);
   allProblems.push(...broken.filter((path) => !healed.has(path)).map((path) => SYNC_TEXT.broken(path)));
-  // A map that can not be read may still have one of these.
-  if (problems.length === 0) {
-    for (const { hash } of empty) paths.push(await folder.deleteBoard(hash));
-    for (const board of boards) {
-      if (maps.has(board.hash) || empty.includes(board)) continue;
-      if (board.isOpen || unnumbered.has(board.hash)) paths.push(await folder.writeBoard({ ...board, isOpen: false }));
-    }
-  }
-  return { paths, notes: allNotes, problems: allProblems };
+  return { paths: paths.toSorted(), notes: allNotes, problems: allProblems };
 }

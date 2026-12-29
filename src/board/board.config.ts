@@ -83,6 +83,7 @@ export const CHANGE_TEXT = {
   noClock: 'The map needs a start and a finish. Without them there is no clock, and so no board.',
   crowd: (count: number, most: number) => `There are ${count} solids in one place, and ${most} is the most. With more of them it takes too long to check a run.`,
   takenBoard: (id: string) => `This is the same map as ${id} was, down to the last number, and its board belongs to somebody else. A maintainer has to look at this.`,
+  brokenBoard: 'The board of this map can not be read, so nobody can say whose it is. A maintainer has to look at it first.',
   sameMap: (id: string) => `This is the same map as ${id}, down to the last number, so both would share a board.`,
   more: (count: number) => `And ${count} more.`,
   newMap: 'A new map.',

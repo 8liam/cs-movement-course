@@ -160,7 +160,8 @@ export class BoardFolder {
     return path;
   }
 
-  private boardPath(hash: string): string {
+  /** From the root of the repository. */
+  boardPath(hash: string): string {
     return `${BOARDS_FOLDER}/${this.checked(hash)}${FILE_EXTENSION}`;
   }
 

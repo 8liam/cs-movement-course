@@ -52,9 +52,17 @@ To see the finished site on your own computer first, type `npm run build` and th
 
 ## 5. Runs and the leaderboard
 
+To give your map a leaderboard, press **Publish** in the editor. You need a GitHub account.
+
+1. The dialog says what the map still lacks. Type your name on GitHub and press "Publish on GitHub".
+2. GitHub opens with your map in it. Press "Propose changes" there, and then "Create pull request". The dialog lists each step.
+3. A check reads the map, and a person merges it into [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps). A few minutes later everybody can play it.
+
+To update the map, press Publish again. If it plays in another way then, it is version 2, with an empty board. You can also [send the file by hand](https://github.com/8liam/cs-movement-maps#send-a-map).
+
 Every run is recorded. After a best run a card tells you what place it would get, and Enter sends it to the leaderboard. Press V to watch your best run, or Esc for the menu: there you can copy it as a link, save it as a file, or race it as a ghost.
 
-To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps) as a pull request, in a folder with your name on GitHub: `maps/your-name/my-map.json`, in lower case. Your map can have the same name as somebody else's. After that, runs can be sent. That needs a GitHub account: the form is filled in, and you press "Create". You can update the map later in the same way: if it plays in another way then, it is version 2, with an empty board. A workflow plays the run again before it gets a place, which proves that the keys lead to the finish, not that a person pressed them. More is in [docs/leaderboard.md](docs/leaderboard.md).
+To send a run you need a GitHub account: the form is filled in, and you press "Create". A workflow plays the run again before it gets a place, which proves that the keys lead to the finish, not that a person pressed them. More is in [docs/leaderboard.md](docs/leaderboard.md).
 
 ## More to read
 

@@ -27,6 +27,28 @@ GitHub refuses long addresses: on 29 December 2026 it took one of 6,000 characte
 
 The game does not know whether the button on GitHub was pressed. It asks for the board once a minute for 20 minutes, as long as the page is open, and says when the run is there. It knows it by its keys, not by a name. From then on it also knows which runs on the boards are of this player: it keeps the number of the account in the storage of the browser, and offers no run that is not faster than the one that is there. After that it points to the issues of the player, where the answer is.
 
+### Sending a map
+
+"Publish" in the editor opens GitHub with the map, and the person makes the pull request there. The editor has no token and signs nobody in. It never knows whether the buttons on GitHub were pressed.
+
+| | Page of GitHub | How the map gets there |
+| --- | --- | --- |
+| A new map | `/new/main?filename=maps/some-one/hops.json&value=...` | In the address, and in the clipboard as well |
+| A new map that makes the address longer than 5,000 characters | The same without `value` | Clipboard |
+| A map that is there | `/edit/main/maps/some-one/hops.json` | Clipboard, over all of the old text |
+
+Most maps are too long for an address: a new one from the editor takes about 1,100 characters, and the smallest in `fixtures/maps` 4,760. If the browser does not allow copying, the dialog shows the text to copy by hand.
+
+The page for uploads is not used. On 29 December 2026 it said "File uploads require push access to this repository", so it is of no use to the people this is for. The docs of GitHub [say](https://docs.github.com/en/repositories/working-with-files/managing-files/creating-new-files) that it makes a fork for somebody who may not write, but they do not list `filename` and `value`. GitHub [wrote about `filename`](https://github.blog/2012-12-05-creating-files-on-github/) in 2012. The map is in the clipboard in every case, so a change of `value` costs one more step and no more.
+
+Whoever may write to the repository sees another question after "Commit changes...": choose "Create a new branch" there, or the map goes to `main` without a check.
+
+Before that, the dialog looks at what the check of the pull request would refuse: a missing start or finish, too many solids in one place, a name that can not be, and a map whose board belongs to another. It does not know the numbers of accounts, so the check can still say no. That nobody finished the map is only advice, because the check can not know it either.
+
+It reads the file of the map, `maps.json` and the boards of both versions, each up to a limit and checked, and only when it is open and both names are typed. The hashes of the two files say whether the update is a new version.
+
+With `leaderboard: false` there is no button. Such a project asked not to use the shared repository, and the dialog would ask GitHub about it. With another repository the button goes there, and the dialog names the file on GitHub, because the site only has pages for the shared one.
+
 ### Finding a board
 
 A map belongs to a board by its hash and not by its name, so `my-map` in a project finds its board under any name. Above the runs stands whose map it is, and which [version](#versions-of-a-map) of it. Without a board, without a network or with a file that is not as it should be, there is one line in the menu and the game goes on.

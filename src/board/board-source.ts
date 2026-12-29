@@ -49,20 +49,27 @@ async function readLimited(response: Response, limit: number): Promise<string | 
   }
 }
 
-function parse<Content>(text: string | null, schema: z.ZodMiniType<Content>): Found<Content> {
+function parse<Content>(text: string, schema: z.ZodMiniType<Content>): Found<Content> {
   try {
-    const result = schema.safeParse(JSON.parse(text ?? ''));
+    const result = schema.safeParse(JSON.parse(text));
     return result.success ? { ok: true, value: result.data } : { ok: false, reason: 'broken' };
   } catch {
     return { ok: false, reason: 'broken' };
   }
 }
 
-/** Reads boards from a repository on GitHub, which is written as `owner/repository`. Never throws. */
-export function createBoardSource(repository: string, ask: Fetch = (address, options) => fetch(address, options), now: () => number = Date.now): BoardSource {
-  const boards = new Map<string, { readonly until: number; readonly found: Promise<Found<Board>> }>();
+type Caching = 'default' | 'no-cache';
 
-  async function get<Content>(path: string, limit: number, schema: z.ZodMiniType<Content>, cache: 'default' | 'no-cache' = 'default'): Promise<Found<Content>> {
+/** The JSON files on the main branch of a repository, each up to a limit. The path goes without `.json`. Never throws. */
+export interface RepositoryFiles {
+  readonly text: (path: string, limit: number, cache?: Caching) => Promise<Found<string>>;
+  readonly json: <Content>(path: string, limit: number, schema: z.ZodMiniType<Content>, cache?: Caching) => Promise<Found<Content>>;
+}
+
+const ASK: Fetch = (address, options) => fetch(address, options);
+
+export function openRepository(repository: string, ask: Fetch = ASK): RepositoryFiles {
+  async function text(path: string, limit: number, cache: Caching = 'default'): Promise<Found<string>> {
     try {
       const response = await ask(`${RAW_ADDRESS}/${repository}/${BOARD_BRANCH}/${path}${FILE_EXTENSION}`, {
         cache,
@@ -73,11 +80,26 @@ export function createBoardSource(repository: string, ask: Fetch = (address, opt
       });
       if (response.status === 404) return { ok: false, reason: 'missing' };
       if (!response.ok) return { ok: false, reason: 'offline' };
-      return parse(await readLimited(response, limit), schema);
+      const value = await readLimited(response, limit);
+      return value === null ? { ok: false, reason: 'broken' } : { ok: true, value };
     } catch {
       return { ok: false, reason: 'offline' };
     }
   }
+
+  return {
+    text,
+    json: async (path, limit, schema, cache) => {
+      const found = await text(path, limit, cache);
+      return found.ok ? parse(found.value, schema) : found;
+    },
+  };
+}
+
+/** Reads boards from a repository on GitHub, which is written as `owner/repository`. Never throws. */
+export function createBoardSource(repository: string, ask: Fetch = ASK, now: () => number = Date.now): BoardSource {
+  const boards = new Map<string, { readonly until: number; readonly found: Promise<Found<Board>> }>();
+  const { json: get } = openRepository(repository, ask);
 
   async function getBoard(hash: string, isFresh: boolean): Promise<Found<Board>> {
     const found = await get(`${BOARDS_FOLDER}/${hash}`, BOARD_LIMITS.boardFile, boardSchema, isFresh ? 'no-cache' : 'default');

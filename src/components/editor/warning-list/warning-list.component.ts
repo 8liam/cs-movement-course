@@ -35,6 +35,12 @@ export class WarningList {
     this.show();
   }
 
+  /** With the keyboard in it. */
+  open(): void {
+    this.flyout.show(true);
+    (this.flyout.box.querySelector('button') ?? this.flyout.button).focus();
+  }
+
   dispose(): void {
     this.stop();
     this.flyout.dispose();

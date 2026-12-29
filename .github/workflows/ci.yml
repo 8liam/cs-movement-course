@@ -144,6 +144,9 @@ jobs:
       - run: npx playwright-core install --with-deps chromium firefox webkit
       - run: npm run browsers
       - run: npm run e2e:board
+      - run: npm run e2e:viewer
+      # They are drawn like this for the maps on the leaderboard, by a machine without a graphics card.
+      - run: npm run pictures -- fixtures/maps "$RUNNER_TEMP/pictures"
 
   # One browser on each machine, and one half of the tour. They draw with the processor here, and three at once leave no time for the bot.
   editor:

@@ -6,7 +6,7 @@ This page is the contract. The editor writes these files, the game, the checker 
 
 ## Coordinates
 
-Units are Source units: a player is 32 wide and 72 high. Y is up. A yaw of 0 looks along -Z and 90 along -X, so a larger yaw turns left. Every coordinate is between -65536 and 65536, and so is every corner once a map is laid out. A yaw is between -3,600 and 3,600 degrees, and a pitch between -89 and 89.
+Units are Source units: a player is 32 wide and 72 high. Y is up. A yaw of 0 looks along -Z and 90 along -X, so a larger yaw turns left. Every coordinate is between -65536 and 65536, and so is every corner once a map is laid out. A yaw is between -3,600 and 3,600 degrees, and a pitch between -89 and 89. Only a booster may point straight up or down.
 
 The least size of anything is 0.01. That holds as well for what a part is cut into: every step of `stairs` is at least 0.01 high and deep, every strip of wall that a `window` leaves is at least 0.01 thick, and every piece of a `ramp` is at least 0.01 long. Only the sides of a thin `column` may be shorter.
 
@@ -43,10 +43,10 @@ The least size of anything is 0.01. That holds as well for what a part is cut in
 | `prespeed` | Optional. Most horizontal speed in the start zone, 1 to 3,500. The `surf` preset has 260 when this is left out, `null` turns it off. Without one, a run-up and one jump out of the zone keep all their speed. A hop right after a landing, and flying back into the zone, are held to 250 |
 | `checkpoints` | Optional. Teleport checkpoints. On for `kz`, `kzt`, `skz` and `vnl` when left out. In a map without them the keys for them do nothing |
 | `spawn` | Feet position, `yaw`, and an optional `pitch` |
-| `parts` | Everything solid, plus ladders and water, in order |
+| `parts` | Everything solid, moving platforms, ladders, water and boosters, in order |
 | `zones` | Start, stages in the order they are played, finish, resets |
 | `signs` | Text on floors and walls |
-| `killY` | Optional. Feet below this have fallen. When left out: 256 under the lowest part of the map |
+| `killY` | Optional. Feet below this have fallen. When left out: 256 under the lowest part of the map, and under the lowest place that a platform gets to |
 | `fallsBelow` | Optional, for a map with stages. The same for a run that is still before its first stage. `killY` when left out |
 
 ### Movement
@@ -66,7 +66,7 @@ Unknown keys are errors, so a spelling mistake is found and nothing is dropped i
 
 ## Parts
 
-Every part that is laid out from a few numbers says so with its `type`. `surface` is paint: `block` (the default), `floor`, `wall`, `start`, `goal` or `glass`. Ladders and water have none. Any part may have a `yaw`, in degrees. It turns a part around the middle of its box, a column around its `at`, and a ramp around the start of its ridge. Turns by 90, 180 and 270 degrees are exact for all but a column. A part that is turned a little is hit where it is drawn, even at a hundredth of a degree.
+Every part that is laid out from a few numbers says so with its `type`. `surface` is paint: `block` (the default), `floor`, `wall`, `start`, `goal` or `glass`. Ladders, water and boosters have none. Any part may have a `yaw`, in degrees. It turns a part around the middle of its box, a column around its `at`, and a ramp around the start of its ridge. Turns by 90, 180 and 270 degrees are exact for all but a column. A part that is turned a little is hit where it is drawn, even at a hundredth of a degree.
 
 | `type` | Its numbers |
 | --- | --- |
@@ -79,6 +79,8 @@ Every part that is laid out from a few numbers says so with its `type`. `surface
 | `ramp` | See below |
 | `ladder` | `min`, `max`. Every side can be climbed |
 | `water` | `min`, `max`. The top is the surface |
+| `platform` | A block that goes to and fro. See [below](#platforms) |
+| `booster` | A box that makes players fast. See [below](#boosters) |
 
 ### Ramps
 
@@ -103,6 +105,64 @@ reach * turn * pi / 180 + 0.01 * pieces
 ```
 
 with `turn` above zero, and one piece for every 2.5 degrees or for every 0.05 that the fall changes, whichever gives more. A ramp of 200 wide with a `back` of 40 that bends 180 degrees away from its face needs 126.39. A shorter one is an error that says the least length and the most turn. `leastRampLength` gives that length to an editor.
+
+### Platforms
+
+```json
+{ "id": "ferry", "type": "platform", "min": [-64, 0, -400], "max": [64, 16, -272], "travel": [0, 0, -512], "seconds": 4, "wait": 1 }
+```
+
+`min` and `max` are the block at the beginning of its way. It goes in a straight line to the other end and comes back, over and over, at the same speed all the time.
+
+| Key | What it is |
+| --- | --- |
+| `travel` | `[x, y, z]` from the beginning of its way to the end. These are directions of the map: `yaw` turns the block and not its way |
+| `seconds` | How long it takes one way, 0.1 to 600 |
+| `wait` | How long it stands at each end, 0 to 600 seconds, 0 when left out |
+| `offset` | So many seconds of its round are over when a player spawns, 0 to 2,400, 0 when left out. Two platforms with different offsets are never in the same place of their way |
+
+All times are rounded to whole ticks. A platform may go 3,500 units a second at most, and a map can have 100 of them.
+
+**Where it is** depends on one thing: the ticks since the player was put on the spawn of the map. The round begins with the wait at the beginning.
+
+- R, and every other way back to the spawn, puts all platforms back to the beginning.
+- A fall in a stage does not, because the clock goes on as well. The platforms go on, and the player waits for the next one.
+- A teleport to a checkpoint does not either. A checkpoint that was set on a platform belongs to that platform, so the teleport goes to the same spot on it, wherever it is by now. When a platform is in the way at a checkpoint, the teleport does nothing, and the game says so.
+- A map in a hub begins when the player enters it, whatever happened in the others.
+- In a replay they are where they were for whoever played it.
+- A ghost rides platforms of its own, which are not drawn. It may have left the start earlier or later after its spawn than you, and then it seems to stand on nothing.
+
+**What it does to a player:**
+
+- It carries whoever stands on it, up, down and to the side, without a hop. On it a player walks and is slowed down as on any other ground. All speed counts from the platform.
+- Leaving it adds the speed of the platform, up and down too. A jump from one that goes up is higher, a jump forward from one that goes forward is longer. Landing on it takes its speed away again. So a jump straight up lands where it began.
+- It pushes a player who is in its way, and gives them no speed. A step of up to 18 units is no obstacle to that.
+- A player who has no room left is crushed. That is a fall, with everything that a fall does.
+- Other solids do not stop it. It goes through them, so mind where its way leads. Where ground and a platform are at the same height, the ground counts.
+- It is always a box, so nobody can surf on one. A player who surfs on a ramp and meets one is pushed like any other.
+
+### Boosters
+
+```json
+{ "id": "jump-pad", "type": "booster", "min": [-64, 0, -400], "max": [64, 16, -272], "yaw": 0, "pitch": 60, "speed": 800 }
+```
+
+A booster is not solid. A player who touches it gets at least `speed` in its direction.
+
+| Key | What it is |
+| --- | --- |
+| `yaw` | Turns the box and the direction. 0 pushes along -Z, 90 along -X |
+| `pitch` | How far up it pushes, -90 to 90, 0 when left out. 90 is straight up |
+| `speed` | 1 to 3,500 units a second |
+
+- It adds what is missing and no more. Going through it twice, or standing in it, never adds up. Whoever is faster in that direction already is left alone.
+- It leaves the speed to the side as it is.
+- It works in every tick in which the player touches it, after the physics of that tick, on the ground, in the air, on a ramp and in water. It does not matter how thin it is and how fast the player goes through. It does nothing for a player who climbs a ladder.
+- To lift somebody off the ground it has to push up with more than 140, the same number that ends a surf on flat ground. A direction of 60 degrees with a speed of 800 does.
+- A `prespeed` still holds in the start zone, after the booster.
+- With `kz`, `kzt` and every other movement whose ground holds runners to a speed, a flat booster on the ground helps only a player who jumps in it. The editor warns about that.
+
+A map can have 200 boosters.
 
 ## Zones
 
@@ -135,11 +195,15 @@ A warning never stops anything. There is one for each of these:
 - a zone nobody can be in, because it is inside a solid, or under the height at which a player has fallen by the time it counts: a stage while the one before it is played, the finish in the last, a start or a reset at any time
 - a face steeper than 1.0 and up to 1.1, measured on the solid. A ridge that falls makes the face a little steeper than its `steepness`
 - parts that cover each other exactly, corner for corner
+- a platform that goes nowhere, faster than 1,000 units a second, or under the height of a fall
+- a platform whose way begins or ends inside a solid. What it goes through between the two is not looked at
+- a platform that comes through a spawn
+- a booster nobody can get into, or one on the ground that is too weak to lift anybody or helps only who jumps
 - zones and spawns that were not checked. Looking for room stops after 100,000 positions in a map, and one zone may take 20,000 of them
 
 ## Limits
 
-A file is at most 2 MB, with at most 4,000 parts, 500 zones and 1,000 signs, and a map is at most 20,000 solids when it is laid out. They keep a map from a stranger from stopping a workflow or a browser.
+A file is at most 2 MB, with at most 4,000 parts, 100 platforms and 200 boosters among them, 500 zones and 1,000 signs, and a map is at most 20,000 solids when it is laid out. They keep a map from a stranger from stopping a workflow or a browser.
 
 ## Laying out
 
@@ -151,7 +215,7 @@ Every map is a world of its own around its own origin. What other maps a project
 
 What the file does not say comes from the rest of it:
 
-- the edge of the map is 1,024 units beyond all parts, zones and spawns. Signs do not count. Leaving it to a side is a fall
+- the edge of the map is 1,024 units beyond all parts, zones and spawns, and beyond every place that a platform gets to. Signs do not count. Leaving it to a side is a fall
 - the mist begins 200 above `killY` and closes 100 below. It is only a look
 - `mode` picks the wall of the hub, and the first ideas in the editor
 
@@ -163,6 +227,7 @@ A replay and a board belong to one version of a map. The hash is SHA-256, in hex
 - `tickRate`, but only when it is 64, so that maps from before there was a choice keep their hash
 - the movement settings, whether there is a clock, `prespeed`, `checkpoints`, `killY` and `fallsBelow`, with the defaults filled in. `fallsBelow` counts only in a map with stages
 - the spawn, and every solid, ladder and body of water as its bounds and brush planes, in order
+- only when the map has any: the version of the rules for platforms and boosters, each platform with its way and its times, and each booster with its direction and speed. So maps from before 0.6.0 keep their hash
 - the zones, with the spawn, `fallsBelow` and `isWarp` of each stage
 - the edge of the map, only its X and Z, because leaving it to a side is a fall and leaving it over the top is not
 
@@ -180,5 +245,7 @@ Four numbers can change, each for a reason of its own.
 | The physics, `@unsurf/cs-movement` | Every map gets a new hash, and so a new board. The old boards stay for the old version, if [anybody has a run on them](leaderboard.md#versions-of-a-map) |
 | The rules of a run: the clock, stages, falls, checkpoints, the start | The same |
 | The way the text of the hash is put together | The same |
+
+Platforms and boosters came with 0.6.0, and `version` stayed 1, because nothing about older maps changed. An older package does not know the two types. It refuses such a map with an error at the part, like `Part "ferry": type has to be block, wedge, hull, column, stairs, window, ramp, ladder or water. It is "platform".` It never plays the map without them. Update the package to play it.
 
 The defaults of version 1 never change: what a preset stands for, a `back` of 40, 256 under the lowest part, the edge at 1,024 and all others on this page. A file that leaves something out has to mean the same in ten years. Another default is a new version of the format, and so is any change to how a part is laid out.

@@ -21,7 +21,7 @@ npm run dev
 
 Open the address it prints. You are in the editor, in a small map that already works.
 
-- **Parts** are on the left: blocks, ramps, ladders, water and text. Click one or drag it into the map. Drag its handles, or type exact numbers on the right.
+- **Parts** are on the left: blocks, ramps, ladders, water, moving platforms, boosters and text. Click one or drag it into the map. Drag its handles, or type exact numbers on the right.
 - **Zones** are boxes you draw: start, stage, finish and reset. Click one, then drag over the floor.
 - **P** plays the map from the spawn, and P again brings you back. The button "Keys" lists all other keys.
 - Every change is saved by itself, in `maps/my-map.json`.

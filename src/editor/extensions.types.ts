@@ -46,6 +46,8 @@ export interface Workbench {
   readonly play: (from: PlayPlace) => void;
   /** Can a person do this map? */
   readonly check: PersonCheck;
+  /** The repository on GitHub that maps are published to, or null for none. */
+  readonly repository: string | null;
   /** Shows a run of this map through the eyes of whoever played it. Resolves when the editor is back. */
   readonly watch: (run: FinishedRun, by: 'player' | 'bot') => Promise<void>;
   /** Opens a panel that can be opened, by the id of its source. */

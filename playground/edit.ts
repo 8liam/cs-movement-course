@@ -6,7 +6,7 @@ import { MODES } from '../src/lib/room/room.config';
 import { PRETEND_STEP, SLOW_STEP } from '../src/lib/testing/pretend-checker.config';
 import { z } from 'zod';
 import { fixtureText } from './fixture-maps';
-import { BROKEN_MAP, CHECKERS, CHECKER_QUERY, EDIT_STORAGE, FIELD, NEW_PREFIX, NO_MAPS } from './playground.config';
+import { BOARD_QUERY, BROKEN_MAP, CHECKERS, CHECKER_QUERY, EDIT_STORAGE, FIELD, NEW_PREFIX, NO_MAPS } from './playground.config';
 
 const savedSchema = z.record(z.string(), z.string());
 
@@ -60,6 +60,7 @@ export async function editFixture(id: string): Promise<Editor> {
   return startEditor({
     store,
     ...wantedChecker(),
+    leaderboard: new URLSearchParams(location.search).get(BOARD_QUERY) ?? false,
     ...(isThere ? { open: named } : {}),
     onOpen: (open) => {
       if (open !== null && open !== named) history.replaceState(null, '', `#${open}`);

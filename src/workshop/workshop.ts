@@ -75,13 +75,13 @@ function showInAddress(id: string | null): void {
 }
 
 /** Opens the map that the address names, like `/#second`, or else the first. */
-async function edit(store: HttpMapStore, loadEditor: WorkshopOptions['loadEditor']): Promise<void> {
+async function edit(store: HttpMapStore, { loadEditor, leaderboard }: Pick<WorkshopOptions, 'loadEditor' | 'leaderboard'>): Promise<void> {
   const [editor, list] = await Promise.all([loadEditor(), store.list()]);
   const entries = list.ok ? list.value : [];
   const { id: open } = entries.find(({ id }) => id === location.hash.slice(1)) ?? entries[0] ?? {};
   // Another map in the address does not load the page by itself.
   addEventListener('hashchange', () => location.reload());
-  await editor.startEditor({ store, parent: document.body, onOpen: showInAddress, ...(open === undefined ? {} : { open }) });
+  await editor.startEditor({ store, leaderboard, parent: document.body, onOpen: showInAddress, ...(open === undefined ? {} : { open }) });
 }
 
 /**
@@ -107,5 +107,5 @@ export async function startWorkshop({ title, leaderboard, token, push = SILENT, 
   const problems = new ProblemList(store);
   push.on(STORE_EVENTS.problems, () => void problems.refresh());
   document.body.append(el('aside', WORKSHOP_CLASS, problems.root, other));
-  await Promise.all([problems.refresh(), isGame ? play({ title, leaderboard }, store, push) : edit(store, loadEditor)]);
+  await Promise.all([problems.refresh(), isGame ? play({ title, leaderboard }, store, push) : edit(store, { loadEditor, leaderboard })]);
 }

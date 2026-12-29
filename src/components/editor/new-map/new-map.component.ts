@@ -11,8 +11,8 @@ export class NewMapForm {
   readonly nodes: readonly HTMLElement[];
   readonly name = el('input', 'ed-input');
 
-  /** `onMake` gives back why it could not be made, or null. */
-  constructor(title: string, onMake: (title: string, mode: MapFile['mode']) => Promise<string | null>) {
+  /** `onMake` gives back why it could not be made, or null. `beside` goes next to the button. */
+  constructor(title: string, onMake: (title: string, mode: MapFile['mode']) => Promise<string | null>, ...beside: readonly HTMLElement[]) {
     const { name } = this;
     const id = `editor-new-map-${++count}`;
     name.id = id;
@@ -42,6 +42,6 @@ export class NewMapForm {
     name.addEventListener('keydown', ({ key }) => {
       if (key === 'Enter') make.click();
     });
-    this.nodes = [label, name, modes, make, problem];
+    this.nodes = [label, name, modes, el('div', 'ed-actions', make, ...beside), problem];
   }
 }

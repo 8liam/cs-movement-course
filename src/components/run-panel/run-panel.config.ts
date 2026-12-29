@@ -1,6 +1,8 @@
 import { seconds } from '../../utils/format';
 
 export const RUN_TEXT = {
+  title: 'Your runs',
+  submit: 'Submit',
   best: 'Best run',
   bestPro: 'Best Pro run',
   bestTp: 'Best TP run',
@@ -8,7 +10,7 @@ export const RUN_TEXT = {
   watch: 'Watch',
   copy: 'Copy link',
   save: 'Save file',
-  open: 'Open a run',
+  open: 'Watch a run from a file',
   copyFailed: 'The browser did not allow copying. Save the file instead.',
   nothingToWatch: 'No run to watch here yet',
   tooLong: 'Too long for a replay. The clock goes on.',

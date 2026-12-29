@@ -89,7 +89,7 @@ export class Workspace {
     this.runs = runs;
     this.check = new PersonCheck(editor, around);
     this.keeper = new SaveKeeper({ store, drafts, file, textOf: () => writeMap(editor.map), onState: (state) => this.onSaving(state) });
-    this.status = new StatusBar(editor);
+    this.status = new StatusBar(editor, () => this.help.showModal());
     this.viewport = new Viewport(editor, extensions, {
       onSay: (message) => this.toast.say(message),
       onFrame: (status) => {
@@ -136,6 +136,7 @@ export class Workspace {
         const node = button('ed-button', name, () => this.run(id));
         const keys = command === undefined ? null : keysText(command, isMac);
         if (keys !== null) node.title = keys;
+        node.dataset['command'] = id;
         return node;
       },
     });
@@ -144,7 +145,9 @@ export class Workspace {
     const added = extensions.panels.map(({ id, place, make }) => ({ id, place, panel: make(this.bench) }));
     this.panels = new Map(added.map(({ id, panel }) => [id, panel]));
     const at = (wanted: PanelPlace): HTMLElement[] => added.flatMap(({ place, panel }) => (place === wanted ? [panel.root] : []));
-    this.top.more.append(...at('top'));
+    this.top.ofMap.append(...at('map'));
+    this.top.toFinish.append(...at('finish'));
+    this.status.more.append(...at('status'));
     this.page.append(
       this.top.root,
       el('aside', 'ed-left', this.palette.root, this.list.root, ...at('left')),

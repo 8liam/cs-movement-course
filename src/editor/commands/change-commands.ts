@@ -83,7 +83,7 @@ export function changeCommands({ editor, viewport, say }: Workbench): readonly C
   const copying = { group: 'Change', isNative: true, run: () => undefined } as const;
   const arrows = { repeats: true, group: 'Change' } as const;
   return [
-    { ...arrows, id: 'nudge-up', does: 'Move one step of the grid, along the view', shownKeys: '← ↑ ↓ →', keys: [{ code: 'ArrowUp' }], run: (event) => nudge(viewWays(camera).up)(event) },
+    { ...arrows, id: 'nudge-up', does: 'Move one step of the grid, along the view', shownKeys: '←, ↑, ↓, →', keys: [{ code: 'ArrowUp' }], run: (event) => nudge(viewWays(camera).up)(event) },
     { ...arrows, id: 'nudge-down', does: '', shownKeys: '', keys: [{ code: 'ArrowDown' }], run: (event) => nudge(scale(viewWays(camera).up, -1))(event) },
     { ...arrows, id: 'nudge-left', does: '', shownKeys: '', keys: [{ code: 'ArrowLeft' }], run: (event) => nudge(scale(viewWays(camera).right, -1))(event) },
     { ...arrows, id: 'nudge-right', does: '', shownKeys: '', keys: [{ code: 'ArrowRight' }], run: (event) => nudge(viewWays(camera).right)(event) },

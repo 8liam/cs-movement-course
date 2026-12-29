@@ -20,7 +20,7 @@ async function newMap(tour: Tour, mode: string, title: string): Promise<Hands> {
   await hands.button('New map').click();
   await page.getByLabel('Name', { exact: true }).fill(title);
   await page.getByLabel(mode).check();
-  await hands.button('Make it').click();
+  await hands.button('Make the map').click();
   await page.locator('.ed-title', { hasText: title }).waitFor();
   return hands;
 }
@@ -88,7 +88,7 @@ async function bhop(tour: Tour): Promise<void> {
   await steps.waitFor();
   await hands.shot('20-new-map');
   await pickFinish(hands);
-  await hands.type('Move by, Z', String(finishBy));
+  await hands.type('Move this far, Z', String(finishBy));
   await hands.leaveField();
   for (const [x, y, z_] of blocks) {
     await hands.button('Block').click();
@@ -166,7 +166,8 @@ async function surf(tour: Tour): Promise<void> {
   await hands.button('1 warning').click();
   await hands.button('Draw a finish').click();
   await clickAt(hands, finishAt);
-  await hands.button('No warnings').click();
+  // The box of the warnings goes away with the last of them.
+  await page.getByText('No warnings').waitFor();
   await drawBox(hands, 'Reset', reset.from, reset.to);
   assert.deepEqual((await hands.map()).zones.map(({ type }) => type), ['start', 'finish', 'reset']);
   await hands.key('1', 'Escape', 'f');
@@ -195,8 +196,8 @@ async function kz(tour: Tour): Promise<void> {
   const hands = await newMap(tour, 'KZ', title);
   const { page } = hands;
   await pickFinish(hands);
-  await hands.type('Move by, Y', String(finishBy.y));
-  await hands.type('Move by, Z', String(finishBy.z));
+  await hands.type('Move this far, Y', String(finishBy.y));
+  await hands.type('Move this far, Z', String(finishBy.z));
   await hands.leaveField();
   await hands.button('Block').click();
   for (const [index, axis] of ['X', 'Y', 'Z'].entries()) await hands.type(`Place, ${axis}`, String(block[index]));

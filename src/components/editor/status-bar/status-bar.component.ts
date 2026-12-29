@@ -7,9 +7,11 @@ import type { ViewStatus } from '../../../lib/editor-view/viewport';
 import { LiveText, button, el } from '../../../utils/dom';
 import { STATUS_TEXT } from './status-bar.config';
 
-/** The grid, where the pointer is, how large the selection is, and what can be done now. */
+/** The grid, where the pointer is, how large the selection is, what can be done now, and help. */
 export class StatusBar {
   readonly root: HTMLElement;
+  /** Room for more before the help, like the warnings. */
+  readonly more = el('div', 'ed-group');
   private readonly editor: MapEditor;
   private readonly grid = el('select', 'ed-input');
   private readonly place = new LiveText('ed-place');
@@ -19,7 +21,7 @@ export class StatusBar {
   private note: string | null = null;
   private toolHint = '';
 
-  constructor(editor: MapEditor) {
+  constructor(editor: MapEditor, onHelp: () => void) {
     this.editor = editor;
     this.grid.id = 'editor-grid';
     this.grid.append(...GRID_SIZES.map((size) => new Option(String(size), String(size))));
@@ -34,7 +36,7 @@ export class StatusBar {
     this.root = el(
       'footer', 'ed-status',
       el('div', 'ed-grid', label, step('-', STATUS_TEXT.smaller, -1), this.grid, step('+', STATUS_TEXT.larger, 1)),
-      this.place.node, this.size.node, this.hint.node,
+      this.place.node, this.size.node, this.hint.node, this.more, button('ed-button', STATUS_TEXT.help, onHelp),
     );
     this.root.ariaLabel = STATUS_TEXT.label;
   }

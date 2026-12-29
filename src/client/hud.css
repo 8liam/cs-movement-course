@@ -1,0 +1,623 @@
+/* What is drawn over the game while somebody plays, and what all of the root has in common. The owner keeps this look. */
+/* Everything is inside one element, so that the page around it keeps its own look. */
+.cs-movement-course {
+  --ink: #161616;
+  --soft: #5b5b5b;
+  --line: rgba(22, 22, 22, 0.22);
+  --paper: #f4f4f4;
+  --mist: #e6e6e6;
+  /* The HUD is the only thing with colour: cool glass over a grey world. */
+  --glass: linear-gradient(160deg, rgba(255, 255, 255, 0.72), rgba(204, 225, 255, 0.62) 55%, rgba(214, 232, 255, 0.68));
+  --glass-ink: #0d1b2e;
+  --glass-soft: #22344b;
+  --glass-line: rgba(20, 60, 120, 0.2);
+  --glass-shade: 0 10px 30px rgba(18, 44, 84, 0.2), 0 1px 3px rgba(18, 44, 84, 0.16);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  --glow: linear-gradient(180deg, #2870e2, #1558cf);
+  color: var(--ink);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--mist);
+  font: 500 17px/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  letter-spacing: 0.01em;
+
+  & * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  & [hidden] {
+    display: none !important;
+  }
+
+  & button,
+  & input {
+    font: inherit;
+    color: inherit;
+  }
+
+  & button {
+    border: 1px solid var(--ink);
+    background: none;
+    cursor: pointer;
+  }
+
+  & :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .view {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* -- Over the game --------------------------------------------------------- */
+
+  .hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+    font-variant-numeric: tabular-nums;
+    color: var(--glass-ink);
+  }
+
+  .plate,
+  .toast,
+  .tuning,
+  .stats {
+    background: var(--glass);
+    backdrop-filter: blur(14px) brightness(1.35);
+    border-radius: 16px;
+    box-shadow: var(--glass-rim), var(--glass-shade);
+  }
+
+  .plate {
+    position: absolute;
+  }
+
+  .flash {
+    position: absolute;
+    inset: 0;
+    background: var(--mist);
+    opacity: 0;
+  }
+
+  .crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    margin: -2px;
+    background: var(--ink);
+    box-shadow: 0 0 0 1px var(--paper);
+  }
+
+  .card {
+    left: 20px;
+    top: 20px;
+    max-width: 480px;
+    padding: 10px 14px 12px;
+  }
+
+  .card h2 {
+    font-size: 26px;
+    line-height: 1.1;
+    font-weight: 600;
+  }
+
+  .card-goal,
+  .card-hint {
+    display: block;
+  }
+
+  .card-hint {
+    margin-top: 6px;
+    color: var(--glass-soft);
+    white-space: pre-line;
+  }
+
+  /* -- Checkpoints, left of the middle -- */
+
+  .practice {
+    left: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 8px;
+  }
+
+  .practice-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 28px 1fr 20px;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px;
+  }
+
+  /* Lit for a moment when it is used. */
+  .practice-row::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 10px;
+    background: rgba(40, 112, 226, 0.45);
+    opacity: 0;
+  }
+
+  .practice .key {
+    grid-column: auto;
+    height: 24px;
+  }
+
+  .practice-count {
+    text-align: right;
+    font-weight: 600;
+  }
+
+  .practice-row.off > * {
+    opacity: 0.45;
+  }
+
+  /* The hint has done its job once the clock is running. */
+  .is-running .card-hint {
+    display: none;
+  }
+
+  .corner {
+    position: absolute;
+    right: 20px;
+    top: 20px;
+    display: grid;
+    justify-items: end;
+    gap: 10px;
+  }
+
+  .corner .plate {
+    position: static;
+  }
+
+  .ahead {
+    color: #0a6b3d;
+  }
+
+  .behind {
+    color: #b3261e;
+  }
+
+  /* -- The stages of a run, under the clock -- */
+
+  .stage-table {
+    max-width: 280px;
+    padding: 8px 14px 10px;
+  }
+
+  /* It is about the run of the player. */
+  .hud:has(.watching:not([hidden])) .stage-table {
+    display: none;
+  }
+
+  .stage-table > b {
+    font-size: 20px;
+    line-height: 1.1;
+    font-weight: 600;
+  }
+
+  .stage-table table {
+    width: 100%;
+    border-spacing: 0;
+    line-height: 1.2;
+  }
+
+  .stage-table :is(td, th) {
+    padding: 1px 0 1px 14px;
+    text-align: right;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .stage-table :is(td, th):first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+
+  .stage-table thead th {
+    color: var(--glass-soft);
+  }
+
+  .stage-table :is(.ahead, .behind),
+  .stage-table tfoot :is(td, th) {
+    font-weight: 600;
+  }
+
+  .stage-table tfoot :is(td, th) {
+    border-top: 1px solid var(--glass-line);
+  }
+
+  /* The fastest time so far for this stage. */
+  .stage-table .is-new::before {
+    content: 'new ';
+    color: var(--glass-soft);
+    font-weight: 500;
+  }
+
+  .stage-table .is-new {
+    font-weight: 600;
+  }
+
+  .stage-table p {
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 1.15;
+    color: var(--glass-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .clock {
+    min-width: 128px;
+    padding: 8px 14px 10px;
+    text-align: right;
+  }
+
+  .clock-time {
+    display: block;
+    font-size: 40px;
+    line-height: 1;
+    font-weight: 600;
+  }
+
+  .clock-respawn {
+    display: block;
+  }
+
+  .clock-best {
+    white-space: pre-line;
+    color: var(--glass-soft);
+  }
+
+  .clock-watch {
+    display: block;
+    color: var(--glass-soft);
+  }
+
+  .watching {
+    left: 50%;
+    top: 20px;
+    transform: translateX(-50%);
+    max-width: 420px;
+    padding: 8px 16px 10px;
+    text-align: center;
+  }
+
+  .watching b {
+    font-size: 26px;
+    line-height: 1.1;
+    font-weight: 600;
+  }
+
+  .watching p {
+    color: var(--glass-soft);
+  }
+
+  .toast {
+    position: absolute;
+    left: 50%;
+    top: 27%;
+    transform: translate(-50%, 8px);
+    padding: 4px 22px 7px;
+    font-size: 40px;
+    line-height: 1.1;
+    font-weight: 600;
+    text-align: center;
+    white-space: pre;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+
+  .toast span {
+    margin-left: 18px;
+  }
+
+  .toast small {
+    display: block;
+    max-width: 480px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--glass-soft);
+  }
+
+  .toast.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* A best run, until the player goes on. */
+  .finish {
+    position: absolute;
+    left: 50%;
+    top: 15%;
+    transform: translateX(-50%);
+    width: min(430px, calc(100% - 24px));
+    padding: 14px 18px 16px;
+    border-radius: 18px;
+    background: var(--glass);
+    backdrop-filter: blur(14px) brightness(1.35);
+    box-shadow: var(--glass-rim), var(--glass-shade);
+    text-align: center;
+  }
+
+  /* Short messages go under it. */
+  .hud:has(.finish:not([hidden])) .toast {
+    top: calc(15% + 290px);
+    font-size: 24px;
+  }
+
+  .finish-word {
+    display: inline-block;
+    padding: 2px 12px 4px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.5);
+    font-size: 19px;
+    font-weight: 600;
+  }
+
+  .finish-word.on {
+    background: var(--glow);
+    color: #fff;
+  }
+
+  .finish-time {
+    display: block;
+    margin-top: 6px;
+    font-size: 76px;
+    line-height: 0.95;
+    font-weight: 600;
+  }
+
+  .finish-lines {
+    font-size: 21px;
+    text-wrap: balance;
+    color: var(--glass-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .finish kbd {
+    padding: 1px 9px 3px;
+    border: 1px solid var(--glass-line);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.4);
+    font: inherit;
+    font-size: 16px;
+  }
+
+  .finish-send {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 9px;
+    border-radius: 12px;
+    background: var(--glow);
+    color: #fff;
+    font-size: 23px;
+    font-weight: 600;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(21, 88, 207, 0.35);
+  }
+
+  .finish-send kbd {
+    border-color: rgba(255, 255, 255, 0.6);
+    background: none;
+  }
+
+  .finish-keys {
+    display: flex;
+    justify-content: center;
+    gap: 22px;
+    margin-top: 10px;
+    color: var(--glass-soft);
+  }
+
+  .finish-keys kbd {
+    margin-right: 6px;
+  }
+
+  .dash {
+    position: absolute;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+  }
+
+  /* Beside the speed. The numbers in the corner are under it. The sync stays in its place when a hint comes over it. */
+  .trainer {
+    left: calc(100% + 12px);
+    bottom: 22px;
+    padding: 7px 14px 9px;
+  }
+
+  .trainer-hint,
+  .trainer-sync {
+    display: block;
+    font-size: 18px;
+    line-height: 21px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .trainer-hint:empty {
+    display: none;
+  }
+
+  .deck {
+    position: static;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .deck > * {
+    padding: 10px 14px;
+  }
+
+  .gauge {
+    width: 294px;
+    border: solid var(--glass-line);
+    border-width: 0 1px;
+    text-align: center;
+  }
+
+  .speed {
+    display: block;
+    font-size: 68px;
+    line-height: 0.86;
+    font-weight: 600;
+  }
+
+  .graph {
+    display: block;
+    width: 264px;
+    height: 36px;
+    margin: 4px 0 2px;
+  }
+
+  .jump-line {
+    display: flex;
+    justify-content: space-between;
+    font-size: 15px;
+    line-height: 1.1;
+    color: var(--glass-soft);
+    white-space: pre;
+  }
+
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(6, 24px);
+    grid-auto-rows: 1fr;
+    gap: 4px;
+  }
+
+  .key,
+  .state {
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--glass-line);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.3);
+    color: var(--glass-soft);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .key {
+    grid-column: span 2;
+  }
+
+  .key-forward {
+    grid-column: 3 / span 2;
+  }
+
+  .key-left {
+    grid-column: 1 / span 2;
+  }
+
+  .key-duck,
+  .key-walk {
+    grid-row: 3;
+  }
+
+  .key-jump {
+    grid-row: 3;
+  }
+
+  .states {
+    display: grid;
+    grid-template-columns: repeat(2, 78px);
+    gap: 4px;
+  }
+
+  .state {
+    grid-auto-flow: column;
+    gap: 4px;
+  }
+
+  .on.key,
+  .on.state {
+    background: var(--glow);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 8px rgba(21, 88, 207, 0.35);
+  }
+
+  .tuning,
+  .stats {
+    position: absolute;
+    bottom: 14px;
+    padding: 4px 11px 5px;
+    border-radius: 10px;
+    font-size: 15px;
+    white-space: pre;
+  }
+
+  .tuning {
+    left: 20px;
+  }
+
+  .stats {
+    right: 20px;
+  }
+
+  /* With all its lines the card would reach the middle, where the player aims. */
+  @media (max-height: 800px) {
+    .finish {
+      top: 56px;
+    }
+  }
+
+  /* No room beside the speed, so it goes on top of it. */
+  @media (max-width: 1240px) {
+    .trainer {
+      left: 50%;
+      bottom: calc(100% + 8px);
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (max-width: 1180px) {
+    .dash {
+      bottom: 48px;
+    }
+  }
+
+  @media (max-width: 980px) {
+    .tuning {
+      display: none;
+    }
+
+    /* The two would be on top of each other. */
+    .hud:has(.finish:not([hidden])) .stage-table {
+      display: none;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .keys,
+    .states {
+      display: none;
+    }
+
+    .stats {
+      display: none;
+    }
+  }
+}

@@ -23,7 +23,7 @@ function lookAt({ editor, viewport }: Workbench): (key: ThingKey) => void {
 
 const mapList: PanelSource = {
   id: 'maps',
-  place: 'top',
+  place: 'map',
   make: ({ id, maps }) => {
     const list = new MapList(id, maps);
     return { root: list.root, dispose: () => list.dispose() };
@@ -32,7 +32,7 @@ const mapList: PanelSource = {
 
 const warningList: PanelSource = {
   id: WARNINGS_PANEL,
-  place: 'top',
+  place: 'status',
   make: (bench) => {
     const { context } = bench;
     const list = new WarningList(bench.editor, { onLook: lookAt(bench), onDraw: (zone) => context.useTool(ZONE_TOOL + zone), onFound: context.redraw });
@@ -42,7 +42,7 @@ const warningList: PanelSource = {
 
 const checkPanel: PanelSource = {
   id: CHECK_PANEL,
-  place: 'top',
+  place: 'finish',
   make: ({ editor, viewport, context, check, play, watch, say }) => {
     const places = stuckPlaces(editor);
     const panel = new CheckPanel(check, {

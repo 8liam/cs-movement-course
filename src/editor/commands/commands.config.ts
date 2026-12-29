@@ -10,7 +10,7 @@ export const STEPS = {
   mirror: 'Mirror',
   order: 'Change the order',
   chain: 'Next ramp',
-  freeShape: 'Make it a free shape',
+  freeShape: 'Change to a free shape',
 } as const;
 
 export const COMMAND_TEXT = {

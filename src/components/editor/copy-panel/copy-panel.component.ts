@@ -42,7 +42,7 @@ export class CopyPanel {
     const desk = copyDesk(editor);
     this.desk = desk;
     this.form = new Form({ onChange: (path, value) => this.change(path, value), stepOf: () => editor.grid, onNote });
-    this.apply = button('ed-button ed-play', '', () => {
+    this.apply = button('ed-button', '', () => {
       const result = desk.apply();
       if (!result.ok) say(result.message);
     });

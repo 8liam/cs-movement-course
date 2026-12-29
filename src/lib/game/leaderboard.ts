@@ -1,6 +1,7 @@
 import type { Board, BoardEntry, ListId, RunFile } from '../../board/board-file';
 import { listIdOf } from '../../board/board-file';
 import { BOARD_LIMITS } from '../../board/board-file.config';
+import { readName } from '../../board/board-map';
 import type { BoardSource } from '../../board/board-source';
 import { BoardPanel } from '../../components/board-panel/board-panel.component';
 import { BOARD_TEXT, QUIET_TEXT } from '../../components/board-panel/board-panel.config';
@@ -14,8 +15,8 @@ import { tickRateOf } from '../room/tick-rate';
 import { SENT_POLL_MS, SENT_WAIT_MS } from './leaderboard.config';
 import { placingOf } from './placing';
 import type { Placing } from './placing';
-import { NO_RUNS, kindOf, readRun } from './run-shelf';
-import type { KeptRun, Runs } from './run-shelf';
+import { kindOf, readRun } from './run-shelf';
+import type { KeptRun } from './run-shelf';
 import type { RunKind } from './run-shelf.config';
 
 export interface LeaderboardHost {
@@ -26,6 +27,8 @@ export interface LeaderboardHost {
   readonly onRival: () => void;
   /** There is a board now, or another one. */
   readonly onBoard: () => void;
+  /** Something changed about which runs can be sent. */
+  readonly onDraw: () => void;
   /** A run that the player sent is on the board, and so it is known who they are there. The menu says so by itself. */
   readonly onArrived: (place: number | null, person: number) => void;
   /** The number of the player on GitHub, or null as long as nothing is known. */
@@ -76,7 +79,6 @@ export class Leaderboard {
   private hash: string | null = null;
   private board: Board | null = null;
   private list: RunKind = 'pro';
-  private own: Runs = NO_RUNS;
   private rival: Rival | null = null;
   /** The last run that was sent to each list. */
   private readonly sent = new Map<string, Sent>();
@@ -93,7 +95,6 @@ export class Leaderboard {
       },
       onWatch: (list, entry) => void this.watch(list, entry),
       onRace: (list, entry) => void this.race(list, entry),
-      onSubmit: (run) => void this.submit(run),
       onCopy: (run) => void this.copy(run),
       onCopyLink: host.copyLink,
     });
@@ -150,8 +151,6 @@ export class Leaderboard {
     this.hash = wanted;
     if (isOther) {
       this.board = null;
-      // Those of the map before this one must not be sent to the board of this one.
-      this.own = NO_RUNS;
       this.list = 'pro';
     }
     if (wanted === null) {
@@ -166,10 +165,23 @@ export class Leaderboard {
     else if (this.board === null) this.panel.show({ kind: 'quiet', message: QUIET_TEXT[found.reason] });
   }
 
-  /** The runs of the player in this map, for sending them. */
-  showOwn(own: Runs): void {
-    this.own = own;
-    this.draw();
+  /** The person whose map this is. Null as long as there is no board. */
+  authorOf(hash: string | undefined): string | null {
+    const { board } = this;
+    return board === null || board.hash !== hash ? null : (readName(board.map)?.owner ?? null);
+  }
+
+  /**
+   * Not for a closed board, nor for a run with settings that are not those of the map, one that was sent just now, or
+   * one that is no faster than what the player has there.
+   */
+  canSubmit(run: KeptRun): boolean {
+    const { board, room, sent } = this;
+    if (board === null || room === null || !board.isOpen || !run.result.finished) return false;
+    const { movement, hash } = run.replay.header;
+    const list = kindOf(run.result);
+    const there = board.lists[listIdOf(tickRateOf(room.definition), list)].runs.find(({ user }) => user.id === this.host.person())?.ticks ?? Infinity;
+    return movement === undefined && hash === board.hash && run.text !== sent.get(`${hash} ${list}`)?.run.text && run.result.ticks < there;
   }
 
   /** Opens the form with the run in it. One that is too long for an address goes through the clipboard. */
@@ -206,7 +218,7 @@ export class Leaderboard {
   }
 
   private draw(): void {
-    const { board, room, rival, own, source, list } = this;
+    const { board, room, rival, source, list } = this;
     if (board === null || room === null || source === null) return;
     this.panel.show({
       kind: 'board',
@@ -215,11 +227,11 @@ export class Leaderboard {
       hasCheckpoints: room.definition.checkpoints === true,
       list,
       rival: rival !== null && rival.hash === board.hash ? rival : null,
-      own,
       sent: this.sent.get(`${board.hash} ${list}`) ?? null,
       person: this.host.person(),
       answersAddress: source.answersAddress,
     });
+    this.host.onDraw();
   }
 
   // -- Runs that were sent ----------------------------------------------------
@@ -318,7 +330,7 @@ export class Leaderboard {
     const { user: { id, login } } = entry;
     if (this.rival !== null && this.rival.hash === this.hash && this.rival.list === list && this.rival.person === id) {
       this.rival = null;
-      this.host.say('');
+      this.host.say(BOARD_TEXT.notRacing(login));
     } else {
       const run = await this.fetchRun(list, entry);
       if (run === null || this.hash === null) return;

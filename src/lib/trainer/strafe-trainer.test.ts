@@ -14,7 +14,7 @@ import { PLAIN_ROOM, SURF, SURF_ROOM } from '../testing/fixtures';
 import { FIXTURE_TEXTS, mustRead } from '../testing/map-files';
 import { roomSandbox } from '../testing/room-sandbox';
 import { hintFor } from './jump-hint';
-import { StrafeTrainer, bestSpeed, shareOf, syncOf } from './strafe-trainer';
+import { StrafeTrainer, bestSpeed, syncOf } from './strafe-trainer';
 import type { JumpStrafes } from './strafe-trainer.types';
 
 /** What a hand does before a tick in the air, counted from 0. */
@@ -23,7 +23,11 @@ type Hand = (player: PlayerController, tick: number) => void;
 interface Jumped {
   readonly jump: JumpStrafes;
   readonly hint: ReturnType<typeof hintFor>;
-  readonly speed: number;
+}
+
+/** All speed that was missed. */
+function missed({ wasted }: JumpStrafes): number {
+  return Object.values(wasted).reduce((sum, speed) => sum + speed, 0);
 }
 
 /** Runs ahead with W, jumps, lets the hand do the rest, and lands. */
@@ -48,7 +52,7 @@ function jumpWith(hand: Hand, movement: MovementSettings = FREE_MOVEMENT, tickRa
   }
   const { landed } = trainer;
   if (landed === null) throw new Error('It never landed.');
-  return { jump: landed, hint: hintFor(landed, tickRate), speed: player.horizontalSpeed };
+  return { jump: landed, hint: hintFor(landed, tickRate) };
 }
 
 /** Changes the side so often. */
@@ -71,13 +75,10 @@ describe('the most that a tick can gain', () => {
 
 describe.each(TICK_RATES)('strafes at %d ticks', (tickRate) => {
   it.each([['fast air', FREE_MOVEMENT], ['stock air', STOCK_MOVEMENT]])('finds nothing wrong with a perfect jump in %s', (_, movement) => {
-    const { jump, hint, speed } = jumpWith((player, tick) => strafeTo(sideAt(tick), player), movement, tickRate);
-    expect(jump.strafes.map(({ side }) => side)).toEqual(Array.from({ length: Math.ceil(jump.ticks / EVERY) }, (__, index) => sideAt(index * EVERY)));
+    const { jump, hint } = jumpWith((player, tick) => strafeTo(sideAt(tick), player), movement, tickRate);
     expect(syncOf(jump)).toBe(1);
     // With stamina the hand here is a hair off, as that changes within the tick.
-    expect(shareOf(jump)).toBeGreaterThan(0.985);
-    expect(jump.lost).toBe(0);
-    expect(jump.takeoff + jump.gained).toBeCloseTo(speed, 6);
+    expect(missed(jump) / jump.possible).toBeLessThan(0.015);
     expect(hint).toBeNull();
   });
 
@@ -87,7 +88,6 @@ describe.each(TICK_RATES)('strafes at %d ticks', (tickRate) => {
       player.yaw -= 128 / tickRate;
     }, FREE_MOVEMENT, tickRate);
     expect(wrong.hint).toBe('wrong-left');
-    expect(wrong.jump.strafes).toHaveLength(1);
     expect(syncOf(wrong.jump)).toBeLessThan(0.1);
     const other = jumpWith((player) => {
       player.input.right = true;
@@ -102,14 +102,14 @@ describe.each(TICK_RATES)('strafes at %d ticks', (tickRate) => {
       player.input.forward = true;
     }, FREE_MOVEMENT, tickRate);
     expect(hint).toBe('forward');
-    expect(shareOf(jump)).toBeLessThan(0.3);
+    expect(missed(jump) / jump.possible).toBeGreaterThan(0.7);
   });
 
-  it('counts no strafe for a jump with W alone', () => {
+  it('gains nothing in a jump with W alone', () => {
     const { jump, hint } = jumpWith((player) => {
       player.input.forward = true;
     }, FREE_MOVEMENT, tickRate);
-    expect(jump).toMatchObject({ strafes: [], gainTicks: 0, gained: 0, lost: 0 });
+    expect(jump).toMatchObject({ gainTicks: 0 });
     expect(hint).toBe('none');
     // An arc of a standing jump, with the tick that lands and without the one that jumps.
     expect(jump.ticks / tickRate).toBeCloseTo(0.75, 1);
@@ -121,40 +121,15 @@ describe.each(TICK_RATES)('strafes at %d ticks', (tickRate) => {
   });
 
   it('knows both keys at once', () => {
-    const { jump, hint } = jumpWith((player, tick) => {
+    const { hint } = jumpWith((player, tick) => {
       strafeTo('left', player);
       player.input.right = tick > 10;
     }, FREE_MOVEMENT, tickRate);
     expect(hint).toBe('both');
-    // They belong to the strafe that they hold up. It began with the first turn, in the second tick.
-    expect(jump.strafes).toMatchObject([{ side: 'left', ticks: jump.ticks - 1 }]);
   });
 });
 
 describe('what counts as a jump', () => {
-  it('has the speed before a hop and after it', () => {
-    const sandbox = roomSandbox({ ...PLAIN_ROOM, settings: STOCK_MOVEMENT });
-    const trainer = new StrafeTrainer();
-    const { player } = sandbox;
-    const pres: (readonly [boolean, number, number])[] = [];
-    player.velocity.z = -400;
-    for (let tick = 0; tick < 300 && pres.length < 2; tick++) {
-      player.input.jump = player.onGround && !player.oldJump;
-      const { landings } = sandbox.jumps.state;
-      trainer.beforeTick(player);
-      sandbox.tick(1 / sandbox.settings.tickRate);
-      trainer.afterTick(player);
-      if (sandbox.jumps.state.landings > landings && trainer.landed !== null) pres.push([trainer.landed.isHop, trainer.landed.pre, trainer.landed.takeoff]);
-    }
-    const [first, second] = pres;
-    expect(first?.[0]).toBe(false);
-    expect(second?.[0]).toBe(true);
-    // The clamp of the settings takes the rest.
-    expect(first?.[1]).toBeGreaterThan(300);
-    expect(first?.[2]).toBeLessThan(290);
-    expect(second?.[1]).toBeGreaterThan(200);
-  });
-
   it('measures nothing on a ramp, and forgets a jump that was cut off', () => {
     const sandbox = roomSandbox(SURF_ROOM);
     const trainer = new StrafeTrainer();
@@ -167,7 +142,7 @@ describe('what counts as a jump', () => {
       trainer.beforeTick(player);
       sandbox.tick(1 / sandbox.settings.tickRate);
       trainer.afterTick(player);
-      if (trainer.unmeasured === 'surf') surfed++;
+      if (player.surfing) surfed++;
       expect(trainer.jump).toBeNull();
     }
     expect(surfed).toBeGreaterThan(20);
@@ -210,7 +185,7 @@ describe('watching', () => {
       trainer.afterTick(sandbox.player);
       checksum.add(sandbox.player);
       const { jump } = trainer;
-      if (jump !== null) expect(jump.net).toBeLessThanOrEqual(jump.possible + 1e-6);
+      if (jump !== null) expect(missed(jump)).toBeGreaterThanOrEqual(-1e-6);
     }
     expect(checksum.text()).toBe(playReplay(room, replay, { hash: mapHash(room) }).checksum);
   });

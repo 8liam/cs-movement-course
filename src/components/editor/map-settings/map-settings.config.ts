@@ -20,8 +20,8 @@ const PRESET_NAMES = {
 } as const satisfies Record<Preset, string>;
 
 export const SETTINGS_TEXT = {
-  title: 'Map',
-  hint: 'Click a part to see its numbers.',
+  title: 'Map settings',
+  hint: 'Select a part to change it here.',
   label: 'Map settings',
 } as const;
 
@@ -29,14 +29,14 @@ const YES_NO = [{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }
 
 export const MAP_FIELDS: readonly Field[] = [
   { type: 'text', path: 'title', label: 'Title', note: 'What players see in the menu.' },
-  { type: 'text', path: 'author', label: 'Made by', isOptional: true },
+  { type: 'text', path: 'author', label: 'Author', isOptional: true, note: 'Your name, or whoever made the map. Players see it with the title.' },
   {
     type: 'choice', path: 'mode', label: 'Mode', note: 'What the map is about. It puts the parts you need first and sorts the map in the hub.',
     options: Object.entries(MODE_NAMES).map(([value, label]) => ({ value, label })),
   },
   {
     type: 'choice', path: 'movement', label: 'Movement', note: 'How players move, as on servers of that kind.',
-    options: [...Object.entries(PRESET_NAMES).map(([value, label]) => ({ value, label })), { value: OWN, label: 'Own numbers' }],
+    options: [...Object.entries(PRESET_NAMES).map(([value, label]) => ({ value, label })), { value: OWN, label: 'Custom' }],
   },
 ];
 
@@ -61,20 +61,20 @@ export const MOVEMENT_FIELDS: readonly Field[] = [
 
 export const PRESPEED_CHOICE: ChoiceField = {
   type: 'choice', path: 'prespeedKind', label: 'Start speed', note: 'The most speed a player can take out of the start.',
-  options: [{ value: PRESET, label: 'As the movement' }, { value: OWN, label: 'Own limit' }, { value: NONE, label: 'No limit' }],
+  options: [{ value: PRESET, label: 'Set by Movement' }, { value: OWN, label: 'Custom limit' }, { value: NONE, label: 'No limit' }],
 };
 export const PRESPEED: Field = { type: 'number', path: 'prespeed', label: 'Limit', unit: 'units per second', step: 10 };
 
 export const RULE_FIELDS: readonly Field[] = [
   {
     type: 'choice', path: 'checkpoints', label: 'Checkpoints', fallback: PRESET, note: 'Players can set a checkpoint and go back to it, as in KZ.',
-    options: [{ value: PRESET, label: 'As the movement' }, ...YES_NO],
+    options: [{ value: PRESET, label: 'Set by Movement' }, ...YES_NO],
   },
-  { type: 'number', path: 'killY', label: 'Fall height', fallback: '256 under it all', note: 'Feet under this height go back. Empty: 256 under the lowest part.' },
+  { type: 'number', path: 'killY', label: 'Fallen below', fallback: '256 under it all', note: 'A player whose feet get under this height goes back. Empty: 256 under the lowest part.' },
 ];
 /** Only of use where there is a second one. */
 export const FIRST_STAGE_FIELD: Field = {
-  type: 'number', path: 'fallsBelow', label: 'In stage 1', fallback: 'the same', note: 'The fall height until the second stage is reached.',
+  type: 'number', path: 'fallsBelow', label: 'In stage 1', fallback: 'the same', note: 'The same height, but only until the second stage is reached.',
 };
 /** A limit to begin with. */
 export const FIRST_PRESPEED = 290;

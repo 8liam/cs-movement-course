@@ -1,6 +1,6 @@
 # Building a map
 
-`npm run dev` in your project opens the editor. A new map already has a start, something to do and a finish. Press **P** to play it, and **P** again to come back. "Keys" at the top lists every key.
+`npm run dev` in your project opens the editor. A new map already has a start, something to do and a finish. Press **P** to play it, and **P** again to come back. "Help" at the bottom lists every key.
 
 ## Get around
 
@@ -61,18 +61,18 @@ Click a zone on the left, then drag over the floor. It gets its height by itself
 | Stage | A fall brings the player back here, and not to the start |
 | Reset | Touching it counts as a fall |
 
-Stages are played in the order of the list on the right, and you can change that order. Select a stage and press "Play from this stage" to begin there. Falling below "Fall height" of the map counts as a fall as well.
+Stages are played in the order of the list on the right, and you can change that order. Select a stage and press "Play from this stage" to begin there. Getting under the height in "Fallen below" counts as a fall as well.
 
 Z starts drawing a zone, and Shift Z hides zones and names. T writes on a floor or a wall.
 
 ## Warnings and the check
 
-The button at the top says what is odd about the map, such as a spawn inside a block. A warning never stops you.
+A button at the bottom right says what is odd about the map, such as a spawn inside a block. A warning never stops you.
 
-**B** asks whether the map can be done. A bot looks for a way that a hand could do, and you can go on building meanwhile.
+"Check map" at the top, or **B**, says whether the map can be finished. Press "Let the bot try". It looks for a way that a hand could do, and you can go on building meanwhile.
 
 - **Done by the bot:** press "Watch the bot". It takes the easiest way it finds, so you also see a skip that you did not mean.
-- **Not shown yet:** the map shows how far the bot got, and "Look at the place" takes you there. A person may still do it. "Search longer" tries other ways.
+- **No way found:** the map shows how far the bot got, and "Go to the place" takes you there. A person may still do it. "Search longer" tries other ways.
 - **Moving platforms:** the bot can use them, but it is weak where the moment counts, and it can not say how hard such a map is.
 - **How hard is it?** The bot plays the map many times with the mistakes of a person. Easy, medium or hard is a hint, and on hard maps it is often wrong. If you finished the map yourself, it measures along your run.
 

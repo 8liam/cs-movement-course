@@ -66,9 +66,9 @@ Open the address it prints, in a browser on the same computer. F2 changes betwee
 
 Your map is the file \`${MAPS_FOLDER}/${slug}${MAP_EXTENSION}\`. A map you remove goes to \`${MAPS_FOLDER}/${TRASH_FOLDER}/\`, and you can move it back from there.
 
-## Can it be done?
+## Check the map
 
-Press B in the editor, then "Check it". A bot looks for a way to the finish that a hand could do, and you can watch what it found. That may be a skip you did not mean. When it finds nothing, a person may still do it.
+Press B in the editor, then "Let the bot try". A bot looks for a way to the finish that a hand could do, and you can watch what it found. That may be a skip you did not mean. When it finds nothing, a person may still do it.
 
 ## Add a second map
 

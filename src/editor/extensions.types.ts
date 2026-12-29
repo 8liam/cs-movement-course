@@ -68,8 +68,8 @@ export interface Panel {
   readonly dispose?: () => void;
 }
 
-/** left: under the list. above: over the numbers. right: under them. top: beside the name of the map. picture: over the picture. */
-export type PanelPlace = 'left' | 'above' | 'right' | 'top' | 'picture';
+/** left: under the list. above: over the numbers. right: under them. map: beside its name at the top. finish: at the top too, before Publish and Play. status: at the bottom, before Help. picture: over the picture. */
+export type PanelPlace = 'left' | 'above' | 'right' | 'map' | 'finish' | 'status' | 'picture';
 
 export interface PanelSource {
   readonly id: string;

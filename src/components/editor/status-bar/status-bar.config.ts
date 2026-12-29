@@ -3,8 +3,8 @@ export const STATUS_TEXT = {
   grid: 'Grid',
   smaller: 'Smaller grid',
   larger: 'Larger grid',
-  nowhere: 'Pointer: none',
-  pointer: 'Pointer',
+  nowhere: 'X -  Y -  Z -',
   size: 'Size',
-  noSize: 'Size: none',
+  noSize: '',
+  help: 'Help',
 } as const;

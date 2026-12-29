@@ -129,7 +129,7 @@ export class Session {
   }
 
   private async remove(id: string): Promise<string | null> {
-    const isSure = await ask(this.root, SHELL_TEXT.remove(id), SHELL_TEXT.removeLines(id), [{ value: true, name: SHELL_TEXT.removeIt }, { value: false, name: SHELL_TEXT.keepIt, isMain: true }]);
+    const isSure = await ask(this.root, SHELL_TEXT.remove(id), SHELL_TEXT.removeLines(id), [{ value: true, name: SHELL_TEXT.removeIt, isDanger: true }, { value: false, name: SHELL_TEXT.keepIt }]);
     if (isSure !== true) return null;
     const removed = await this.shelf.remove(id);
     if (!removed.ok) return removed.message;
@@ -192,7 +192,7 @@ export class Session {
       if (!reading.ok && map !== null) continue;
       const old = reading.ok ? SHELL_TEXT.draftOld : SHELL_TEXT.draftOldText;
       const lines = [SHELL_TEXT.draftOf(new Date(draft.at).toLocaleString()), ...(draft.base === file.revision ? [] : [old])];
-      const answer = await ask(root, SHELL_TEXT.draft, lines, [{ value: true, name: SHELL_TEXT.useDraft, isMain: true }, { value: false, name: SHELL_TEXT.dropDraft }]);
+      const answer = await ask(root, SHELL_TEXT.draft, lines, [{ value: true, name: SHELL_TEXT.useDraft, isMain: true }, { value: false, name: SHELL_TEXT.dropDraft, isDanger: true }]);
       if (answer === false) {
         drafts.forget(key);
         continue;

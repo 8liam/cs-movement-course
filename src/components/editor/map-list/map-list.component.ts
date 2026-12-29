@@ -59,7 +59,7 @@ export class MapList {
   }
 
   private showList(): void {
-    const fresh = button('ed-button ed-play', MAP_LIST_TEXT.fresh, () => this.showForm());
+    const fresh = button('ed-button', MAP_LIST_TEXT.fresh, () => this.showForm());
     this.put(el('ul', 'ed-maps', ...this.entries.map((entry) => this.row(entry))), el('div', 'ed-actions', fresh));
   }
 
@@ -100,8 +100,8 @@ export class MapList {
   }
 
   private showForm(): void {
-    const form = new NewMapForm(freshTitle(NEW_MAP_TEXT.usual, this.entries.map(({ title }) => title)), this.handlers.make);
-    this.put(el('div', 'ed-new-map', ...form.nodes), el('div', 'ed-actions', button('ed-button', MAP_LIST_TEXT.back, () => this.showList())));
+    const form = new NewMapForm(freshTitle(NEW_MAP_TEXT.usual, this.entries.map(({ title }) => title)), this.handlers.make, button('ed-button', MAP_LIST_TEXT.back, () => this.showList()));
+    this.put(el('h2', '', MAP_LIST_TEXT.fresh), el('div', 'ed-new-map', ...form.nodes));
     form.name.select();
   }
 

@@ -3,7 +3,6 @@ import type { MapFile } from '../lib/map-file/map-file.types';
 
 export interface CheckRequest {
   readonly map: MapFile;
-  readonly tickRate: 64 | 128;
   /** The same seed searches the same way. Another one may find what this one did not. */
   readonly seed: number;
   /** Seconds after which the search gives up. */

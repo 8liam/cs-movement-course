@@ -21,7 +21,6 @@ export interface LiveEvents extends DriverEvents {
 /** What belongs to the hands of a player and not to a map. */
 export interface Hands {
   readonly sensitivity: number;
-  readonly tickRate: 64 | 128;
 }
 
 export interface LiveOptions {
@@ -54,7 +53,6 @@ export class LiveRun {
     this.driver = new RunDriver({
       map,
       unit: unitOf(hands),
-      tickRate: hands.tickRate,
       events: {
         ...events,
         onPlace: (placement) => {
@@ -90,9 +88,9 @@ export class LiveRun {
 
   /** Starts over when they are other hands. */
   setHands(hands: Hands): void {
-    if (hands.sensitivity === this.hands.sensitivity && hands.tickRate === this.hands.tickRate) return;
+    if (hands.sensitivity === this.hands.sensitivity) return;
     this.hands = hands;
-    this.driver.setHands(unitOf(hands), hands.tickRate);
+    this.driver.setUnit(unitOf(hands));
   }
 
   /** Movement settings for every room, or null for those of the room. Starts over. */
@@ -135,7 +133,7 @@ export class LiveRun {
     return this.recorder.finish({
       map: room.definition.id,
       hash,
-      tickRate: this.hands.tickRate,
+      tickRate: this.driver.tickRate,
       unit: unitOf(this.hands),
       ...(this.movement === null ? {} : { movement: this.movement }),
     });

@@ -7,7 +7,7 @@ import type { Lessons } from '../search/explore.types';
 import { legsSchema, lessonsSchema, pointSchema, tunedSchema, waySchema, withinSchema } from './move.schema';
 
 /** What a thread is told once, at its start. The map comes as the text of its file, and each thread reads that for itself. */
-export const setupSchema = z.strictObject({ kind: z.literal('setup'), map: z.string(), tickRate: z.union([z.literal(64), z.literal(128)]) });
+export const setupSchema = z.strictObject({ kind: z.literal('setup'), map: z.string() });
 export type Setup = z.infer<typeof setupSchema>;
 
 const base = { stage: z.int(), seed: z.int() };

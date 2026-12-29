@@ -9,7 +9,6 @@ import type { MapFile } from '../lib/map-file/map-file.types';
 import { readMap } from '../lib/map-file/read-map';
 import { writeMap } from '../lib/map-file/write-map';
 import type { MapStore, StoreFailure, StoredMap } from '../lib/map-store/map-store.types';
-import { loadSaved } from '../lib/storage/storage';
 import { button, el } from '../utils/dom';
 import { LOOK_AGAIN, SHELL_TEXT } from './editor.config';
 import type { EditorExtensions, MapDesk } from './extensions.types';
@@ -61,7 +60,7 @@ export class Session {
     this.store = store;
     this.extensions = extensions;
     this.onOpen = onOpen;
-    this.around = { loadChecker, runs: this.runs, memory: new Map(), threads: threadsFor(navigator.hardwareConcurrency), tickRate: () => loadSaved().personal.tickRate };
+    this.around = { loadChecker, runs: this.runs, memory: new Map(), threads: threadsFor(navigator.hardwareConcurrency) };
     this.shelf = new MapShelf(store);
     this.desk = {
       list: () => this.shelf.list(),

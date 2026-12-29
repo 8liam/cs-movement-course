@@ -215,7 +215,7 @@ async function checkInPage(browser: Browser, project: string, port: number): Pro
       const map = await readFile(join(FIXTURES, `${id}.json`), 'utf8');
       const answer: unknown = await page.evaluate(`(async () => {
         const { createBrowserChecker } = await import(${JSON.stringify(module)});
-        const { kind, proof } = await createBrowserChecker()({ map: ${map}, tickRate: 64, seed: 1, patience: ${CHECK_PATIENCE}, measures: false, threads: ${CHECK_THREADS} });
+        const { kind, proof } = await createBrowserChecker()({ map: ${map}, seed: 1, patience: ${CHECK_PATIENCE}, measures: false, threads: ${CHECK_THREADS} });
         return kind + ' ' + (proof?.ticks > 0);
       })()`);
       assert.equal(answer, 'proven true', id);
@@ -225,7 +225,7 @@ async function checkInPage(browser: Browser, project: string, port: number): Pro
       const { createBrowserChecker } = await import(${JSON.stringify(module)});
       const stop = new AbortController();
       const map = ${await readFile(join(FIXTURES, 'kz-hard.json'), 'utf8')};
-      return createBrowserChecker()({ map, tickRate: 64, seed: 1, patience: ${CHECK_PATIENCE}, measures: false, threads: ${CHECK_THREADS} }, { signal: stop.signal, onProgress: () => stop.abort() })
+      return createBrowserChecker()({ map, seed: 1, patience: ${CHECK_PATIENCE}, measures: false, threads: ${CHECK_THREADS} }, { signal: stop.signal, onProgress: () => stop.abort() })
         .then(({ kind }) => kind, ({ name }) => name);
     })()`);
     assert.equal(stopped, 'AbortError');

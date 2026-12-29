@@ -8,6 +8,11 @@ export const DOOR_HEIGHT = 128;
 export const LABEL_LIFT = 0.5;
 export const LABEL_SIZE = 24;
 
+/** Ticks in a second. A map has one of these. */
+export const TICK_RATES = [64, 128] as const;
+/** Of a map that says nothing. */
+export const DEFAULT_TICK_RATE = 128;
+
 /** What a map is about. */
 export const MODES = ['bhop', 'surf', 'kz'] as const;
 

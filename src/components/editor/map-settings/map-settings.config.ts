@@ -1,5 +1,6 @@
 import type { ChoiceField, Field } from '../../../lib/editor/fields.types';
 import type { MapFile, Preset } from '../../../lib/map-file/map-file.types';
+import { DEFAULT_TICK_RATE, TICK_RATES } from '../../../lib/room/room.config';
 
 /** Choices that the file writes as a key that is there or not, or as null. */
 export const OWN = 'own';
@@ -38,6 +39,13 @@ export const MAP_FIELDS: readonly Field[] = [
     options: [...Object.entries(PRESET_NAMES).map(([value, label]) => ({ value, label })), { value: OWN, label: 'Own numbers' }],
   },
 ];
+
+/** A choice of texts, and the file has a number. */
+export const TICK_RATE: ChoiceField = {
+  type: 'choice', path: 'tickRate', label: 'Tick rate', fallback: `${DEFAULT_TICK_RATE}`,
+  note: 'Ticks per second, for everybody who plays this map. Another rate makes it another version for the leaderboard.',
+  options: TICK_RATES.map((rate) => ({ value: `${rate}`, label: `${rate}` })),
+};
 
 /** Shown when the movement is given in numbers. */
 export const MOVEMENT_FIELDS: readonly Field[] = [

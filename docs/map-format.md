@@ -39,6 +39,7 @@ The least size of anything is 0.01. That holds as well for what a part is cut in
 | `mode` | `bhop`, `surf` or `kz`. Where it hangs in the hub, and what the editor offers first. It changes no physics |
 | `author` | Optional, at most 80 characters. Only shown |
 | `movement` | A [preset](#movement). Or an object with all of `airAccelerate`, `autobhop`, `bhopSpeedClamp`, `prestrafe`, `stamina`. `airAccelerate` goes from 0 to 10,000, `prestrafe` is `off`, `free`, `kzt` or `skz`, the others are `true` or `false` |
+| `tickRate` | Optional, 64 or 128. How many ticks a second this map is played with, by everybody. 128 when left out |
 | `prespeed` | Optional. Most horizontal speed in the start zone, 1 to 3,500. The `surf` preset has 260 when this is left out, `null` turns it off. Without one, a run-up and one jump out of the zone keep all their speed. A hop right after a landing, and flying back into the zone, are held to 250 |
 | `checkpoints` | Optional. Teleport checkpoints. On for `kz`, `kzt`, `skz` and `vnl` when left out. In a map without them the keys for them do nothing |
 | `spawn` | Feet position, `yaw`, and an optional `pitch` |
@@ -59,7 +60,7 @@ The least size of anything is 0.01. That holds as well for what a part is cut in
 | `vnl` | Vanilla of GOKZ | No | `off` | 286 at most |
 | `stock` | The same as `vnl`, without checkpoints | No | `off` | 286 at most |
 
-`kzt` and `skz` are more than a prestrafe: ladders climb at 200 u/s and not at 156, and the ground accelerates as on those servers. GOKZ runs at 128 ticks. Here a player picks 64 or 128, and each has its own list on a leaderboard. The slope fix and the faster duck of SimpleKZ are not in the physics.
+`kzt` and `skz` are more than a prestrafe: ladders climb at 200 u/s and not at 156, and the ground accelerates as on those servers. GOKZ runs at 128 ticks, and so does a map here that names no other `tickRate`. The slope fix and the faster duck of SimpleKZ are not in the physics.
 
 Unknown keys are errors, so a spelling mistake is found and nothing is dropped in silence. Everything in the three lists has an `id`, and may have a `name` of at most 80 characters for the person who edits it. An `id` follows the rule for the id of a map and is used once in the whole file: a zone may not have the `id` of a part. A key that is written twice in the same `{ }` is an error too, because JSON would drop the first without a word.
 
@@ -159,6 +160,7 @@ What the file does not say comes from the rest of it:
 A replay and a board belong to one version of a map. The hash is SHA-256, in hex, over one canonical text of everything that decides a run and nothing else:
 
 - the version of the hash itself, the exact version of `@unsurf/cs-movement`, and the version of the rules that the sandbox adds: the clock, stages, falls, checkpoints and the start
+- `tickRate`, but only when it is 64, so that maps from before there was a choice keep their hash
 - the movement settings, whether there is a clock, `prespeed`, `checkpoints`, `killY` and `fallsBelow`, with the defaults filled in. `fallsBelow` counts only in a map with stages
 - the spawn, and every solid, ladder and body of water as its bounds and brush planes, in order
 - the zones, with the spawn, `fallsBelow` and `isWarp` of each stage

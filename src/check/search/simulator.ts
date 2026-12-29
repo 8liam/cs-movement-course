@@ -4,6 +4,7 @@ import type { Turn } from '../../lib/input/view-angles';
 import { DEGREES_PER_COUNT } from '../../lib/input/view-angles.config';
 import type { BuiltRoom } from '../../lib/map/map.types';
 import { RunDriver, heldKeys } from '../../lib/replay/run-driver';
+import { tickRateOf } from '../../lib/room/tick-rate';
 import { SPAWN_LIFT } from '../../lib/sandbox/sandbox.config';
 import type { RunState } from '../../lib/sandbox/sandbox.types';
 import { AT_REST, press, rest } from '../hand/fingers';
@@ -68,14 +69,13 @@ export class Simulator {
   private readonly before: Body;
   private hasReset = false;
 
-  constructor(room: BuiltRoom, tickRate: number) {
+  constructor(room: BuiltRoom) {
     this.room = room;
-    this.tickRate = tickRate;
-    this.dt = 1 / tickRate;
+    this.tickRate = tickRateOf(room.definition);
+    this.dt = 1 / this.tickRate;
     this.driver = new RunDriver({
       map: { rooms: [room] },
       unit: DEGREES_PER_COUNT,
-      tickRate,
       // The first one comes while the driver is still being made.
       events: { onPlace: ({ yaw, pitch }) => this.pilot?.place(yaw, pitch), onReset: () => (this.hasReset = true) },
     });

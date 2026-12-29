@@ -1,5 +1,5 @@
 import type { Box, Convex, Point } from '../geometry/geometry.types';
-import type { MODES } from './room.config';
+import type { MODES, TICK_RATES } from './room.config';
 
 /** The name of a map. Free to choose, but no two maps in a course share one. */
 export type RoomId = string;
@@ -124,6 +124,7 @@ export interface Spawn {
 }
 
 export type Mode = (typeof MODES)[number];
+export type TickRate = (typeof TICK_RATES)[number];
 
 export interface RoomDefinition {
   readonly id: RoomId;
@@ -133,6 +134,8 @@ export interface RoomDefinition {
   /** How to do it, one or two lines split on \n. Also shown inside the room. */
   readonly hint?: string;
   readonly settings: MovementSettings;
+  /** Ticks in a second. Without it 128. Everybody plays a map at the same rate, because ticks go differently at another one. */
+  readonly tickRate?: TickRate;
   readonly score: ScoreKind;
   /** Decides the wall of the hub its portal is on. */
   readonly mode?: Mode;

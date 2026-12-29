@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sandbox } from '../../../src/index';
-import { TICK_RATES } from '../../../src/lib/storage/storage.config';
+import { TICK_RATES } from '../../../src/lib/room/room.config';
 import { roomSandbox, tickUntil } from '../../../src/lib/testing/room-sandbox';
 import { describeRoom } from '../../../src/lib/testing/room-suite';
 import { DECK, HOP_LEDGES, Z } from './sample.layout';

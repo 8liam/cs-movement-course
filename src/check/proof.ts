@@ -16,9 +16,9 @@ import type { RouteResult } from './threads/messages.schema';
 const KEYS = ['forward', 'back', 'left', 'right', 'jump', 'duck', 'walk'] as const satisfies readonly (keyof typeof KEY_BITS)[];
 
 /** Plays keys and turns in a new game, the way a person plays it, and gives the run that the game recorded. */
-function record(room: BuiltRoom, hash: string, tickRate: 64 | 128, ticks: readonly Tick[]): Replay | null {
+function record(room: BuiltRoom, hash: string, ticks: readonly Tick[]): Replay | null {
   let replay: Replay | null = null;
-  const live = new LiveRun({ map: { rooms: [room] }, hands: { sensitivity: 1, tickRate }, hashOf: () => hash, events: { onReplay: (run) => (replay = run) } });
+  const live = new LiveRun({ map: { rooms: [room] }, hands: { sensitivity: 1 }, hashOf: () => hash, events: { onReplay: (run) => (replay = run) } });
   const { input } = live.sandbox.player;
   for (const { keys, yaw, pitch } of ticks) {
     for (const key of KEYS) input[key] = (keys & KEY_BITS[key]) !== 0;
@@ -38,8 +38,8 @@ async function judge(room: BuiltRoom, hash: string, text: string): Promise<{ rea
 }
 
 /** The proof in what a search found, or null when it does not hold. */
-export async function proofOf(room: BuiltRoom, hash: string, tickRate: 64 | 128, ticks: readonly Tick[]): Promise<Proof | null> {
-  const replay = record(room, hash, tickRate, ticks);
+export async function proofOf(room: BuiltRoom, hash: string, ticks: readonly Tick[]): Promise<Proof | null> {
+  const replay = record(room, hash, ticks);
   if (replay === null) return null;
   const judged = await judge(room, hash, await encodeReplay(replay));
   return 'problem' in judged ? null : judged.proof;

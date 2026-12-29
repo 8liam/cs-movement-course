@@ -37,7 +37,6 @@ export interface CheckSurroundings {
   readonly runs: PlayerRuns;
   readonly memory: Map<string, Known>;
   readonly threads: number;
-  readonly tickRate: () => 64 | 128;
 }
 
 /** search: is there a way? measure: how hard is it? */

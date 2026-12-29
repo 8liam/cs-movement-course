@@ -1,6 +1,8 @@
 import type { PlayerController } from '@unsurf/cs-movement';
 import { ViewAngles } from '../input/view-angles';
 import type { SandboxMap } from '../map/map.types';
+import type { TickRate } from '../room/room.types';
+import { tickRateOf } from '../room/tick-rate';
 import { Sandbox } from '../sandbox/sandbox';
 import type { SandboxEvents } from '../sandbox/sandbox.types';
 import { CHECKPOINT_BIT, KEY_BITS, TELEPORT_BIT } from './replay.config';
@@ -16,7 +18,8 @@ export interface DriverOptions {
   readonly map: SandboxMap;
   /** Degrees for one count of the mouse. */
   readonly unit: number;
-  readonly tickRate: number;
+  /** Of a replay. Without it every room is played at its own rate. */
+  readonly tickRate?: TickRate;
   readonly events?: DriverEvents;
 }
 
@@ -37,26 +40,32 @@ export class RunDriver {
   readonly view: ViewAngles;
   readonly sandbox: Sandbox;
   private readonly events: DriverEvents;
-  private dt: number;
+  private readonly fixedRate: TickRate | undefined;
 
   constructor({ map, unit, tickRate, events = {} }: DriverOptions) {
     this.view = new ViewAngles(unit);
     this.events = events;
-    this.dt = 1 / tickRate;
+    this.fixedRate = tickRate;
     this.sandbox = new Sandbox(map, {
       ...events,
+      onRoomChange: (room) => {
+        this.sandbox.settings.tickRate = this.tickRate;
+        events.onRoomChange?.(room);
+      },
       onPlace: (placement) => {
         this.view.rebase(placement.yaw, placement.pitch);
         events.onPlace?.(placement);
       },
     });
-    this.sandbox.settings.tickRate = tickRate;
+    this.sandbox.settings.tickRate = this.tickRate;
   }
 
-  /** Other hands: puts the player back on the spawn, since a run has one of each. */
-  setHands(unit: number, tickRate: number): void {
-    this.dt = 1 / tickRate;
-    this.sandbox.settings.tickRate = tickRate;
+  get tickRate(): TickRate {
+    return this.fixedRate ?? tickRateOf(this.sandbox.room.definition);
+  }
+
+  /** Another sensitivity: puts the player back on the spawn, since a run has one. */
+  setUnit(unit: number): void {
     this.view.setUnit(unit);
     this.sandbox.reset('player');
   }
@@ -83,6 +92,6 @@ export class RunDriver {
     }
     const { input } = sandbox.player;
     for (const key of KEYS) input[key] = (keys & KEY_BITS[key]) !== 0;
-    sandbox.tick(this.dt);
+    sandbox.tick(1 / this.tickRate);
   }
 }

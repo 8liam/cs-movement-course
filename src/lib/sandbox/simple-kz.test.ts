@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FREE_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT } from '../room/room.config';
 import type { MovementSettings } from '../room/room.types';
-import { TICK_RATES } from '../storage/storage.config';
+import { TICK_RATES } from '../room/room.config';
 import { PLAIN_ROOM } from '../testing/fixtures';
 import { roomSandbox } from '../testing/room-sandbox';
 import type { Sandbox } from './sandbox';

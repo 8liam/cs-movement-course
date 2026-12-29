@@ -3,7 +3,9 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { Box } from '../geometry/geometry.types';
 import type { BuiltRoom } from '../map/map.types';
+import { DEFAULT_TICK_RATE } from '../room/room.config';
 import type { Spawn } from '../room/room.types';
+import { tickRateOf } from '../room/tick-rate';
 import { PHYSICS_VERSION, RULES_VERSION } from '../sandbox/sandbox.config';
 import { HASH_VERSION } from './map-file.config';
 
@@ -44,12 +46,15 @@ function zoneLines(name: string, zones: readonly Box[]): string[] {
 /** The text that is hashed: everything that decides how a run goes, one thing on a line, and nothing else. */
 export function hashInput({ definition, spawn, solids, ladders, water, zones, stages, bounds }: BuiltRoom, { physics, rules }: Versions = INSTALLED): string {
   const { settings, score, prespeed, checkpoints = false, killY, lowest = killY } = definition;
+  const tickRate = tickRateOf(definition);
   const { airAccelerate, autobhop, bhopSpeedClamp, prestrafe, stamina } = settings;
   return [
     line('hash', HASH_VERSION),
     line('physics', physics),
     line('rules', rules),
     line('movement', airAccelerate, autobhop, bhopSpeedClamp, prestrafe, stamina),
+    // Only where it is another one, so that maps from before 0.5.0 keep their hash.
+    ...(tickRate === DEFAULT_TICK_RATE ? [] : [line('tickRate', tickRate)]),
     line('score', score),
     line('prespeed', prespeed ?? 'none'),
     line('checkpoints', checkpoints),

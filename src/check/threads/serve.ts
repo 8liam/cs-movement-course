@@ -10,11 +10,11 @@ import type { FromThread, Results, Task, TaskKind } from './messages.schema';
 import { TurnTaking } from './turn-taking';
 
 /** Does one piece of work. */
-async function workOn({ room, hash, tickRate, lab }: Table, task: Task, isStopped: () => boolean): Promise<Results[TaskKind]> {
+async function workOn({ room, hash, lab }: Table, task: Task, isStopped: () => boolean): Promise<Results[TaskKind]> {
   if (task.kind === 'route') return readRun(lab, hash, task.run);
   if (task.kind === 'join') {
     const ticks = await new Joiner(lab, task.seed, new TurnTaking(task.seconds, isStopped)).join(task.stages);
-    return ticks === null ? null : proofOf(room, hash, tickRate, ticks);
+    return ticks === null ? null : proofOf(room, hash, ticks);
   }
   const ground = lab.groundOf(task.stage, task.seed);
   switch (task.kind) {

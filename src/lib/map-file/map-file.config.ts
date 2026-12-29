@@ -61,7 +61,7 @@ export const MIST_ROOM = { top: 200, bottom: -100 } as const;
 
 /** In this order a file is written, whatever it is a part of. */
 export const KEY_ORDER = [
-  'version', 'title', 'mode', 'author', 'movement', 'prespeed', 'checkpoints', 'killY',
+  'version', 'title', 'mode', 'author', 'movement', 'tickRate', 'prespeed', 'checkpoints', 'killY',
   'airAccelerate', 'autobhop', 'bhopSpeedClamp', 'prestrafe', 'stamina',
   'id', 'type', 'name', 'text', 'at', 'yaw', 'pitch', 'on', 'size', 'align', 'tone',
   'min', 'max', 'rise', 'low', 'steps', 'hole', 'points', 'radius', 'height', 'sides',

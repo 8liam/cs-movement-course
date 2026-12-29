@@ -232,7 +232,7 @@ export class Playtest {
     const seconds = Math.max(0, now - this.lastFrame) / 1000;
     this.lastFrame = now;
     const { stage } = this.options;
-    const alpha = this.loop.advance(seconds, this.personal.tickRate, () => {
+    const alpha = this.loop.advance(seconds, this.sandbox.settings.tickRate, () => {
       this.keys.apply(this.sandbox.player);
       this.live.tick();
     });

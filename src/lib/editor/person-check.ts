@@ -1,6 +1,7 @@
 import type { CheckAnswer, CheckProgress, CheckRequest, Proof } from '../../check/check.types';
 import { mapHash } from '../map-file/map-hash';
 import type { MapFile } from '../map-file/map-file.types';
+import { tickRateOf } from '../room/tick-rate';
 import { laidRoom } from './laid-room';
 import type { MapEditor } from './map-editor';
 import { FIRST_SEED, PATIENCE, PERSON_CHECK_TEXT, THREADS } from './person-check.config';
@@ -29,8 +30,8 @@ export function threadsFor(cores: number): number {
   return Math.max(THREADS.least, Math.min(THREADS.most, cores - THREADS.spare));
 }
 
-function toRun({ replay, ticks }: Proof, tickRate: number): FinishedRun {
-  return { text: replay, seconds: ticks / tickRate };
+function toRun({ replay, ticks }: Proof, map: MapFile): FinishedRun {
+  return { text: replay, seconds: ticks / tickRateOf(map) };
 }
 
 /**
@@ -176,11 +177,10 @@ export class PersonCheck {
   }
 
   private requestFor(kind: WorkKind, { map, hash, player }: Looked): CheckRequest {
-    const { threads, tickRate } = this.around;
+    const { threads } = this.around;
     const { tries } = this.knownOf(hash);
     return {
       map,
-      tickRate: tickRate(),
       seed: FIRST_SEED + tries,
       patience: Math.min(PATIENCE.most, PATIENCE.first * 2 ** tries),
       measures: kind === 'measure',
@@ -196,14 +196,14 @@ export class PersonCheck {
     this.tell();
   }
 
-  private take(kind: WorkKind, { hash }: Looked, { tickRate, run }: CheckRequest, answer: CheckAnswer): void {
+  private take(kind: WorkKind, { hash }: Looked, { map, run }: CheckRequest, answer: CheckAnswer): void {
     if (answer.kind === 'refused') this.remember(hash, { refused: answer.message });
     else if (kind === 'measure') {
       if (answer.kind === 'proven' && answer.measures.length > 0) {
         // A run that was handed in comes back as the proof, and that says nothing about what the bot can do.
-        this.remember(hash, { measures: answer.measures, ...(run === undefined ? { bot: toRun(answer.proof, tickRate) } : {}) });
+        this.remember(hash, { measures: answer.measures, ...(run === undefined ? { bot: toRun(answer.proof, map) } : {}) });
       } else this.problem = PERSON_CHECK_TEXT.notMeasured;
-    } else if (answer.kind === 'proven') this.remember(hash, { bot: toRun(answer.proof, tickRate), open: null });
+    } else if (answer.kind === 'proven') this.remember(hash, { bot: toRun(answer.proof, map), open: null });
     else this.remember(hash, { open: { stuck: answer.stuck, seconds: answer.seconds }, tries: this.knownOf(hash).tries + 1 });
   }
 

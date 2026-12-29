@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { MODES } from '../lib/room/room.config';
 import type { Mode } from '../lib/room/room.types';
-import { CHECK_DEFAULTS, CHECK_RANGES, CHECK_TASK, CLI_TEXT, EXIT, HIGHEST_PORT, TASKS, TICK_RATES } from './cli.config';
+import { CHECK_DEFAULTS, CHECK_RANGES, CHECK_TASK, CLI_TEXT, EXIT, HIGHEST_PORT, TASKS } from './cli.config';
 import type { Task } from './cli.config';
 
 export type Wish =
@@ -11,7 +11,6 @@ export type Wish =
       readonly do: 'check';
       /** The id of a map. Without it all of them. */
       readonly map?: string;
-      readonly tickRate: (typeof TICK_RATES)[number];
       readonly seed: number;
       readonly patience: number;
       readonly threads?: number;
@@ -46,7 +45,7 @@ class WrongUse extends PlainError {
 
 const MAKE_ONLY = ['mode', 'yes', 'package', 'no-install'] as const;
 const TASK_ONLY = ['port', 'open'] as const;
-const CHECK_ONLY = ['ticks', 'seed', 'patience', 'threads', 'hard', 'save'] as const;
+const CHECK_ONLY = ['seed', 'patience', 'threads', 'hard', 'save'] as const;
 
 export function modeOf(text: string): Mode | null {
   return MODES.find((mode, index) => mode === text.trim().toLowerCase() || `${index + 1}` === text.trim()) ?? null;
@@ -66,7 +65,6 @@ function parse(args: readonly string[]) {
         package: { type: 'string' },
         port: { type: 'string' },
         open: { type: 'boolean' },
-        ticks: { type: 'string' },
         seed: { type: 'string' },
         patience: { type: 'string' },
         threads: { type: 'string' },
@@ -94,12 +92,9 @@ function numberOf(option: keyof typeof CHECK_RANGES, text: string): number {
   return value;
 }
 
-function checkOf(map: string | undefined, { ticks = String(CHECK_DEFAULTS.ticks), seed, patience, threads, hard = false, save = false }: Values): Wish {
-  const tickRate = TICK_RATES.find((rate) => String(rate) === ticks);
-  if (tickRate === undefined) throw new WrongUse(CLI_TEXT.ticks(ticks));
+function checkOf(map: string | undefined, { seed, patience, threads, hard = false, save = false }: Values): Wish {
   return {
     do: 'check',
-    tickRate,
     seed: seed === undefined ? CHECK_DEFAULTS.seed : numberOf('seed', seed),
     patience: patience === undefined ? CHECK_DEFAULTS.patience : numberOf('patience', patience),
     measures: hard,

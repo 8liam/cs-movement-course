@@ -34,7 +34,6 @@ There is no `index.html` and no `vite.config.ts`, because the package can supply
 
 | Option | What it does | Without it |
 | --- | --- | --- |
-| `--ticks 64` or `--ticks 128` | The tick rate of the run | 64 |
 | `--patience <seconds>` | When it gives up on a map | 120 |
 | `--seed <number>` | Searches with other random numbers | 1 |
 | `--threads <number>` | Searches at once | One less than the computer has cores, at most 8 |

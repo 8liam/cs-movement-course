@@ -43,6 +43,7 @@ describe('the hash', () => {
     ['paint', editPart('one', { surface: 'glass' })],
     ['the id and name of a zone', editZone('stage', { id: 'middle', name: 'Middle' })],
     ['the text and place of a sign', { ...BASE, signs: [{ ...SIGN, text: 'Bye', at: [999, 9000, 0] }] }],
+    ['the usual tick rate, which older maps do not name', { ...BASE, tickRate: 128 }],
     ['a default that is written out', { ...BASE, prespeed: null, checkpoints: false, fallsBelow: -600 }],
   ])('stays the same with another: %s', (_what, map) => {
     expect(mapHash(layMap(map))).toBe(HASH);
@@ -57,6 +58,7 @@ describe('the hash', () => {
     ['one part less', { ...BASE, parts: BASE.parts.slice(0, -1) }],
     ['the solids in another order', { ...BASE, parts: BASE.parts.toReversed() }],
     ['other movement', { ...BASE, movement: 'stock' }],
+    ['another tick rate', { ...BASE, tickRate: 64 }],
     ['a prespeed', { ...BASE, prespeed: 260 }],
     ['checkpoints', { ...BASE, checkpoints: true }],
     ['the height of a fall', { ...BASE, killY: -601 }],

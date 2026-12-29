@@ -2,7 +2,7 @@ export const WARNING_LIST_TEXT = {
   none: 'No warnings',
   some: (count: number) => (count === 1 ? '1 warning' : `${count} warnings`),
   label: 'Warnings',
-  note: 'You can save and play all the same. Click one to go there.',
+  note: 'You can save and play all the same.',
   map: 'The map',
   draw: { start: 'Draw a start', finish: 'Draw a finish' },
   more: (count: number) => `And ${count} more.`,

@@ -5,8 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { CHECK_WAIT, FIRST_JUMP, HOP_AWAY, SEARCH_WAIT, STAGE } from './check.config.ts';
-import { PLAY_TIMEOUT, SIZES } from './editor-tour.config.ts';
+import { CHECK_WAIT, FIRST_JUMP, HOP_AWAY, LONG_TITLE, SEARCH_WAIT, STAGE } from './check.config.ts';
+import { LOCK_SPOT, PLAY_TIMEOUT, SIZES } from './editor-tour.config.ts';
 import { Hands } from './hands.ts';
 import type { Tour } from './hands.ts';
 
@@ -78,6 +78,21 @@ async function stopped(tour: Tour): Promise<void> {
   await hands.button('Stop').click();
   await stands(hands, 'Not checked');
   await hands.button('Let the bot try').waitFor();
+  await hands.key('Escape');
+
+  // A press in the help keeps it open, and one beside it closes it.
+  const { page } = hands;
+  const help = page.getByRole('dialog', { name: 'Help' });
+  await hands.button('Help').click();
+  await help.getByText('Start with these').click();
+  assert.equal(await help.isVisible(), true);
+  await page.mouse.click(LOCK_SPOT, LOCK_SPOT);
+  await help.waitFor({ state: 'hidden' });
+  // Nothing at the top goes away or is cut off beside a long title on a small screen.
+  await page.setViewportSize(SIZES.small);
+  await hands.type('Title', LONG_TITLE);
+  await page.locator('.ed-title', { hasText: LONG_TITLE }).waitFor();
+  await fits(hands);
   await hands.close();
 }
 
@@ -218,7 +233,7 @@ async function byAPlayer(tour: Tour): Promise<void> {
 export async function check(tour: Tour): Promise<void> {
   await forReal(tour);
   await stopped(tour);
-  tour.done('stopped a check');
+  tour.done('stopped a check, closed the help from beside it, and gave the map a long title');
   await byTheBot(tour);
   if (tour.canPlay) await byAPlayer(tour);
 }

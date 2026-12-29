@@ -638,15 +638,15 @@
   }
 
   .ed-input:is([data-axis='X'], [data-axis='Across']) {
-    box-shadow: inset 2px 0 var(--axis-x);
+    border-left: 3px solid var(--axis-x);
   }
 
   .ed-input:is([data-axis='Y'], [data-axis='Up']) {
-    box-shadow: inset 2px 0 var(--axis-y);
+    border-left: 3px solid var(--axis-y);
   }
 
   .ed-input[data-axis='Z'] {
-    box-shadow: inset 2px 0 var(--axis-z);
+    border-left: 3px solid var(--axis-z);
   }
 
   .ed-unit {
@@ -948,7 +948,7 @@
   }
 
   .ed-mode + .ed-mode {
-    margin-top: -1px;
+    border-top: 0;
   }
 
   .ed-mode:has(:checked, :focus-visible) {
@@ -1479,15 +1479,17 @@
 
   /* -- While the map is played, only the picture is left -- */
 
+  /* Among the plates of the game, so it is of the same glass. */
   .play-note {
     position: absolute;
     left: 50%;
     top: var(--cs-space-4);
     z-index: 1;
     padding: var(--cs-space-2) var(--cs-space-3);
-    border: 1px solid var(--cs-line);
     border-radius: var(--cs-radius-panel);
-    background: var(--cs-paper);
+    background: var(--glass);
+    box-shadow: var(--glass-rim), var(--glass-shade);
+    color: var(--glass-ink);
     transform: translateX(-50%);
   }
 

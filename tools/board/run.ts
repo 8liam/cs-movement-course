@@ -16,7 +16,7 @@ import { createServer, createServerModuleRunner } from 'vite';
 import { launch } from '../browsers/launch.ts';
 import {
   BOARD_MAP, BROWSER_ARGS, CHANNEL, GHOST_AHEAD, GITHUB, JUMP_AFTER, KZ_SITE_MAP, LONG_PLAYER, PAGE_TIMEOUT, PLAYER, POLL_TIME, RAW, REPOSITORY,
-  RUN_TIMEOUT, SHOTS_FOLDER, SITE, SITE_MAP, STEP_TIMES, VIEW,
+  RUN_TIMEOUT, SHOTS_FOLDER, SITE, SITE_MAP, STAGE_PERSON, STAGE_SITE_MAP, STEP_TIMES, VIEW,
 } from './board.config.ts';
 
 const [original, pictures = join(tmpdir(), SHOTS_FOLDER)] = process.argv.slice(2);
@@ -176,6 +176,7 @@ try {
   const card = page.locator('.finish');
   await card.locator('.finish-send', { hasText: 'Submit to the leaderboard' }).waitFor();
   const own = (await card.locator('.finish-time').textContent()) ?? '';
+  assert.match((await card.textContent()) ?? '', /first-one/);
   await page.screenshot({ path: join(shots, 'finished.png') });
   // Longer than a short message stays.
   await page.waitForTimeout(3000);
@@ -261,6 +262,27 @@ try {
   assert.ok(await lists.locator('.segment.on', { hasText: 'TP' }).isVisible());
   done('a map with checkpoints has Pro and TP, and a run with a teleport goes to TP');
 
+  const staged = await openSite(context, STAGE_SITE_MAP);
+  await staged.page.locator('.board-name', { hasText: STAGE_PERSON.login }).waitFor();
+  const askedBefore = asked.length;
+  await staged.page.locator('.play').click();
+  await staged.page.locator('.hud').waitFor();
+  const trainer = staged.page.locator('.trainer');
+  assert.ok(await trainer.isHidden());
+  await staged.page.keyboard.press('KeyG');
+  await trainer.waitFor();
+  const atStage = staged.page.locator('.toast', { hasText: `against the record of ${STAGE_PERSON.login}` }).waitFor({ state: 'attached', timeout: RUN_TIMEOUT * JUMP_AFTER.length });
+  await Promise.all([atStage, playRun(staged.page)]);
+  // The board has the time of the record. Its stages come from playing it, and it is asked for once.
+  assert.equal(asked.length, askedBefore + 1);
+  const table = staged.page.locator('.stage-table');
+  assert.deepEqual(await table.locator('tr th:first-child').allTextContents(), ['To', 'Stage 1', 'Finish', 'All']);
+  assert.equal(await table.locator('td:is(.ahead, .behind, .even)').count(), 3);
+  assert.match((await trainer.textContent()) ?? '', /Last: \d+ strafes?/);
+  await staged.page.screenshot({ path: join(shots, 'stages.png') });
+  assert.equal(await staged.page.evaluate("JSON.parse(localStorage.getItem('cs-movement-course.v1')).personal.trainer"), true);
+  done('at a stage it says how far from the record that is, and the strafe trainer counts');
+
   const lines = { empty: 'This version of the map is not on the leaderboard.', offline: 'The leaderboard does not answer.', hostile: 'The leaderboard can not be read.' } as const;
   for (const kind of ['empty', 'offline', 'hostile'] as const) {
     weather = kind;
@@ -274,7 +296,7 @@ try {
     await empty.page.close();
   }
   done('with no board, no network or a broken board there is one line, and the game plays');
-  assert.deepEqual([...errors, ...longErrors, ...kz.errors], []);
+  assert.deepEqual([...errors, ...longErrors, ...kz.errors, ...staged.errors], []);
   assert.ok((await readdir(shots)).length > 0);
   console.log(`Pictures are in ${shots}`);
 } finally {

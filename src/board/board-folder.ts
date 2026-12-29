@@ -24,8 +24,12 @@ async function read<Content>(path: string, limit: number, schema: Schema<Content
     if (isMissing(error)) return null;
     throw error;
   }
-  const raw: unknown = JSON.parse(await readFile(path, 'utf8'));
-  return schema.parse(raw);
+  try {
+    const raw: unknown = JSON.parse(await readFile(path, 'utf8'));
+    return schema.parse(raw);
+  } catch (cause) {
+    throw new Error(`${path} can not be read. Take it back from the history.`, { cause });
+  }
 }
 
 async function namesIn(folder: string): Promise<readonly string[]> {
@@ -56,7 +60,7 @@ export class BoardFolder {
     return board;
   }
 
-  /** All that can be read, and the paths of those that can not. One that is broken is no reason to stop everybody. */
+  /** All that can be read, and the hashes of those that can not. One that is broken is no reason to stop everybody. */
   async boards(): Promise<{ readonly boards: readonly Board[]; readonly broken: readonly string[] }> {
     const hashes = (await namesIn(join(this.root, BOARDS_FOLDER))).flatMap((name) => {
       const hash = name.slice(0, -FILE_EXTENSION.length);
@@ -69,7 +73,7 @@ export class BoardFolder {
         const board = await this.board(hash);
         if (board !== null) boards.push(board);
       } catch {
-        broken.push(this.boardPath(hash));
+        broken.push(hash);
       }
     }
     return { boards, broken };
@@ -105,6 +109,19 @@ export class BoardFolder {
   async runs(hash: string): Promise<readonly RunFile[]> {
     const lists = await Promise.all(LIST_IDS.map((list) => this.runsIn(hash, list)));
     return lists.flat();
+  }
+
+  /** The names that a map had when its runs came in. For a board that is lost: runs that are broken are left out. */
+  async namesOnRuns(hash: string): Promise<readonly string[]> {
+    const names = new Set<string>();
+    for (const list of LIST_IDS) {
+      const folder = join(this.root, this.listPath(hash, list));
+      for (const name of await namesIn(folder)) {
+        const run = RUN_FILE.test(name) ? await read(join(folder, name), BOARD_LIMITS.runFile, runFileSchema).catch(() => null) : null;
+        if (run !== null) names.add(run.map);
+      }
+    }
+    return [...names];
   }
 
   private async runsIn(hash: string, list: ListId): Promise<readonly RunFile[]> {
@@ -160,7 +177,8 @@ export class BoardFolder {
     return path;
   }
 
-  private boardPath(hash: string): string {
+  /** From the root of the repository. */
+  boardPath(hash: string): string {
     return `${BOARDS_FOLDER}/${this.checked(hash)}${FILE_EXTENSION}`;
   }
 

@@ -4,6 +4,7 @@ import './client.css';
 import { buildNotice } from '../components/notice/notice.component';
 import type { NoticeKind } from '../components/notice/notice.config';
 import { Game } from '../lib/game/game';
+import type { GameOptions } from '../lib/game/game';
 import { courseRooms } from '../lib/hub/course-rooms';
 import { buildMap } from '../lib/map/map';
 import { mapHash } from '../lib/map-file/map-hash';
@@ -17,6 +18,20 @@ function findBlocker(): NoticeKind | null {
   if (!matchMedia('(any-pointer: fine)').matches) return 'touch';
   if (document.createElement('canvas').getContext('webgl2') === null) return 'webgl';
   return null;
+}
+
+/** Takes the course off the page again when the game does not start, or it would cover what the page has to say. */
+function openGame(options: Omit<GameOptions, 'hashes'>): Game {
+  const { overlay, map } = options;
+  try {
+    const hashes = new Map(map.rooms.map((room) => [room.definition.id, mapHash(room)] as const));
+    const game = new Game({ ...options, hashes });
+    game.openAddress(location.hash);
+    return game;
+  } catch (error) {
+    overlay.remove();
+    throw error;
+  }
 }
 
 /**
@@ -37,11 +52,9 @@ export async function startCourse({ rooms, title, leaderboard = false, parent = 
   // The signs in the rooms are painted with this font, so it has to be there first.
   // Without it the fallback font will do.
   await document.fonts.load(SIGN_FONT).catch(() => []);
-  const hashes = new Map(map.rooms.map((room) => [room.definition.id, mapHash(room)] as const));
   const canvas = el('canvas', 'view');
   root.append(canvas);
-  const game = new Game({ canvas, overlay: root, map, hashes, title, leaderboard });
-  game.openAddress(location.hash);
+  const game = openGame({ canvas, overlay: root, map, title, leaderboard });
   return {
     openRoom: (id) => game.openRoom(id),
     dispose: () => {

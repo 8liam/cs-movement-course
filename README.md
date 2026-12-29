@@ -62,6 +62,8 @@ To update the map, press Publish again. If it plays in another way then, it is v
 
 Every run is recorded. After a best run a card tells you what place it would get, and Enter sends it to the leaderboard. Press V to watch your best run, or Esc for the menu: there you can copy it as a link, save it as a file, or race it as a ghost.
 
+On a phone the same address shows the record being played, because playing needs a mouse and a keyboard.
+
 At every stage the game says how far ahead or behind you are, against the run you race, your best one or the record. Press G for the strafe trainer: it shows how good the strafes of each jump were and says what to do better. [Playing](docs/playing.md) says what the numbers mean.
 
 To send a run you need a GitHub account: the form is filled in, and you press "Create". A workflow plays the run again before it gets a place, which proves that the keys lead to the finish, not that a person pressed them. More is in [docs/leaderboard.md](docs/leaderboard.md).

@@ -76,6 +76,8 @@
     "e2e:editor": "node tools/editor-tour/run.ts",
     "e2e:check": "node tools/check/run.ts",
     "e2e:board": "node tools/board/run.ts",
+    "e2e:viewer": "node tools/viewer/run.ts",
+    "pictures": "node tools/pictures/run.ts",
     "prepare": "npm run build"
   },
   "dependencies": {

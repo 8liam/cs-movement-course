@@ -65,7 +65,9 @@ const first: RoomDefinition = {
 const course = await startCourse({ rooms: [first], title: 'My map' });
 ```
 
-With one map the player starts in that map. With two or more there is a hub first, in the order you gave. `startCourse` gives back `openRoom(id)` and `dispose()`, or `null` on a device that can not play.
+With one map the player starts in that map. With two or more there is a hub first, in the order you gave. `startCourse` gives back `openRoom(id)` and `dispose()`, or `null` in a browser without WebGL 2.
+
+Without a mouse, as on a phone, it shows the runs of the maps instead of the game: the record of the leaderboard, or a flight around the map when there is none. That needs no option. Put `viewport-fit=cover` into the viewport of your page, and it uses the whole screen of a phone with a notch.
 
 Every map has a physics world of its own at the origin. A map is the same alone and next to others, and so is a run with the same inputs. Portals only stand in the hub. `H` or the menu leads back there.
 

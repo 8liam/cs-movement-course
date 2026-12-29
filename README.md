@@ -54,6 +54,8 @@ To see the finished site on your own computer first, type `npm run build` and th
 
 Every run is recorded. After a best run a card tells you what place it would get, and Enter sends it to the leaderboard. Press V to watch your best run, or Esc for the menu: there you can copy it as a link, save it as a file, or race it as a ghost.
 
+At every stage the game says how far ahead or behind you are, against the run you race, your best one or the record. Press G for the strafe trainer: it shows how good the strafes of each jump were and says what to do better. [Playing](docs/playing.md) says what the numbers mean.
+
 To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](https://github.com/8liam/cs-movement-maps) as a pull request, in a folder with your name on GitHub: `maps/your-name/my-map.json`, in lower case. Your map can have the same name as somebody else's. After that, runs can be sent. That needs a GitHub account: the form is filled in, and you press "Create". You can update the map later in the same way: if it plays in another way then, it is version 2, with an empty board. A workflow plays the run again before it gets a place, which proves that the keys lead to the finish, not that a person pressed them. More is in [docs/leaderboard.md](docs/leaderboard.md).
 
 ## More to read
@@ -61,6 +63,7 @@ To give your map a leaderboard, send its file to [`8liam/cs-movement-maps`](http
 | | |
 | --- | --- |
 | [Projects](docs/project.md) | The files of a project, all commands, how saving is kept safe |
+| [Playing](docs/playing.md) | Times at the stages, the strafe trainer, and what the numbers mean |
 | [The editor](docs/editor.md) | How to build with it |
 | [Map files](docs/map-format.md) | The JSON of a map, to write one by hand |
 | [The package](docs/package.md) | The game, the editor and the simulation in your own code, and maps in TypeScript |

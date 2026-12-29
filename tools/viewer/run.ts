@@ -169,7 +169,6 @@ async function watchRecord(browser: Browser, name: string, table: Table): Promis
   await phone.plays(HOLDER.login);
   assert.equal(await page.locator('.viewer-list').isVisible(), false);
   await page.waitForFunction("Number(document.querySelector('.viewer-clock').textContent) > 0.3");
-  assert.ok(await hasPicture(page));
   await phone.tap('Pause');
   const still = await phone.tick();
   await page.waitForTimeout(300);
@@ -179,6 +178,8 @@ async function watchRecord(browser: Browser, name: string, table: Table): Promis
   const at = await phone.clock();
   const tick = await phone.tick();
   assert.ok(tick > still);
+  // Always the same place, because there are moments when the player sees nothing but a wall.
+  assert.ok(await hasPicture(page));
   await phone.checkLayout('portrait');
   await phone.shot(`${name}-portrait`);
   await phone.pull(0.6, 0.1);

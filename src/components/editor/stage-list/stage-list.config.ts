@@ -11,10 +11,10 @@ export const STAGE_LIST_TEXT = {
   earlierOf: (number: number) => `Play stage ${number} earlier`,
   laterOf: (number: number) => `Play stage ${number} later`,
   order: 'Change the order',
-  fall: (number: number) => `Fall height of stage ${number}`,
+  fall: (number: number) => `Fallen below in stage ${number}`,
 } as const;
 /** The same number as in the panel of the stage. */
 export const FALL_FIELD: NumberField = {
-  type: 'number', path: 'fallsBelow', label: 'Fall height', fallback: 'as the map', note: 'Feet under this height go back to the spawn of this stage. Empty: the height of the map.',
+  type: 'number', path: 'fallsBelow', label: 'Fallen below', fallback: 'as the map', note: 'Feet under this height go back to the spawn of this stage. Empty: the height of the map.',
 };
 export const ARROWS = { earlier: '↑', later: '↓' } as const;

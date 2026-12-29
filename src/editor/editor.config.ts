@@ -42,7 +42,7 @@ export const SHELL_TEXT = {
   removeIt: 'Delete it',
   keepIt: 'Keep it',
 } as const;
-/** The id of the panel that answers "Can it be done?". */
+/** The id of the panel that says whether a map can be finished. */
 export const CHECK_PANEL = 'check';
 export const WARNINGS_PANEL = 'warnings';
 /** The id of the dialog that sends the map to GitHub. */

@@ -1,7 +1,7 @@
 export const NEW_MAP_TEXT = {
   name: 'Name',
   usual: 'My map',
-  make: 'Make it',
+  make: 'Make the map',
   modes: 'Mode',
 } as const;
 

@@ -132,7 +132,7 @@ async function row(tour: Tour): Promise<void> {
   const { page } = hands;
   await hands.pick('finish, finish zone');
   await page.getByRole('option', { name: 'Finish, block' }).click({ modifiers: ['ControlOrMeta'] });
-  await hands.type('Move by, Z', String(ROW_FINISH_BY));
+  await hands.type('Move this far, Z', String(ROW_FINISH_BY));
   await hands.leaveField();
   await hands.pick('First hop, block');
   await page.mouse.move(700, 300);
@@ -242,7 +242,7 @@ async function shapes(tour: Tour): Promise<void> {
   await hands.key('ControlOrMeta+z');
   assert.deepEqual(await selected(hands, boxSchema), block);
   await hands.key('Escape', 'Escape');
-  await hands.button('Make it a free shape').click();
+  await hands.button('Change to a free shape').click();
   const same = await selected(hands, shapeSchema);
   assert.ok(same.points.every((place) => place.every((value, axis) => value === block.min[axis] || value === block.max[axis])));
   await hands.shot('52-block-as-a-shape');

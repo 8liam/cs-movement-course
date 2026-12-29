@@ -1,5 +1,5 @@
 /**
- * "Can it be done?", first with the real search on a map for beginners, then with an engine that only pretends to
+ * "Check map", first with the real search on a map for beginners, then with an engine that only pretends to
  * search. The runs of that one are real too: a script plays the map. With it, all that the panel can say comes up
  * quickly. How well the real one searches is measured by `npm run e2e:check`.
  */
@@ -13,18 +13,18 @@ import type { Tour } from './hands.ts';
 const PLAYING = 'window.editor.workspace.playing';
 
 async function stands(hands: Hands, short: string, timeout: number = CHECK_WAIT): Promise<void> {
-  await hands.page.getByRole('button', { name: `Can it be done? ${short}`, exact: true }).waitFor({ timeout });
+  await hands.page.getByRole('button', { name: `Check map: ${short}`, exact: true }).waitFor({ timeout });
 }
 
 /** Nothing at the top lies on anything else or is cut off. */
 export async function fits(hands: Hands): Promise<void> {
   const trouble = z.array(z.string()).parse(await hands.page.evaluate(`(() => {
     const top = document.querySelector('.ed-top');
-    const nodes = [...top.children].filter((node) => node.getBoundingClientRect().width > 0);
+    const nodes = [...top.querySelectorAll('.ed-title, .ed-button')].filter((node) => node.closest('.ed-flyout-box') === null && node.getBoundingClientRect().width > 0);
     const boxes = nodes.map((node) => ({ name: node.className + ' ' + node.textContent, box: node.getBoundingClientRect() }));
     const wrong = boxes.flatMap(({ name, box }, index) => {
       const next = boxes[index + 1];
-      return box.right > innerWidth || (next !== undefined && box.right > next.box.left + 0.5) ? [name] : [];
+      return box.right > innerWidth || box.height > 32 || (next !== undefined && box.right > next.box.left + 1.5) ? [name] : [];
     });
     const title = document.querySelector('.ed-title');
     if (title.getBoundingClientRect().width < 24) wrong.push('The title is gone.');
@@ -54,7 +54,7 @@ async function forReal(tour: Tour): Promise<void> {
   const hands = await (await Hands.open(tour, `${tour.url}?edit=new-bhop`, SIZES.usual)).ready();
   const { page } = hands;
   await hands.key('b');
-  await hands.button('Check it').click();
+  await hands.button('Let the bot try').click();
   await stands(hands, 'Done by the bot', SEARCH_WAIT);
   await hands.button('Watch the bot').click();
   await page.getByText('WATCHING THE BOT').waitFor();
@@ -72,12 +72,12 @@ async function forReal(tour: Tour): Promise<void> {
 async function stopped(tour: Tour): Promise<void> {
   const hands = await (await Hands.open(tour, `${tour.url}?edit=new-bhop&checker=slow`, SIZES.usual)).ready();
   await hands.key('b');
-  await hands.button('Check it').click();
+  await hands.button('Let the bot try').click();
   await stands(hands, 'Checking');
   await hands.shot('61-checking');
   await hands.button('Stop').click();
   await stands(hands, 'Not checked');
-  await hands.button('Check it').waitFor();
+  await hands.button('Let the bot try').waitFor();
   await hands.close();
 }
 
@@ -88,7 +88,7 @@ async function byTheBot(tour: Tour): Promise<void> {
   await fits(hands);
   await hands.key('b');
   await hands.shot('60-not-checked');
-  assert.equal(await page.evaluate('document.activeElement.textContent'), 'Check it');
+  assert.equal(await page.evaluate('document.activeElement.textContent'), 'Let the bot try');
 
   await hands.key('Enter');
   await stands(hands, 'Done by the bot');
@@ -143,20 +143,20 @@ async function byTheBot(tour: Tour): Promise<void> {
   await stands(hands, 'The map changed');
   await hands.key('b');
   await hands.button('Check again').click();
-  await stands(hands, 'Not shown yet');
+  await stands(hands, 'No way found');
   await hands.shot('67-not-shown-yet');
-  await hands.button('Look at the place').click();
+  await hands.button('Go to the place').click();
   await hands.shot('68-the-place');
   const { width, height } = SIZES.usual;
   for (const place of z.array(z.array(z.number())).parse(await page.evaluate('(({ from, to }) => [from, to])(window.editor.workspace.check.view.open.stuck[0])'))) {
     const { x: across, y: down } = await hands.spot(place);
-    assert.ok(across > 252 && across < width - 272 && down > 44 && down < height - 32, `The place is at ${across}, ${down}.`);
+    assert.ok(across > 264 && across < width - 280 && down > 44 && down < height - 44, `The place is at ${across}, ${down}.`);
   }
   await page.setViewportSize(SIZES.small);
   await hands.key('b');
   await hands.shot('69-not-shown-yet-small');
   await fits(hands);
-  await hands.button('Look at the place').click();
+  await hands.button('Go to the place').click();
   await hands.shot('70-the-place-small');
   await hands.key('b');
   await hands.button('Search longer, in another way').click();
@@ -165,7 +165,7 @@ async function byTheBot(tour: Tour): Promise<void> {
   await hands.button('Maps').click();
   await hands.button('Copy Renamed').click();
   await page.locator('.ed-title', { hasText: 'Renamed copy' }).waitFor();
-  await stands(hands, 'Not shown yet');
+  await stands(hands, 'No way found');
   await hands.close();
   tour.done('looked at the place where the bot got stuck, and a copy of the map has the same answer');
 }

@@ -48,6 +48,8 @@ export class FieldRow {
     if (label instanceof HTMLLabelElement) label.htmlFor = id;
     const unit = field.type === 'number' && field.unit !== undefined ? [el('span', 'ed-unit', field.unit)] : [];
     this.root = el('div', `ed-field ed-field-${field.type}`, label, el('div', 'ed-controls', ...this.controls.map(([, { node }]) => node), ...unit), this.problem);
+    // The groups of a form begin at some of them.
+    this.root.dataset['path'] = field.path;
     const { note = null } = field;
     for (const event of ['pointerenter', 'focusin'] as const) this.root.addEventListener(event, () => handlers.onNote(note));
     for (const event of ['pointerleave', 'focusout'] as const) this.root.addEventListener(event, () => handlers.onNote(null));

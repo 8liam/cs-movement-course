@@ -1,30 +1,35 @@
-import { COMMAND_GROUPS } from '../../../lib/editor-view/tool.types';
 import type { Command } from '../../../lib/editor-view/tool.types';
 import { button, el } from '../../../utils/dom';
-import { HELP_TEXT, MOUSE_HELP } from './help.config';
-import { keysText } from './key-text';
+import { closeBeside } from '../dialog/dialog.component';
+import { helpSections } from './help-sections';
+import { HELP_TEXT } from './help.config';
+import type { HelpKeys, HelpRow, HelpSection } from './help.types';
 
-function section(title: string, rows: readonly (readonly [string, string])[]): HTMLElement {
-  return el('section', '', el('h3', '', title), el('dl', '', ...rows.flatMap(([keys, does]) => [el('dt', '', keys), el('dd', '', does)])));
+function keyCaps(keys: readonly HelpKeys[]): HTMLElement {
+  return el('dt', '', ...keys.flatMap(({ caps, text }, index) => [
+    ...(index > 0 ? [el('span', 'ed-or', HELP_TEXT.or)] : []),
+    ...caps.map((cap) => el('kbd', 'ed-key', cap)),
+    ...(text === undefined ? [] : [el('span', '', text)]),
+  ]));
 }
 
-/** All keys, made from the commands themselves, so that none is missing. */
+function section(className: string, { title, rows }: HelpSection): HTMLElement {
+  return el('section', className, el('h3', '', title), el('dl', '', ...rows.map(({ keys, does }: HelpRow) => el('div', '', keyCaps(keys), el('dd', '', does)))));
+}
+
+/** All keys, and what the mouse does. */
 export function buildHelp(commands: readonly Command[], isMac: boolean): HTMLDialogElement {
   const node = el('dialog', 'ed-dialog ed-help');
   const title = el('h2', '', HELP_TEXT.title);
   title.id = 'editor-help-title';
   node.setAttribute('aria-labelledby', title.id);
-  const groups = COMMAND_GROUPS.map((group) => {
-    const rows = commands.flatMap((command): (readonly [string, string])[] => {
-      const keys = command.group === group ? keysText(command, isMac) : null;
-      return keys === null || keys === '' ? [] : [[keys, command.does]];
-    });
-    return section(group, rows);
-  });
-  node.append(el('header', '', title, button('ed-button', HELP_TEXT.close, () => node.close())), el('div', 'ed-columns', section(HELP_TEXT.mouse, MOUSE_HELP), ...groups));
-  // A click beside it closes it as well.
-  node.addEventListener('click', ({ target }) => {
-    if (target === node) node.close();
-  });
+  const [first, ...tasks] = helpSections(commands, isMac);
+  node.append(
+    title,
+    ...(first === undefined ? [] : [section('ed-help-first', first)]),
+    el('div', 'ed-columns', ...tasks.map((task) => section('', task))),
+    el('div', 'ed-actions ed-foot', button('ed-button', HELP_TEXT.close, () => node.close())),
+  );
+  closeBeside(node);
   return node;
 }

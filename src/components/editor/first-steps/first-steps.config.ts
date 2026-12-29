@@ -3,7 +3,7 @@ export const FIRST_STEPS_TEXT = {
   skip: 'Skip',
   close: 'Close',
   done: 'done',
-  end: 'That is all it takes. Draw stages under "Zones and text", and find every key under "Keys".',
+  end: 'That is all it takes. Draw stages under "Zones and text", and find every key under "Help", at the bottom.',
 } as const;
 /** In the order most people take them. Each is ticked when it is done, whatever the order. */
 export const FIRST_STEPS = [

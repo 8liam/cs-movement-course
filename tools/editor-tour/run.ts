@@ -2,16 +2,19 @@
  * Uses the editor as a person would, with the mouse and the keyboard of a real browser: builds a small
  * course, saves it, loads the page again, plays it, goes through everything that can go wrong with files, and
  * makes three more maps from nothing, builds what has to be exact, and asks whether it can be done. In Chromium, Firefox and WebKit, or those named after `--browsers`.
+ * `--part maps` and `--part checks` do one half of it, for two computers at the same time.
  * Takes pictures on the way. The page is only read, never told what to do.
  */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { chromium, firefox, webkit } from 'playwright-core';
 import type { Browser, BrowserType } from 'playwright-core';
 import { createServer } from 'vite';
 import { z } from 'zod';
+import { BROWSERS_FLAG } from '../browsers/browsers.config.ts';
 import type { BrowserName } from '../browsers/browsers.types.ts';
 import { launch } from '../browsers/launch.ts';
 import { wantedBrowsers } from '../browsers/wanted.ts';
@@ -22,9 +25,8 @@ import { Hands, part } from './hands.ts';
 import type { Tour } from './hands.ts';
 import { precise } from './precise.ts';
 
-const args = process.argv.slice(2);
-const hasFolder = args[0] !== undefined && !args[0].startsWith('--');
-const folder = resolve(hasFolder ? (args[0] ?? '') : join(tmpdir(), SHOTS_FOLDER));
+const { values: wanted, positionals } = parseArgs({ allowPositionals: true, options: { [BROWSERS_FLAG]: { type: 'string' }, part: { type: 'string' } } });
+const folder = resolve(positionals[0] ?? join(tmpdir(), SHOTS_FOLDER));
 const startedAt = performance.now();
 const framesSchema = z.object({ gaps: z.array(z.number()), work: z.array(z.number()) });
 const TYPES = { chromium, firefox, webkit } as const satisfies Record<BrowserName, BrowserType>;
@@ -386,14 +388,26 @@ async function course(tour: Tour): Promise<void> {
   await hands.close();
 }
 
+/** Neither half needs the other one. */
+const PARTS: Readonly<Record<string, readonly ((tour: Tour) => Promise<void>)[]>> = {
+  maps: [course, files, newGraphics, fromNothing],
+  checks: [precise, check],
+};
+
+function wantedParts(): readonly string[] {
+  if (wanted.part === undefined) return Object.keys(PARTS);
+  if (!Object.hasOwn(PARTS, wanted.part)) throw new Error(`--part takes ${Object.keys(PARTS).join(' or ')}. It was "${wanted.part}".`);
+  return [wanted.part];
+}
+
+const parts = wantedParts();
+
 /** One page at a time: the game ends when another window takes the keyboard. */
 async function everything(tour: Tour): Promise<void> {
-  await course(tour);
-  await files(tour);
-  await newGraphics(tour);
-  await fromNothing(tour);
-  await precise(tour);
-  await check(tour);
+  for (const work of parts.flatMap((name) => PARTS[name] ?? [])) {
+    // oxlint-disable-next-line no-await-in-loop
+    await work(tour);
+  }
 }
 
 async function inBrowser(name: BrowserName, url: string, work: (tour: Tour) => Promise<void>): Promise<void> {
@@ -414,11 +428,11 @@ try {
   await server.listen();
   const url = server.resolvedUrls?.local[0];
   assert.ok(url, 'The server has no address.');
-  const names = wantedBrowsers(args.slice(hasFolder ? 1 : 0));
+  const names = wantedBrowsers(wanted.browsers === undefined ? [] : [`--${BROWSERS_FLAG}`, wanted.browsers]);
   await Promise.all(names.map((name) => inBrowser(name, url, everything)));
   // Alone, or the others would be in the numbers.
-  if (names.includes('chromium')) await inBrowser('chromium', url, measure);
-  say(`all of it. Pictures in ${folder}`);
+  if (names.includes('chromium') && parts.includes('checks')) await inBrowser('chromium', url, measure);
+  say(`all of ${parts.join(' and ')}. Pictures in ${folder}`);
 } finally {
   await server.close();
 }

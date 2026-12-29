@@ -31,6 +31,7 @@ export default defineConfig({
     { from: 'src/client/client.css', to: 'dist/client' },
     { from: 'src/client/viewer.css', to: 'dist/client' },
     { from: 'src/client/tokens.css', to: 'dist/client' },
+    { from: 'src/client/hud.css', to: 'dist/client' },
     { from: 'src/workshop/workshop.css', to: 'dist/workshop' },
     { from: 'src/editor/editor.css', to: 'dist/editor' },
   ],

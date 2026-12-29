@@ -146,9 +146,10 @@ try {
   const { page, errors } = await openSite(context);
   const board = page.locator('.board');
   await board.locator('.board-runs li').first().waitFor();
-  assert.deepEqual(await board.locator('.board-name').allTextContents(), ['1. first-one', '2. second_one', '3. slow-one']);
+  assert.deepEqual(await board.locator('.board-name').allTextContents(), ['first-one', 'second_one', 'slow-one']);
   assert.match((await board.textContent()) ?? '', /does not prove that a person pressed them/);
-  assert.ok(await board.getByText('128 ticks. Map by 8liam, version 1.', { exact: true }).isVisible());
+  assert.ok(await board.getByText('Version 1 of the map. 128 ticks.', { exact: true }).isVisible());
+  assert.equal(await page.locator('.start-by').textContent(), 'Bhop map by 8liam');
   assert.equal(asked.length, 1);
   assert.equal(await board.locator('.segment').count(), 0);
   await page.screenshot({ path: join(shots, 'board.png') });
@@ -164,9 +165,10 @@ try {
   await board.waitFor();
   done(`watched the first run to its finish, ${time}`);
 
-  await board.getByRole('button', { name: 'Race' }).first().click();
+  const race = board.getByRole('button', { name: 'Race' }).first();
+  await race.click();
   await page.locator('.message', { hasText: 'You race first-one' }).waitFor();
-  await board.getByRole('button', { name: 'Stop racing' }).waitFor();
+  assert.equal(await race.getAttribute('aria-pressed'), 'true');
   await page.locator('.play').click();
   await page.locator('.hud').waitFor();
   // One click is enough for the mouse and for fullscreen, also where the browser has no raw mouse.
@@ -200,10 +202,10 @@ try {
   assert.deepEqual(Object.fromEntries(address.searchParams), { template: 'run.yml', title: `Run on ${BOARD_MAP}`, map: BOARD_MAP, run: text });
   assert.equal(await form.evaluate('window.opener'), null);
   await form.close();
-  const sent = board.locator('.sent');
-  await sent.locator('b', { hasText: 'One step left' }).waitFor();
+  const sent = page.locator('.sent');
+  await sent.locator('h2', { hasText: 'One step left' }).waitFor();
   assert.equal(await sent.getByRole('link', { name: 'Open GitHub again' }).getAttribute('href'), address.href);
-  assert.match((await board.locator('.run.mine').textContent()) ?? '', /You.*not on the board yet/);
+  assert.match((await board.locator('.run.mine').textContent()) ?? '', /You.*not on the leaderboard yet/);
   await sent.getByRole('button', { name: 'Copy the run' }).click();
   await page.locator('.message', { hasText: 'in the clipboard' }).waitFor();
   assert.equal(await page.evaluate('navigator.clipboard.readText()'), text);
@@ -212,17 +214,17 @@ try {
 
   await page.clock.fastForward(POLL_TIME);
   await page.waitForTimeout(500);
-  assert.ok(await sent.locator('b', { hasText: 'One step left' }).isVisible());
+  assert.ok(await sent.locator('h2', { hasText: 'One step left' }).isVisible());
   assert.equal(await prepare.submit(boards, PLAYER, address.searchParams.get('map') ?? '', text), null);
   await page.clock.fastForward(POLL_TIME);
-  await sent.locator('b', { hasText: /You hold the record|You are \d/ }).waitFor();
-  assert.match((await board.locator('.run.mine').textContent()) ?? '', new RegExp(`^\\d\\. ${PLAYER.login}${own}`));
-  await sent.getByRole('button', { name: 'Copy link to your run' }).click();
+  await sent.locator('h2', { hasText: /You hold the record|You are \d/ }).waitFor();
+  assert.match((await board.locator('.run.mine').textContent()) ?? '', new RegExp(`^\\d${PLAYER.login}${own.replace(' s', '')}`));
+  await sent.getByRole('button', { name: 'Copy link' }).click();
   assert.equal(await page.evaluate('navigator.clipboard.readText()'), `${SITE}/#run=${text}`);
   await page.screenshot({ path: join(shots, 'on-the-board.png') });
   done('the check took what was in the address, and the menu says by itself that the run is on the board');
 
-  assert.equal(await board.getByRole('button', { name: /^Submit/ }).count(), 0);
+  assert.equal(await page.locator('.runs').getByRole('button', { name: 'Submit' }).count(), 0);
   assert.equal(await page.evaluate("JSON.parse(localStorage.getItem('cs-movement-course.v1')).person"), PLAYER.id);
   done('it knows the player there now, and offers no run again that is no faster');
 
@@ -232,7 +234,7 @@ try {
   await other.addInitScript(`if (localStorage.getItem('${long.key}') === null) localStorage.setItem('${long.key}', '${long.value}')`);
   const { page: longPage, errors: longErrors } = await openSite(other);
   const longOpening = other.waitForEvent('page');
-  await longPage.locator('.board').getByRole('button', { name: /^Submit best, / }).click();
+  await longPage.locator('.runs').getByRole('button', { name: 'Submit' }).click();
   await longOpening;
   assert.equal(new URL(forms[1] ?? '').searchParams.get('run'), null);
   await longPage.locator('.sent', { hasText: 'Paste it into the field' }).waitFor();
@@ -246,7 +248,7 @@ try {
   await lists.locator('.board-name', { hasText: 'pro-one' }).waitFor();
   assert.deepEqual(await lists.locator('.segment').allTextContents(), ['Pro', 'TP']);
   await lists.getByRole('button', { name: 'TP', exact: true }).click();
-  assert.deepEqual(await lists.locator('.board-name').allTextContents(), ['1. tp-one']);
+  assert.deepEqual(await lists.locator('.board-name').allTextContents(), ['tp-one1 teleport']);
   assert.match((await lists.textContent()) ?? '', /1 teleport.*/);
   await kz.page.screenshot({ path: join(shots, 'kz-board.png') });
   await kz.page.locator('.play').click();
@@ -258,8 +260,8 @@ try {
   const kzOpening = context.waitForEvent('page');
   await kz.page.keyboard.press('Enter');
   await (await kzOpening).close();
-  await lists.locator('.sent').waitFor();
-  assert.ok(await lists.locator('.segment.on', { hasText: 'TP' }).isVisible());
+  await kz.page.locator('.sent').waitFor();
+  assert.ok(await lists.locator('.segment[aria-pressed="true"]', { hasText: 'TP' }).isVisible());
   done('a map with checkpoints has Pro and TP, and a run with a teleport goes to TP');
 
   const staged = await openSite(context, STAGE_SITE_MAP);
@@ -278,7 +280,7 @@ try {
   const table = staged.page.locator('.stage-table');
   assert.deepEqual(await table.locator('tr th:first-child').allTextContents(), ['To', 'Stage 1', 'Finish', 'All']);
   assert.equal(await table.locator('td:is(.ahead, .behind, .even)').count(), 3);
-  assert.match((await trainer.textContent()) ?? '', /Last: \d+ strafes?/);
+  assert.match((await trainer.textContent()) ?? '', /\d+% sync/);
   await staged.page.screenshot({ path: join(shots, 'stages.png') });
   assert.equal(await staged.page.evaluate("JSON.parse(localStorage.getItem('cs-movement-course.v1')).personal.trainer"), true);
   done('at a stage it says how far from the record that is, and the strafe trainer counts');

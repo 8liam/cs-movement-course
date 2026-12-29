@@ -4,8 +4,6 @@ export const SPEED_NOISE = 1e-4;
 export const BUMP = 0.05;
 /** A slow hand does not turn in every tick. A turn goes on for so long after its last one, in seconds. */
 export const TURN_MEMORY = 0.05;
-/** Bars that fit on the screen. The strafes before those are still counted. */
-export const SHOWN_STRAFES = 12;
 
 /** Jumps shorter than this get no hint, in seconds. A jump on level ground takes about 0.75. */
 export const HINT_AIR_TIME = 0.3;

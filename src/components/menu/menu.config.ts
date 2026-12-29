@@ -1,30 +1,17 @@
+import type { Mode } from '../../lib/room/room.types';
+
 export const MENU_TEXT = {
   play: 'Play',
   resume: 'Resume',
-  hub: 'Hub',
-  settings: 'Settings',
+  hub: 'Back to the hub',
+  settings: 'Settings and keys',
   close: 'Close',
-  controls: 'Controls',
+  by: (author: string) => ` by ${author}`,
   lockBusy: 'The browser is still letting go of the mouse. Click again in a second.',
   lockRefused: 'This page cannot take the mouse here. Open it in a browser tab of its own.',
 } as const;
 
 export const DRAWER_ID = 'menu-settings';
 
-type Control = readonly [keys: string, does: string];
-
-/** Only where there is one. */
-export const HUB_CONTROL: Control = ['H', 'back to the hub'];
-
-export const CONTROLS: readonly Control[] = [
-  ['WASD', 'move'],
-  ['Space, wheel', 'jump'],
-  ['Ctrl, Cmd, C', 'duck'],
-  ['Shift', 'walk'],
-  ['R', 'restart'],
-  ['1', 'checkpoint, in KZ'],
-  ['2', 'teleport to it'],
-  ['V', 'watch the best run'],
-  ['G', 'strafe trainer'],
-  ['Esc', 'this menu'],
-];
+/** What a player reads under the title. */
+export const KINDS = { bhop: 'Bhop map', surf: 'Surf map', kz: 'KZ map', none: 'Map' } as const satisfies Record<Mode | 'none', string>;

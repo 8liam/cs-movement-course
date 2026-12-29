@@ -1,13 +1,12 @@
 import type { Board, BoardEntry } from '../../board/board-file';
 import type { RunKind } from '../../lib/game/run-shelf.config';
-import type { KeptRun, Runs } from '../../lib/game/run-shelf';
+import type { KeptRun } from '../../lib/game/run-shelf';
 
 export interface BoardPanelHandlers {
   readonly onList: (list: RunKind) => void;
   readonly onWatch: (list: RunKind, entry: BoardEntry) => void;
   /** Race this run, or stop when it is the one that is raced. */
   readonly onRace: (list: RunKind, entry: BoardEntry) => void;
-  readonly onSubmit: (run: KeptRun) => void;
   /** The run as text into the clipboard, for a form that did not get it. */
   readonly onCopy: (run: KeptRun) => void;
   readonly onCopyLink: (run: KeptRun) => void;
@@ -41,8 +40,6 @@ export type BoardPanelState =
       readonly list: RunKind;
       /** The run that is raced, if it is one of this board. */
       readonly rival: { readonly list: RunKind; readonly person: number } | null;
-      /** The runs of the player that could be sent. */
-      readonly own: Runs;
       /** The last run that was sent to the open list. */
       readonly sent: SentRun | null;
       /** The number of the player on GitHub, when it is known. */

@@ -13,8 +13,8 @@ import { createNodeChecker } from './node-checker';
 import type { OpenThread } from './threads/threads.types';
 
 const REQUEST = { seed: 1, patience: 30, measures: false, threads: 4 } as const satisfies Omit<CheckRequest, 'map'>;
-/** A wall as high as the world. */
-const CLOSED = mapWith({ parts: [{ id: 'wall', type: 'block', min: [-256, 0, -100], max: [256, 900, -90] }] });
+/** A wall as high as the world, and too wide to strafe around from the side of the floor. The bot does that otherwise. */
+const CLOSED = mapWith({ parts: [{ id: 'wall', type: 'block', min: [-4000, -900, -100], max: [4000, 900, -90] }] });
 
 let bundle: CheckBundle;
 beforeAll(async () => {

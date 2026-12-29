@@ -90,5 +90,26 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium firefox webkit
       - run: npm run browsers
-      - run: npm run e2e:editor
       - run: npm run e2e:board
+
+  # One browser on each machine. They draw with the processor here, and three at once leave no time for the bot.
+  editor:
+    name: Editor in ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      # Firefox has no WebGL on Linux without a screen.
+      - run: xvfb-run --auto-servernum npm run e2e:editor -- --browsers ${{ matrix.browser }}

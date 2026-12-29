@@ -10,7 +10,7 @@ export const BUNDLE_NAME = 'courseBrowserChecks';
 /** A check that takes longer has hung. */
 export const CHECK_TIMEOUT = 60_000;
 export const LAUNCH_TIMEOUT = 30_000;
-/** On a Linux without a graphics card, Firefox has no WebGL unless it is told to draw with the processor. */
+/** On a Linux without a graphics card, Firefox has no WebGL unless it is told to draw with the processor. It needs a screen as well, and `xvfb-run` pretends one. */
 export const FIREFOX_PREFERENCES = { 'webgl.force-enabled': true };
 
 /** A folder of the Playwright cache, like firefox-1586. */

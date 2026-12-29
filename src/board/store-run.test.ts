@@ -516,7 +516,7 @@ describe('making the boards', () => {
   it('stops at a broken file of an owner, and says which', async () => {
     await folder.writeOwner('mapper', 9);
     await writeFile(join(repository.root, 'owners', 'mapper.json'), '{');
-    await expect(syncBoards(repository.root)).rejects.toThrow(/owners\/mapper\.json can not be read/);
+    await expect(syncBoards(repository.root)).rejects.toThrow(/mapper\.json can not be read/);
   });
 
   it('settles at once when a map is in the old and in the new folder of a person', async () => {

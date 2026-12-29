@@ -62,7 +62,7 @@ In a build there is one script with the game and one small file for each map. Th
 
 ## The leaderboard
 
-`leaderboard` in `course.config.ts` is a repository on GitHub, written as `'owner/repository'`. It is `'8liam/cs-movement-maps'` when left out, and `false` turns it off. Anything else is an error that stops a build. A site asks `raw.githubusercontent.com` for the board of a map when it is opened, and so does `/?play` while you work on it. [leaderboard.md](leaderboard.md) has the rest.
+`leaderboard` in `course.config.ts` is a repository on GitHub, written as `'owner/repository'`. It is `'8liam/cs-movement-maps'` when left out, and `false` turns it off, together with the button "Publish" in the editor. Anything else is an error that stops a build. A site asks `raw.githubusercontent.com` for the board of a map when it is opened, and so does `/?play` while you work on it. [leaderboard.md](leaderboard.md) has the rest.
 
 ## Saving
 

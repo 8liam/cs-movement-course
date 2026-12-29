@@ -44,5 +44,8 @@ export const SHELL_TEXT = {
 } as const;
 /** The id of the panel that answers "Can it be done?". */
 export const CHECK_PANEL = 'check';
+export const WARNINGS_PANEL = 'warnings';
+/** The id of the dialog that sends the map to GitHub. */
+export const PUBLISH_PANEL = 'publish';
 /** Milliseconds between looking whether a map without a file in it is there again. */
 export const LOOK_AGAIN = 3000;

@@ -97,7 +97,9 @@ Every push puts the new version online. To see the finished site on your own com
 
 ## Leaderboard
 
-Your site shows the best runs of each map that is in [cs-movement-maps](https://github.com/8liam/cs-movement-maps). Send the file of your map there as a pull request, in a folder with your name on GitHub in lower case (\`maps/your-name/my-map.json\`), and it gets a board. To update the map, send the changed file in the same way. When it plays in another way, it is a new version with an empty board, and the runs on the old one no longer count. Players need a GitHub account to send a run.
+Press "Publish" in the editor to send your map to [cs-movement-maps](https://github.com/8liam/cs-movement-maps). Everybody can play it there, and it gets a board that your site shows too. You need a GitHub account.
+
+To update the map, press "Publish" again. When it plays in another way, it is a new version with an empty board, and the runs on the old one no longer count. Players need a GitHub account to send a run.
 
 ## Update
 

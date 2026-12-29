@@ -344,8 +344,8 @@ export class Game {
     }, { signal });
     // Another tab may have set a best score in the meantime.
     window.addEventListener('storage', () => {
-      const { person, pro, tp, best, bestWithTeleports } = loadSaved();
-      Object.assign(this.saved, { person, pro, tp, best, bestWithTeleports });
+      const { person, login, pro, tp, best, bestWithTeleports } = loadSaved();
+      Object.assign(this.saved, { person, login, pro, tp, best, bestWithTeleports });
     }, { signal });
     // A link to a run, pasted into the address of a course that is open already.
     window.addEventListener('hashchange', () => {

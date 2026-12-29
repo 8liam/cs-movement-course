@@ -1,7 +1,7 @@
 /**
  * Uses the editor as a person would, with the mouse and the keyboard of a real browser: builds a small
  * course, saves it, loads the page again, plays it, goes through everything that can go wrong with files, and
- * makes three more maps from nothing, builds what has to be exact, and asks whether it can be done. In Chromium, Firefox and WebKit, or those named after `--browsers`.
+ * makes three more maps from nothing, builds what has to be exact, asks whether it can be done, and publishes maps. In Chromium, Firefox and WebKit, or those named after `--browsers`.
  * `--part maps` and `--part checks` do one half of it, for two computers at the same time.
  * Takes pictures on the way. The page is only read, never told what to do.
  */
@@ -24,6 +24,7 @@ import { fromNothing } from './from-nothing.ts';
 import { Hands, part } from './hands.ts';
 import type { Tour } from './hands.ts';
 import { precise } from './precise.ts';
+import { publish } from './publish.ts';
 
 const { values: wanted, positionals } = parseArgs({ allowPositionals: true, options: { [BROWSERS_FLAG]: { type: 'string' }, part: { type: 'string' } } });
 const folder = resolve(positionals[0] ?? join(tmpdir(), SHOTS_FOLDER));
@@ -391,7 +392,7 @@ async function course(tour: Tour): Promise<void> {
 /** Neither half needs the other one. */
 const PARTS: Readonly<Record<string, readonly ((tour: Tour) => Promise<void>)[]>> = {
   maps: [course, files, newGraphics, fromNothing],
-  checks: [precise, check],
+  checks: [precise, check, publish],
 };
 
 function wantedParts(): readonly string[] {

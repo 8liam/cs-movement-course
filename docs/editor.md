@@ -58,6 +58,18 @@ The button at the top says what is odd about the map, such as a spawn inside a b
 - **Not shown yet:** the map shows how far the bot got, and "Look at the place" takes you there. A person may still do it. "Search longer" tries other ways.
 - **How hard is it?** The bot plays the map many times with the mistakes of a person. Easy, medium or hard is a hint, and on hard maps it is often wrong. If you finished the map yourself, it measures along your run.
 
+## Publish it
+
+"Publish" at the top, or **U**, takes the map to [cs-movement-maps](https://github.com/8liam/cs-movement-maps), where it gets a page and a leaderboard. You need a GitHub account.
+
+1. Look at the list in the dialog. A map without a start or a finish can not be sent. Everything else there is advice, and a button takes you to it.
+2. Type your name on GitHub. The browser remembers it. The name of the file is the one it has here, and you can change it.
+3. Press "Publish on GitHub", and do there what the dialog says. The map is in your clipboard too, for when a field on GitHub is empty.
+
+Open the dialog again to see how the map stands: not published, published as a version, or changed since. It learns of a merge about five minutes later. A map that is there gets the button "Update on GitHub". If it plays in another way than before, it becomes a new version with an empty board. A new title or colour keeps the board.
+
+While your pull request is open, publishing again makes a second one. To change the map in the first, edit the file in that pull request.
+
 ## Maps and files
 
 Every change is saved by itself into `maps/`, and Ctrl Z undoes it. Under "Maps" you make, copy, rename and delete maps. A deleted one goes to `maps/.trash/`. When you change a file in another program, the editor takes the new version, or asks when you have work of your own that is not saved.

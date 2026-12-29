@@ -54,6 +54,7 @@ export interface WorkspaceOptions {
   readonly extensions: EditorExtensions;
   readonly around: CheckSurroundings;
   readonly runs: EditorRuns;
+  readonly repository: string | null;
 }
 
 /** Everything around one open map: the picture, the panels, the keys, saving and playing. */
@@ -81,7 +82,7 @@ export class Workspace {
   private playtest: Playtest | RunWatch | null = null;
   private isAsking = false;
 
-  constructor({ root, store, maps, drafts, file, map, draft, extensions, around, runs }: WorkspaceOptions) {
+  constructor({ root, store, maps, drafts, file, map, draft, extensions, around, runs, repository }: WorkspaceOptions) {
     this.root = root;
     const editor = new MapEditor(map);
     this.editor = editor;
@@ -111,6 +112,7 @@ export class Workspace {
       save: () => this.keeper.save(),
       play: (from) => this.play(from),
       check: this.check,
+      repository,
       watch: (run, by) => this.watch(run, by),
       openPanel: (id) => this.panels.get(id)?.open?.(),
       showHelp: () => this.help.showModal(),
@@ -121,6 +123,7 @@ export class Workspace {
       id: file.id,
       tools: this.viewport.tools,
       run: this.bench.run,
+      canPublish: repository !== null,
       onTool: (id) => this.viewport.tools.use(id),
       onSaveState: () => void this.settleSaving(),
     });

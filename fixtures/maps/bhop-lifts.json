@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "title": "Lifts",
+  "mode": "bhop",
+  "movement": "bhop",
+  "killY": -600,
+  "spawn": { "at": [0, 0, -96], "yaw": 0 },
+  "fallsBelow": -300,
+  "parts": [
+    { "id": "wall-back", "type": "block", "name": "Back wall", "min": [-256, -1000, -2508], "max": [256, 960, -2492], "surface": "wall" },
+    { "id": "wall-left", "type": "block", "name": "Left wall", "min": [-256, -1000, -2492], "max": [-240, 960, 0], "surface": "wall" },
+    { "id": "wall-right", "type": "block", "name": "Right wall", "min": [240, -1000, -2492], "max": [256, 960, 0], "surface": "wall" },
+    { "id": "wall-front", "type": "block", "name": "Front wall", "min": [-240, -1000, -16], "max": [240, 960, 0], "surface": "wall" },
+    { "id": "start-pad", "type": "block", "name": "Start pad", "min": [-240, -1000, -384], "max": [240, 0, -16], "surface": "start" },
+    { "id": "booster", "type": "booster", "name": "Up to the first ledge", "pitch": 60, "min": [-96, 0, -352], "max": [96, 16, -256], "speed": 700 },
+    { "id": "ledge-1", "type": "block", "name": "First ledge", "min": [-240, -1000, -1040], "max": [240, 160, -688] },
+    { "id": "ferry", "type": "platform", "name": "Ferry", "min": [-64, 144, -1184], "max": [64, 160, -1056], "travel": [0, 0, -416], "seconds": 2.5, "wait": 1 },
+    { "id": "ledge-2", "type": "block", "name": "Second ledge", "min": [-240, -1000, -2000], "max": [240, 160, -1616] },
+    { "id": "lift", "type": "platform", "name": "Lift", "min": [-64, 144, -2144], "max": [64, 160, -2016], "travel": [0, 320, 0], "seconds": 2.5, "wait": 1, "offset": 2 },
+    { "id": "ledge-3", "type": "block", "name": "Top", "min": [-240, -1000, -2492], "max": [240, 480, -2160], "surface": "goal" }
+  ],
+  "zones": [
+    { "id": "start", "type": "start", "min": [-240, 0, -224], "max": [240, 128, -16] },
+    { "id": "stage-2", "type": "stage", "name": "Lift", "min": [-240, 160, -1760], "max": [240, 288, -1616], "spawn": { "at": [0, 160, -1688], "yaw": 0 }, "fallsBelow": 0 },
+    { "id": "finish", "type": "finish", "min": [-240, 480, -2492], "max": [240, 608, -2300] }
+  ],
+  "signs": [
+    { "id": "sign-booster", "text": "Run into the arrows", "at": [0, 0, -190], "yaw": 0, "on": "floor", "size": 20 },
+    { "id": "sign-ferry", "text": "Wait for the platform", "at": [0, 160, -900], "yaw": 0, "on": "floor", "size": 20 }
+  ]
+}

@@ -32,6 +32,7 @@ export const CHECK_TEXT = {
   gaveUpToo: (seconds: number) => `The bot found no way of its own in ${seconds === 1 ? '1 second' : `${seconds} seconds`}.`,
   stuck: (stage: string) => `It got stuck here: ${stage}.`,
   notJoined: 'It can do each stage by itself, but it found no run that does them all in one go.',
+  platforms: 'The bot is weak with moving platforms, where the moment counts. A player may well do it.',
   stuckInMap: 'The picture shows how far it got.',
   look: 'Look at the place',
   lookOf: (stage: string) => `Look at the place in ${stage}`,
@@ -59,6 +60,7 @@ export const CHECK_TEXT = {
   measured: (worked: number, tries: number) => `The bot got through in ${worked} of ${tries} tries with the mistakes of a person.`,
   notMeasured: 'This stage could not be measured.',
   rough: 'This is about the easiest way the bot found, and that can be a skip. It is a rough guide that no person has confirmed.',
+  platformsNotMeasured: 'The bot can not say how hard a map with moving platforms is.',
   measureAgain: 'Measure again',
 
   wholeMap: 'The whole map',

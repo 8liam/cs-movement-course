@@ -51,7 +51,7 @@ export interface StageMeasure {
 }
 
 export type CheckAnswer =
-  /** `measures` is empty unless it was asked for. */
+  /** `measures` is empty unless it was asked for, and always for a map with moving platforms. */
   | { readonly kind: 'proven'; readonly hash: string; readonly proof: Proof; readonly measures: readonly StageMeasure[] }
   /** Not found is not impossible. */
   | { readonly kind: 'open'; readonly hash: string; readonly stuck: readonly Stuck[]; readonly seconds: number }

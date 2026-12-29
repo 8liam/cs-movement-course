@@ -33,6 +33,7 @@ export const CHANGE = {
   tuck: { by: 0.05, least: 0.03 },
   reach: { by: 0.04, least: 0.02 },
   pitch: 6,
+  wait: { by: 0.3, least: 0.05 },
   lean: 5,
   /** How often a straight run turns into a bend, or the other way round. */
   otherRun: 0.05,

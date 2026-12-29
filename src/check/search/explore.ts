@@ -5,6 +5,7 @@ import { Reach } from '../moves/reach';
 import type { Random } from '../moves/random';
 import { tidy } from '../moves/tidy';
 import { vary } from '../moves/vary';
+import { phaseOf } from '../surfaces/lifts';
 import type { Surface, Surfaces } from '../surfaces/surfaces.types';
 import { EXPLORE, LAND, STAND } from './explore.config';
 import type { CostOf, Edge, Ground, Lesson, Lessons, Node, Stop } from './explore.types';
@@ -21,12 +22,12 @@ export interface Miss {
   readonly missedBy: number;
 }
 
-function binOf(moment: Moment): string {
-  const { side, height, heading, speed } = EXPLORE.bin;
+function binOf(moment: Moment, { all }: Surfaces): string {
+  const { side, height, heading, speed, phases } = EXPLORE.bin;
   const { origin, velocity } = moment.body;
   const fast = speedOf(moment);
   const way = fast < speed ? 0 : Math.atan2(velocity.z, velocity.x) / heading;
-  return [origin.x / side, origin.y / height, origin.z / side, way, fast / speed].map(Math.round).join();
+  return [...[origin.x / side, origin.y / height, origin.z / side, way, fast / speed].map(Math.round), ...phaseOf(all, moment.body.time, phases)].join();
 }
 
 /**
@@ -250,7 +251,7 @@ export class Explorer {
       node = { place: stop.place, bins: new Map(), stops: [], edges: new Map(), found: 0, seen: 0 };
       this.nodes.set(key, node);
     }
-    const bin = binOf(stop.moment);
+    const bin = binOf(stop.moment, this.surfaces);
     const rival = node.bins.get(bin);
     if (rival !== undefined && rival.cost <= stop.cost) return;
     node.bins.set(bin, stop);
@@ -259,7 +260,7 @@ export class Explorer {
     else {
       const index = this.random.whole(0, node.stops.length - 1);
       const old = node.stops[index];
-      if (old !== undefined) node.bins.delete(binOf(old.moment));
+      if (old !== undefined) node.bins.delete(binOf(old.moment, this.surfaces));
       node.stops[index] = stop;
     }
     node.found++;
@@ -304,6 +305,7 @@ export class Explorer {
     const probes = [...node.stops.slice(first), ...Array.from({ length: EXPLORE.probes }, () => this.random.pick(node.stops))].slice(-EXPLORE.probes);
     for (const to of this.surfaces.all) {
       if (to.kind === 'goal' && to.stage !== this.stage) continue;
+      if (to.kind === 'booster' && to === node.place.surface) continue;
       if (this.taught !== null && !this.taught.has(lessonKey(node.place.key, to))) continue;
       // A run went this way, so there is hope even where it does not look like it.
       const least = this.taught === null ? 0 : EXPLORE.careful.hope;

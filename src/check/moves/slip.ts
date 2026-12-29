@@ -31,6 +31,7 @@ export function slip(move: ProMove, random: Random, size: number): ProMove {
       turnSeconds: Math.max(SHORTEST_SWEEP, move.turnSeconds + late()),
     };
   }
+  if (move.kind === 'wait') return { ...move, seconds: Math.max(0, move.seconds + late()) };
   const { runTo, lean, prestrafe, tuck, reach, strafes, land } = move;
   return {
     ...move,

@@ -104,6 +104,8 @@ export function vary(move: ProMove, random: Random, size: number): ProMove {
       return changer.swim(move);
     case 'flight':
       return changer.flight(move);
+    case 'wait':
+      return { ...move, seconds: changer.near(move.seconds, CHANGE.wait.by, CHANGE.wait.least) };
   }
   return move satisfies never;
 }

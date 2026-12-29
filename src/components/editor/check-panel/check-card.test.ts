@@ -115,6 +115,15 @@ it('says how hard each stage is and what was measured, and makes nothing up', ()
   expect(lines).toEqual([CHECK_TEXT.rough]);
 });
 
+it('says what the bot can not judge about moving platforms', () => {
+  const map: MapFile = { ...MAP, parts: [...MAP.parts, { id: 'lift', type: 'platform', min: [0, 0, 0], max: [64, 16, 64], travel: [0, 64, 0], seconds: 1 }] };
+  expect(textOf(cardOf({ map, open: OPEN }))).toContain(CHECK_TEXT.platforms);
+  expect(textOf(cardOf({ open: OPEN }))).not.toContain(CHECK_TEXT.platforms);
+  const done = cardOf({ map, bot: BOT });
+  expect(actionsOf(done)).toEqual(['watch-bot']);
+  expect(textOf(done)).toContain(CHECK_TEXT.platformsNotMeasured);
+});
+
 it('passes on why there is nothing to check, and what went wrong', () => {
   const card = cardOf({ refused: 'There is no finish.' });
   expect(card.short).toBe('Nothing to check');

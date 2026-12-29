@@ -31,7 +31,7 @@ export interface Prestrafe {
 }
 
 /** What catches the player at the end of a flight. */
-export type Catch = 'ground' | 'ladder' | 'slide' | 'water';
+export type Catch = 'ground' | 'ladder' | 'slide' | 'water' | 'boost';
 
 /** A jump, or a fall when it starts in the air. */
 export interface Flight {
@@ -109,4 +109,10 @@ export interface Swim {
   readonly riseFrom?: number;
 }
 
-export type ProMove = Flight | Climb | Slide | Swim;
+/** Stands still, for a platform to come or to get somewhere. */
+export interface Wait {
+  readonly kind: 'wait';
+  readonly seconds: number;
+}
+
+export type ProMove = Flight | Climb | Slide | Swim | Wait;

@@ -18,7 +18,7 @@ import {
   TILT,
   TURNED_BY_GAME,
 } from './pro-bot.config';
-import type { Climb, Flight, LinePoint, Prestrafe, ProMove, Slide, Swim } from './pro-bot.types';
+import type { Climb, Flight, LinePoint, Prestrafe, ProMove, Slide, Swim, Wait } from './pro-bot.types';
 import type { RiddenSlope } from './slope-line';
 import { RADIANS_TO_DEGREES, distanceTo, turnBetween, yawOf, yawTo } from './steering';
 import type { Spot } from './steering';
@@ -64,6 +64,7 @@ export class ProBot {
   private leg = 0;
   /** Seconds into a prestrafe. */
   private ran = 0;
+  private waited = 0;
 
   constructor(move: ProMove | null, slopes: readonly RiddenSlope[], hand: Hand) {
     this.move = move;
@@ -115,6 +116,9 @@ export class ProBot {
         return;
       case 'swim':
         this.swim(move, pilot, dt);
+        return;
+      case 'wait':
+        this.wait(pilot, dt);
     }
   }
 
@@ -144,6 +148,7 @@ export class ProBot {
     this.untilCorrection = 0;
     this.leg = 0;
     this.ran = 0;
+    this.waited = 0;
     this.strafe = -1;
     this.strafeLeft = 0;
     this.sinceTakeoff = 0;
@@ -165,6 +170,7 @@ export class ProBot {
     const { move } = this;
     if (!this.hasBegun || move === null) return false;
     if (move.kind === 'climb') return !player.onLadder;
+    if (move.kind === 'wait') return this.hasWaited(move);
     if (move.kind === 'slide') return (this.slopes[move.slope]?.line.locate(position.x, position.y, position.z).at ?? 1) >= (move.leave ?? 1);
     if (move.kind === 'swim') {
       const isOut = this.isAway && player.onGround && player.waterLevel < WATER_LEVEL.Waist;
@@ -177,6 +183,17 @@ export class ProBot {
     if (move.into === 'water') return player.waterLevel >= WATER_LEVEL.Waist;
     if (move.into === 'slide') return player.surfing && this.sinceTakeoff > SLOPE_CLEARANCE;
     return player.onGround;
+  }
+
+  private hasWaited({ seconds }: Wait): boolean {
+    return this.waited >= seconds;
+  }
+
+  private wait({ keys }: Pilot, dt: number): void {
+    keys.jump = false;
+    keys.left = false;
+    keys.right = false;
+    this.waited += dt;
   }
 
   private fly(move: Flight, pilot: Pilot, dt: number): void {

@@ -3,6 +3,7 @@ import type { Point } from '../../lib/geometry/geometry.types';
 import { clamp } from '../../utils/clamp';
 import { feetOf, speedOf } from '../search/simulator';
 import type { Moment } from '../search/simulator';
+import { spotsAlong } from '../surfaces/lifts';
 import { feetOnSlope } from '../surfaces/surfaces';
 import type { Surface, Surfaces } from '../surfaces/surfaces.types';
 import { JUMP_SPEED, REACH, RUNNER, TUCK_GAIN } from './moves.config';
@@ -38,7 +39,7 @@ export class Reach {
     const highest = topOf(Math.max(0, upward));
     const speed = Math.max(RUNNER, speedOf(moment));
     // Whoever stands or swims can go to the best place for it first.
-    const ways = from !== null && (isSwimming || (body.onGround && from.kind === 'floor')) ? this.waysBetween(from, to) : this.waysFrom(feetOf(moment), to);
+    const ways = from !== null && (isSwimming || (body.onGround && (from.kind === 'floor' || from.kind === 'platform'))) ? this.waysBetween(from, to) : this.waysFrom(feetOf(moment), to);
     let most = 0;
     for (const [way, rise] of ways) {
       if (rise > highest) continue;
@@ -91,6 +92,7 @@ export class Reach {
 
 function outlineOf(surface: Surface, { slopes }: Surfaces): Point[] {
   if (surface.kind === 'floor' || surface.kind === 'ladder') return surface.spots.length === 0 ? [surface.middle] : [...surface.spots];
+  if (surface.kind === 'platform') return [...spotsAlong(surface)];
   if (surface.kind === 'slope') {
     const slope = slopes[surface.ways[0]];
     return slope === undefined ? [] : surface.spots.map(({ at, width }) => feetOnSlope(slope, at, width));
@@ -102,5 +104,5 @@ function outlineOf(surface: Surface, { slopes }: Surfaces): Point[] {
 /** Hands reach a ladder from under it, a zone is touched by any part of the hull, and water can be fallen into from the side. */
 function undersideOf(surface: Surface): number {
   if (surface.kind === 'water') return surface.max[1] - surface.min[1];
-  return surface.kind === 'ladder' || surface.kind === 'goal' ? HULL_STAND_HEIGHT : 0;
+  return surface.kind === 'ladder' || surface.kind === 'goal' || surface.kind === 'booster' ? HULL_STAND_HEIGHT : 0;
 }

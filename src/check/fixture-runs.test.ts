@@ -11,6 +11,7 @@ import { decodeReplay } from '../lib/replay/replay-codec';
 const PLAYED: Readonly<Record<string, readonly [ticks: number, checksum: string]>> = {
   bhop: [1529, 'a6aa5845'],
   'bhop-beams': [4334, 'a7242f33'],
+  'bhop-lifts': [3001, '51ca0074'],
   'bhop-shards': [5193, '633a0f13'],
   kz: [2234, '2fe629f9'],
   'kz-hard': [2767, '7c3167a3'],

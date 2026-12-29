@@ -24,11 +24,12 @@ const move: z.ZodMiniType<ProMove> = z.discriminatedUnion('kind', [
     reach: maybe(number),
     glide: maybe(z.boolean()),
     pitch: maybe(number),
-    into: z.enum(['ground', 'ladder', 'slide', 'water']),
+    into: z.enum(['ground', 'ladder', 'slide', 'water', 'boost']),
   }),
   z.strictObject({ kind: z.literal('climb'), yaw: number, pitch: number, side, turnSeconds: number, jumpAt: maybe(number) }),
   z.strictObject({ kind: z.literal('slide'), slope: z.int(), line: z.array(z.strictObject({ at: number, width: number })), leave: maybe(number) }),
   z.strictObject({ kind: z.literal('swim'), through: z.array(point), turnSeconds: number, riseFrom: maybe(z.int()) }),
+  z.strictObject({ kind: z.literal('wait'), seconds: number }),
 ]);
 
 const surface = z.nullable(z.int());

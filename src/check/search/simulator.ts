@@ -109,7 +109,9 @@ export class Simulator {
   /** Plays a move until it is over, or stands still for all of the time when there is none. `record` gets every tick. */
   play(from: Moment, move: ProMove | null, limits: Limits, nudge?: Nudge, record?: Tick[]): Outcome {
     const { driver, pilot, dt } = this;
-    const { player, run } = driver.sandbox;
+    const { sandbox } = driver;
+    const { player, run } = sandbox;
+    const isForBooster = move?.kind === 'flight' && move.into === 'boost';
     this.recall(from);
     if (nudge !== undefined) {
       player.origin.x += nudge.x;
@@ -137,7 +139,7 @@ export class Simulator {
       if (this.hasReset || run.ticks < ticks) return { kind: 'failed', ticks: tick };
       fingers = rest(player, fingers, dt);
       const isAtGate = run.stage > stage && this.room.stages[stage]?.isWarp === true;
-      if (run.phase === 'finished' || isAtGate || (move === null ? tick === most : bot.isOver(pilot))) return { kind: 'ended', moment: this.save(bot, fingers), ticks: tick };
+      if (run.phase === 'finished' || isAtGate || (move === null ? tick === most : isForBooster ? sandbox.isBoosted : bot.isOver(pilot))) return { kind: 'ended', moment: this.save(bot, fingers), ticks: tick };
       if (player.origin.y < limits.lowest && player.velocity.y < 0) {
         const { x, y, z } = player.origin;
         return { kind: 'failed', at: { x, y, z }, ticks: tick };
@@ -158,11 +160,12 @@ export class Simulator {
    * reach: this forgets it and plays the tick again that touched it.
    */
   private recall({ body, before, view, run }: Moment): void {
-    const { player, run: clock } = this.driver.sandbox;
+    const { sandbox } = this.driver;
+    const { player, run: clock } = sandbox;
     player.respawn();
     if (body.surfing) {
       copyBody(player, before);
-      player.tick(this.dt);
+      sandbox.tickBody(this.dt);
     }
     copyBody(player, body);
     this.pilot.recall(view);

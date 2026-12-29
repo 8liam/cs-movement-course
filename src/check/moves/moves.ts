@@ -2,12 +2,13 @@ import { HULL_HALF_WIDTH, WATER_LEVEL } from '@unsurf/cs-movement';
 import type { Point } from '../../lib/geometry/geometry.types';
 import type { Prestrafe as PrestrafeRule } from '../../lib/room/room.types';
 import { clamp } from '../../utils/clamp';
-import type { Catch, Climb, Flight, ProMove, Slide, Swim } from '../hand/pro-bot.types';
+import type { Catch, Climb, Flight, ProMove, Slide, Swim, Wait } from '../hand/pro-bot.types';
 import { DEGREES_TO_RADIANS, yawOf } from '../hand/steering';
 import type { Spot } from '../hand/steering';
 import { feetOf, speedOf } from '../search/simulator';
 import type { Moment } from '../search/simulator';
 import { isOver } from '../surfaces/flat';
+import { floorAt } from '../surfaces/lifts';
 import { feetOnSlope } from '../surfaces/surfaces';
 import type { Floor, Surface, Surfaces } from '../surfaces/surfaces.types';
 import { JUMP_SPEED, TRIES, TURNS_ARE_FASTER } from './moves.config';
@@ -15,7 +16,10 @@ import { proposeLean, proposeLine, proposePrestrafe, proposeSpin, proposeStrafes
 import type { Random } from './random';
 import { airTime, flatDistance } from './reach';
 
-const CATCHES = { floor: 'ground', goal: 'ground', slope: 'slide', ladder: 'ladder', water: 'water' } as const satisfies Record<Surface['kind'], Catch>;
+const CATCHES = { floor: 'ground', goal: 'ground', slope: 'slide', ladder: 'ladder', water: 'water', booster: 'boost', platform: 'ground' } as const satisfies Record<Surface['kind'], Catch>;
+
+/** What there is of a floor for whoever is on it. */
+type Standing = Pick<Floor, 'tiles' | 'spots' | 'middle'>;
 
 /** Thinks of moves that might lead from a moment to a surface. It knows the kinds of surfaces and nothing about the map. */
 export class Moves {
@@ -23,12 +27,14 @@ export class Moves {
   private readonly random: Random;
   private readonly rule: PrestrafeRule;
   private readonly hasWater: boolean;
+  private readonly hasPlatforms: boolean;
 
   constructor(surfaces: Surfaces, random: Random, rule: PrestrafeRule) {
     this.surfaces = surfaces;
     this.random = random;
     this.rule = rule;
     this.hasWater = surfaces.all.some(({ kind }) => kind === 'water');
+    this.hasPlatforms = surfaces.all.some(({ kind }) => kind === 'platform');
   }
 
   /** Off a ladder or along a slope. Null for a player who is on neither. */
@@ -40,11 +46,17 @@ export class Moves {
 
   to(moment: Moment, from: Surface | null, to: Surface): ProMove {
     if (moment.body.waterLevel >= WATER_LEVEL.Waist && from?.kind === 'water') return this.swim(moment, from.max[1], to);
+    if (this.hasPlatforms && from === to && moment.body.onGround && this.random.chance(TRIES.wait.chance)) return this.wait();
     return this.fly(moment, from, to);
   }
 
+  /** Until a platform is somewhere else. */
+  private wait(): Wait {
+    return { kind: 'wait', seconds: this.random.between(...TRIES.wait.seconds) };
+  }
+
   /** Somewhere on a surface that a player could end up, as feet. Often one of the nearer ones. */
-  private spotOn(to: Surface, near: Point): Point {
+  private spotOn(to: Surface | Standing, near: Point): Point {
     const { random } = this;
     let best = this.anySpot(to);
     if (!random.chance(TRIES.near.chance)) return best;
@@ -55,9 +67,9 @@ export class Moves {
     return best;
   }
 
-  private anySpot(to: Surface): Point {
+  private anySpot(to: Surface | Standing): Point {
     const { random } = this;
-    if (to.kind === 'floor' || to.kind === 'ladder') return to.spots.length === 0 ? to.middle : random.pick(to.spots);
+    if (!('kind' in to) || to.kind === 'floor' || to.kind === 'ladder' || to.kind === 'platform') return to.spots.length === 0 ? to.middle : random.pick(to.spots);
     if (to.kind === 'slope') {
       const { at, width } = random.pick(to.spots);
       const slope = this.surfaces.slopes[to.ways[0]];
@@ -71,13 +83,16 @@ export class Moves {
     const { random } = this;
     const { onGround, velocity } = moment.body;
     const feet = feetOf(moment);
-    const land = this.spotOn(to, feet);
-    const run = onGround && from?.kind === 'floor' && random.chance(TRIES.run) ? this.runUp(feet, from, land) : {};
+    const { time } = moment.body;
+    // A platform goes on while the player is on the way to it.
+    const land = this.spotOn(to.kind === 'platform' ? floorAt(to, time + random.between(...TRIES.ahead)) : to, feet);
+    const ground = from?.kind === 'platform' ? floorAt(from, time) : from?.kind === 'floor' ? from : null;
+    const run = onGround && ground !== null && random.chance(TRIES.run) ? this.runUp(feet, ground, land) : {};
     const start: Point = run.runTo === undefined ? feet : [run.runTo[0], feet[1], run.runTo[1]];
     const speed = Math.max(TRIES.slowest, speedOf(moment));
     const falling = airTime(land[1] - feet[1], onGround ? JUMP_SPEED : velocity.y);
     // A ramp or a gate may be met long before a fall would end.
-    const seconds = clamp(to.kind === 'floor' ? falling : Math.min(falling, flatDistance(land, start) / speed), ...TRIES.flight) * random.between(...TRIES.hurry);
+    const seconds = clamp(to.kind === 'floor' || to.kind === 'platform' ? falling : Math.min(falling, flatDistance(land, start) / speed), ...TRIES.flight) * random.between(...TRIES.hurry);
     const bend = random.pick(TRIES.bends);
     const strafes = bend >= TRIES.spinFrom && random.chance(TRIES.spin) ? proposeSpin(seconds, random) : proposeStrafes(seconds, bend, random);
     const { chance, by } = TRIES.around;
@@ -95,7 +110,7 @@ export class Moves {
   }
 
   /** Runs to somewhere on the same floor, mostly to its edge on the way to the landing spot. */
-  private runUp(feet: Point, from: Floor, land: Point): Pick<Flight, 'runTo' | 'lean' | 'prestrafe'> {
+  private runUp(feet: Point, from: Standing, land: Point): Pick<Flight, 'runTo' | 'lean' | 'prestrafe'> {
     const { random } = this;
     const near = this.spotOn(from, random.chance(TRIES.runNear) ? land : feet);
     const { chance, over } = TRIES.edge;
@@ -161,7 +176,7 @@ export class Moves {
 }
 
 /** From a spot on a floor toward a target until only this much of the hull is over the edge. */
-function edgeToward({ tiles }: Floor, [x, , z]: Point, [toX, , toZ]: Point, over: number): Spot {
+function edgeToward({ tiles }: Standing, [x, , z]: Point, [toX, , toZ]: Point, over: number): Spot {
   const way = Math.max(1, Math.hypot(toX - x, toZ - z));
   const [alongX, alongZ] = [(toX - x) / way, (toZ - z) / way];
   let far = 0;

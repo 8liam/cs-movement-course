@@ -3,8 +3,9 @@ import type { Box, Point } from '../geometry/geometry.types';
 import { add } from '../geometry/vector';
 import { buildRoom } from '../map/map';
 import type { BuiltRoom } from '../map/map.types';
-import { FREE_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
-import type { LaidParts, MovementSettings, RoomDefinition, RoomId } from '../room/room.types';
+import { FREE_MOVEMENT, KSF_MOVEMENT, KSF_TICK_RATE, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
+import type { LaidParts, MovementSettings, RoomDefinition, RoomId, TickRate } from '../room/room.types';
+import { tickRateOf } from '../room/tick-rate';
 import { layPart } from './lay-part';
 import { DEFAULTS, EDGE_ROOM, KILL_ROOM, MIST_ROOM } from './map-file.config';
 import type { MapFile, Preset } from './map-file.types';
@@ -13,6 +14,7 @@ interface PresetPlan {
   readonly settings: MovementSettings;
   readonly prespeed?: number;
   readonly checkpoints?: boolean;
+  readonly tickRate?: TickRate;
 }
 
 const PRESET_PLANS: Readonly<Record<Preset, PresetPlan>> = {
@@ -24,7 +26,27 @@ const PRESET_PLANS: Readonly<Record<Preset, PresetPlan>> = {
   // Vanilla on a KZ server: stock movement, with checkpoints.
   vnl: { settings: STOCK_MOVEMENT, checkpoints: true },
   stock: { settings: STOCK_MOVEMENT },
+  ksf: { settings: KSF_MOVEMENT, prespeed: SURF_PRESPEED, tickRate: KSF_TICK_RATE },
 };
+
+function planOf({ movement }: Pick<MapFile, 'movement'>): PresetPlan {
+  return typeof movement === 'string' ? PRESET_PLANS[movement] : { settings: movement };
+}
+
+/** The settings of a player in this map. */
+export function movementOf(map: Pick<MapFile, 'movement'>): MovementSettings {
+  return planOf(map).settings;
+}
+
+/** The rate of a map that names none. */
+export function usualTickRate(map: Pick<MapFile, 'movement'>): TickRate {
+  return tickRateOf(planOf(map));
+}
+
+/** The rate that everybody plays this map at. */
+export function mapTickRate(map: Pick<MapFile, 'movement' | 'tickRate'>): TickRate {
+  return map.tickRate ?? usualTickRate(map);
+}
 
 function combine(pick: (a: number, b: number) => number, a: Point, b: Point): Point {
   return [pick(a[0], b[0]), pick(a[1], b[1]), pick(a[2], b[2])];
@@ -83,8 +105,9 @@ export function joinParts(laid: readonly LaidParts[]): LaidParts {
 
 /** The same as `roomOf`, for parts that are laid out already. */
 export function roomWith(id: RoomId, map: MapFile, laid: LaidParts): RoomDefinition {
-  const { title, mode, movement, tickRate, spawn, zones, signs } = map;
-  const plan: PresetPlan = typeof movement === 'string' ? PRESET_PLANS[movement] : { settings: movement };
+  const { title, mode, spawn, zones, signs } = map;
+  const plan = planOf(map);
+  const tickRate = map.tickRate ?? plan.tickRate;
   const prespeed = map.prespeed === undefined ? plan.prespeed : (map.prespeed ?? undefined);
   const parts = partBounds(laid);
   const killY = map.killY ?? (parts?.min[1] ?? spawn.at[1]) - KILL_ROOM;

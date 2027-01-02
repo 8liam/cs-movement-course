@@ -4,6 +4,7 @@ import { ReplayPlayer } from '../../lib/replay/replay-player';
 import type { Replay } from '../../lib/replay/replay.types';
 import { strafesIn } from './fingers';
 import { HUMAN } from './hand-limits.config';
+import { perSecond } from '../../lib/room/tick-rate';
 
 /** How a run looks from outside. */
 export interface HandReport {
@@ -21,7 +22,8 @@ export interface HandReport {
 
 /** Plays a run and measures the hand that made it. Nothing of the search is asked: only the keys and turns count. */
 export function handOf(room: BuiltRoom, replay: Replay): HandReport {
-  const { keys, yaw, pitch, header: { tickRate, unit } } = replay;
+  const { keys, yaw, pitch, header: { unit } } = replay;
+  const tickRate = perSecond(replay.header.tickRate);
   const run = new ReplayPlayer(room, replay);
   const { sandbox: { player } } = run;
   const dt = 1 / tickRate;

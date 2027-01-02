@@ -1,7 +1,8 @@
 import type { CheckAnswer, CheckProgress, CheckRequest, Proof } from '../../check/check.types';
 import { mapHash } from '../map-file/map-hash';
 import type { MapFile } from '../map-file/map-file.types';
-import { tickRateOf } from '../room/tick-rate';
+import { mapTickRate } from '../map-file/lay-map';
+import { perSecond } from '../room/tick-rate';
 import { laidRoom } from './laid-room';
 import type { MapEditor } from './map-editor';
 import { FIRST_SEED, PATIENCE, PERSON_CHECK_TEXT, THREADS } from './person-check.config';
@@ -31,7 +32,7 @@ export function threadsFor(cores: number): number {
 }
 
 function toRun({ replay, ticks }: Proof, map: MapFile): FinishedRun {
-  return { text: replay, seconds: ticks / tickRateOf(map) };
+  return { text: replay, seconds: ticks / perSecond(mapTickRate(map)) };
 }
 
 /**

@@ -3,8 +3,7 @@ import type { FieldValue } from '../../../lib/editor/fields.types';
 import type { MapEditor } from '../../../lib/editor/map-editor';
 import type { MapFile } from '../../../lib/map-file/map-file.types';
 import { isRecord } from '../../../lib/map-file/subject';
-import { DEFAULT_TICK_RATE } from '../../../lib/room/room.config';
-import { roomOf } from '../../../lib/map-file/lay-map';
+import { mapTickRate, movementOf, usualTickRate } from '../../../lib/map-file/lay-map';
 import { el } from '../../../utils/dom';
 import { Form } from '../field/form.component';
 import { FIRST_PRESPEED, FIRST_STAGE_FIELD, MAP_FIELDS, MOVEMENT_FIELDS, NONE, OWN, PRESET, PRESPEED, PRESPEED_CHOICE, RULE_FIELDS, SETTINGS_TEXT, TICK_RATE } from './map-settings.config';
@@ -20,7 +19,7 @@ function valueOf(map: MapFile, path: string): FieldValue {
   const { movement, prespeed } = map;
   if (path === 'movement') return typeof movement === 'string' ? movement : OWN;
   if (path === PRESPEED_CHOICE.path) return prespeed === undefined ? PRESET : prespeed === null ? NONE : OWN;
-  if (path === TICK_RATE.path) return `${map.tickRate ?? DEFAULT_TICK_RATE}`;
+  if (path === TICK_RATE.path) return `${mapTickRate(map)}`;
   const found: unknown = path.startsWith(MOVEMENT)
     ? Reflect.get(isRecord(movement) ? movement : {}, path.slice(MOVEMENT.length))
     : Reflect.get(map, path);
@@ -30,12 +29,19 @@ function valueOf(map: MapFile, path: string): FieldValue {
 
 /** What changes in the file when a field gets this value. */
 function changeFor(map: MapFile, path: string, value: FieldValue): Readonly<Record<string, unknown>> {
-  if (path === 'movement' && value === OWN) return { movement: roomOf('', map).settings };
+  if (path === 'movement' && value === OWN) {
+    const movement = movementOf(map);
+    // The rate stays, also where it came with the preset.
+    const tickRate = mapTickRate(map);
+    return { movement, tickRate: tickRate === usualTickRate({ movement }) ? undefined : tickRate };
+  }
   if (path === PRESPEED_CHOICE.path) return { prespeed: value === PRESET ? undefined : value === NONE ? null : FIRST_PRESPEED };
-  // Only written when it is not what every map has.
-  if (path === TICK_RATE.path) return { tickRate: value === `${DEFAULT_TICK_RATE}` ? undefined : Number(value) };
+  // Only written when it is not what the movement comes with.
+  if (path === TICK_RATE.path) return { tickRate: value === `${usualTickRate(map)}` ? undefined : Number(value) };
   if (!path.startsWith(MOVEMENT)) return { [path]: fromChoice(value) };
-  return { movement: { ...(isRecord(map.movement) ? map.movement : {}), [path.slice(MOVEMENT.length)]: fromChoice(value) } };
+  const key = path.slice(MOVEMENT.length);
+  const { [key]: _, ...others }: Record<string, unknown> = isRecord(map.movement) ? map.movement : {};
+  return { movement: value === undefined ? others : { ...others, [key]: fromChoice(value) } };
 }
 
 /** What the map says about itself. Shown while nothing is selected. */

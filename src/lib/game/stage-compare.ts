@@ -1,3 +1,4 @@
+import type { TickRate } from '../room/room.types';
 import type { StageBests } from '../storage/best-stages';
 import type { Against, Clocked, Split, StageTable } from './stage-compare.types';
 
@@ -11,7 +12,7 @@ export function pickAgainst({ rival, best, record }: Readonly<Record<Against['ki
   return rival ?? best ?? record;
 }
 
-export function splitAt(stage: number | null, ticks: number, tickRate: number, against: Against | null): Split {
+export function splitAt(stage: number | null, ticks: number, tickRate: TickRate, against: Against | null): Split {
   const than = stage === null ? against?.ticks : against?.stages?.[stage - 1];
   return { stage, ticks, tickRate, than: than ?? null, against };
 }
@@ -19,7 +20,7 @@ export function splitAt(stage: number | null, ticks: number, tickRate: number, a
 /** The parts of a finished run. `before` is the best of each part until this run, and `best` is with it. */
 export function tableOf(
   { ticks, stages }: Clocked & { readonly stages: readonly number[] },
-  tickRate: number,
+  tickRate: TickRate,
   against: Against | null,
   before: StageBests,
 ): StageTable {

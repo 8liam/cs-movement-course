@@ -85,7 +85,7 @@ Every file is read up to a size limit (256 KB for a board, 128 KB for a run), ch
 | `runs/<hash>/removed.json` | Prints of runs that a maintainer took away, so that they are not sent again |
 | `people/<person>.json` | How many runs of a person were stored on their last day |
 
-`<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `128`, `64-teleports` and `128-teleports`: the tick rate, and whether the run has a teleport. A map has [one tick rate](map-format.md), so it only ever fills one or two of them. The others are from when players chose the rate, and stay so that older versions of the game can read a board.
+`<hash>` is the [hash of the map](map-format.md#the-hash), `<person>` the number that GitHub gives an account. It stays when somebody changes their name. The lists are `64`, `66`, `100` and `128`, and the same four with `-teleports`: the tick rate, and whether the run has a teleport. A map has [one tick rate](map-format.md), so it only ever fills one or two of them. The others are from when players chose the rate, and stay so that older versions of the game can read a board. The lists for 66 and 100 came later and are only in a file when they have a run.
 
 A board is made from the runs alone. Of two runs with as many ticks, the one that was stored first stands first. `order` in the file of a run says which that was. The number of the issue does not, because an old issue can be edited to bring a new run.
 
@@ -99,7 +99,7 @@ A map can be changed as often as its maker likes. It keeps its name, and the ver
 - Putting an older version back opens its board again, with its number and its runs. When nobody had a run on it, there is no such board any more, and it counts as a new version.
 - A folder with another name does not start the numbers again, as long as it belongs to the same account.
 - A board that can not be read is made again when nobody has a run on it. One with runs is left to a maintainer, because its number and its owner are only in that file: take it back from the history. Until then no map of that person gets a new board, because its number may depend on the lost one.
-- An update of the game that changes the physics or the rules is a new version of every map too.
+- An update of the game that changes how older maps play, or the rules, is a new version of every map too.
 
 The check of a pull request says which version it makes, and how many runs stop counting with it. The number is `mapVersion` in the file of the board. Boards made before 0.4.0 of this package get theirs the next time that "Boards" runs. The game has no list of the old versions yet. A site that still has an old version of the map shows its board if there is one, and can not submit to it.
 

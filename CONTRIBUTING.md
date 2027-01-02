@@ -34,7 +34,7 @@ For a small fix, open a pull request. For anything bigger, open an issue first, 
 
 Some changes cost more than they look:
 
-- **What a map or a run plays like.** The hash of a map is made from its geometry, its settings and the version of the physics. If the hash changes, every board starts empty. If a run no longer plays the same way, it is lost. The tests in `fixtures/` catch both. Do not make them pass by writing new fixtures, unless the issue agreed on that.
+- **What a map or a run plays like.** The hash of a map is made from its geometry, its settings and [the version of the physics](docs/map-format.md#the-hash). If the hash changes, every board starts empty. If a run no longer plays the same way, it is lost. The tests in `fixtures/` catch both. Do not make them pass by writing new fixtures, unless the issue agreed on that.
 - **Numbers that differ between browsers.** Whatever lays out a map may not use `Math.sin`, `Math.cos`, `Math.hypot` and others like them. Take `sin` and `cos` from `@unsurf/cs-movement`.
 - **The endpoint that saves.** It writes files on the computer of whoever runs `npm run dev`. [docs/project.md](docs/project.md#saving) has its rules.
 - **`cs-movement-course/board`.** It reads text from strangers, in a workflow. Everything it takes has a limit and a schema.

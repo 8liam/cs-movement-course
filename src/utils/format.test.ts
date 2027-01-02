@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { stageReached } from '../components/hud/hud.config';
+import { perSecond } from '../lib/room/tick-rate';
 import { difference, score, seconds } from './format';
 
 describe('a time on the screen', () => {
+  it.each([66, 100] as const)('has the same two digits as the exact time, rounded up, at %i ticks', (tickRate) => {
+    // Hundredths as whole numbers: 1.5 of them in a tick of 66, one in a tick of 100.
+    const [times, by] = tickRate === 66 ? [3, 2] : [1, 1];
+    for (let ticks = 0; ticks <= 3600 * tickRate; ticks++) {
+      const shown = seconds(ticks / perSecond(tickRate));
+      const wanted = (Math.ceil((ticks * times) / by) / 100).toFixed(2);
+      if (shown !== wanted) throw new Error(`${ticks} ticks are ${wanted}, and it shows ${shown}.`);
+    }
+  });
+
   it.each([64, 128])('is never faster than the run, and less than a hundredth slower, at %i ticks', (tickRate) => {
     for (let ticks = 0; ticks <= 3600 * tickRate; ticks += 7) {
       const time = ticks / tickRate;

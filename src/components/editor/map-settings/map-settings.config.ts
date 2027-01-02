@@ -1,6 +1,6 @@
 import type { ChoiceField, Field } from '../../../lib/editor/fields.types';
 import type { MapFile, Preset } from '../../../lib/map-file/map-file.types';
-import { DEFAULT_TICK_RATE, TICK_RATES } from '../../../lib/room/room.config';
+import { TICK_RATES } from '../../../lib/room/room.config';
 
 /** Choices that the file writes as a key that is there or not, or as null. */
 export const OWN = 'own';
@@ -17,6 +17,7 @@ const PRESET_NAMES = {
   skz: 'SimpleKZ',
   vnl: 'Vanilla KZ',
   stock: 'Stock CS:GO',
+  ksf: 'KSF (CS:S surf)',
 } as const satisfies Record<Preset, string>;
 
 export const SETTINGS_TEXT = {
@@ -42,8 +43,8 @@ export const MAP_FIELDS: readonly Field[] = [
 
 /** A choice of texts, and the file has a number. */
 export const TICK_RATE: ChoiceField = {
-  type: 'choice', path: 'tickRate', label: 'Tick rate', fallback: `${DEFAULT_TICK_RATE}`,
-  note: 'Ticks per second, for everybody who plays this map. Another rate makes it another version for the leaderboard.',
+  type: 'choice', path: 'tickRate', label: 'Tick rate',
+  note: 'Ticks per second, for everybody who plays this map. Another rate makes it another version for the leaderboard. 66 is the usual one of CS:S.',
   options: TICK_RATES.map((rate) => ({ value: `${rate}`, label: `${rate}` })),
 };
 
@@ -57,6 +58,10 @@ export const MOVEMENT_FIELDS: readonly Field[] = [
     options: [{ value: 'off', label: 'None' }, { value: 'free', label: 'As the engine' }, { value: 'kzt', label: 'As KZTimer' }, { value: 'skz', label: 'As SimpleKZ' }],
   },
   { type: 'choice', path: 'movement.stamina', label: 'Stamina', options: YES_NO, note: 'Landing slows a player down.' },
+  {
+    type: 'choice', path: 'movement.game', label: 'Player', fallback: 'csgo', note: 'A player of CS:S is 62 units tall and 45 ducked, not 72 and 54.',
+    options: [{ value: 'csgo', label: 'CS:GO' }, { value: 'css', label: 'CS:S' }],
+  },
 ];
 
 export const PRESPEED_CHOICE: ChoiceField = {

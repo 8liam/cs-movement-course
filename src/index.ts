@@ -36,6 +36,7 @@ export {
   FREE_MOVEMENT,
   DEFAULT_TICK_RATE,
   HUB_ID,
+  KSF_MOVEMENT,
   KZT_MOVEMENT,
   KZ_MOVEMENT,
   MODES,
@@ -45,7 +46,7 @@ export {
   TICK_RATES,
   WALL_THICKNESS,
 } from './lib/room/room.config';
-export { tickRateOf } from './lib/room/tick-rate';
+export { perSecond, tickRateOf } from './lib/room/tick-rate';
 export { buildShell } from './lib/room/room-shell';
 export type { ShellOptions } from './lib/room/room-shell';
 export type {
@@ -76,7 +77,7 @@ export type {
   ZoneKind,
 } from './lib/room/room.types';
 export { Sandbox } from './lib/sandbox/sandbox';
-export { PHYSICS_VERSION, RULES_VERSION } from './lib/sandbox/sandbox.config';
+export { LIBRARY_VERSION, PHYSICS_VERSION, RULES_VERSION } from './lib/sandbox/sandbox.config';
 export type { JumpState, ResetReason, RunPhase, RunState, SandboxEvents, ScoreEvent } from './lib/sandbox/sandbox.types';
 export { LiveRun } from './lib/replay/live-run';
 export type { Hands, LiveEvents, LiveOptions } from './lib/replay/live-run';

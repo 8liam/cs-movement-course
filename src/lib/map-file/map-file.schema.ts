@@ -1,3 +1,4 @@
+import { GAMES } from '@unsurf/cs-movement';
 import { z } from 'zod';
 import { MODES, TICK_RATES } from '../room/room.config';
 import { checkBox, checkHull, checkPlatform, checkRamp, checkStairs, checkWedge, checkWindow } from './part-checks';
@@ -33,6 +34,7 @@ const movement = z.strictObject({
   bhopSpeedClamp: z.boolean(),
   prestrafe: z.enum(['off', 'free', 'kzt', 'skz']),
   stamina: z.boolean(),
+  game: z.enum(GAMES).exactOptional(),
 });
 
 const part = z.discriminatedUnion('type', [

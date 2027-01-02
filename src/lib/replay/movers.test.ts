@@ -22,6 +22,8 @@ const PARTS: readonly MapPart[] = [
   { ...booster({ min: [-2000, 0, -280], max: [2000, 60, -240], pitch: 0, speed: 600 }), id: 'push' },
 ];
 const MOST_SECONDS = 300;
+/** Enough for a few rides and teleports at every tick rate. */
+const SEEDS = 24;
 
 interface Played {
   readonly replay: Replay;
@@ -72,7 +74,7 @@ describe.each(TICK_RATES)('a run over platforms and boosters at %i ticks', (rate
   it('plays back to exactly the same, and the judge says the same', async () => {
     const map = { ...moverMap(PARTS, { movement: 'kz', mode: 'kz' }), tickRate: rate } as const;
     let [teleports, rides] = [0, 0];
-    for (const seed of [1, 2, 3, 4]) {
+    for (let seed = 1; seed <= SEEDS; seed++) {
       const played = play(layMap(map), rate, seed);
       const replay = await decodeReplay(await encodeReplay(played.replay));
       // A room that was built again, with no trace of the one before.

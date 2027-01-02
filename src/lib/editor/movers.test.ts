@@ -64,7 +64,9 @@ describe('a platform in the editor', () => {
     const longer = moveEnd(LIFT, [0, 16, -256]);
     expect(longer).toEqual({ ...LIFT, travel: [32, 64, -512] });
     expect(platformSpeed({ travel: [0, 0, -256], seconds: 2 })).toBe(128);
-    expect(roundOf({ seconds: 2, wait: 0.5 })).toBe(5);
+    expect(roundOf({ seconds: 2, wait: 0.5 }, 128)).toBe(5);
+    // 67 ticks of 15 ms for each of the four.
+    expect(roundOf({ seconds: 1, wait: 1 }, 66)).toBeCloseTo(4.02, 9);
   });
 
   it('is refused by the editor when its way leaves the world or takes no time', () => {

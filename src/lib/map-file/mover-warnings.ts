@@ -1,4 +1,4 @@
-import { HULL_HALF_WIDTH, HULL_STAND_HEIGHT, NON_JUMP_VELOCITY, STANDABLE_NORMAL, createTraceResult, vec3 } from '@unsurf/cs-movement';
+import { HULL_HALF_WIDTH, NON_JUMP_VELOCITY, STANDABLE_NORMAL, bodyOf, createTraceResult, vec3 } from '@unsurf/cs-movement';
 import type { Brush } from '@unsurf/cs-movement';
 import type { Box, Point } from '../geometry/geometry.types';
 import { length } from '../geometry/vector';
@@ -9,8 +9,6 @@ import { SPAWN_LIFT } from '../sandbox/sandbox.config';
 import { WARNING_LIMITS } from './map-file.config';
 import { WARNING_TEXT } from './problems.config';
 
-const MINS = vec3(-HULL_HALF_WIDTH, 0, -HULL_HALF_WIDTH);
-const MAXS = vec3(HULL_HALF_WIDTH, HULL_STAND_HEIGHT, HULL_HALF_WIDTH);
 const HOME: Point = [0, 0, 0];
 
 /** A solid as the points that it reaches farthest with. */
@@ -48,10 +46,11 @@ export function platformTroubles(room: BuiltRoom, platform: BuiltPlatform): stri
 }
 
 /** Does a platform run into someone at this spawn? One that comes from below only lifts them. */
-export function isInWayOf({ platforms }: BuiltRoom, [x, y, z]: Point): boolean {
+export function isInWayOf({ definition, platforms }: BuiltRoom, [x, y, z]: Point): boolean {
   const start = vec3(x, y + SPAWN_LIFT, z);
+  const { mins, standMaxs } = bodyOf(definition.settings);
   return platforms.some(({ brush, travel }) => {
-    const { fraction, startSolid, normal } = traceBrush(start, vec3(x - travel[0], start.y - travel[1], z - travel[2]), MINS, MAXS, brush, createTraceResult());
+    const { fraction, startSolid, normal } = traceBrush(start, vec3(x - travel[0], start.y - travel[1], z - travel[2]), mins, standMaxs, brush, createTraceResult());
     return startSolid || (fraction < 1 && normal !== null && normal.y < STANDABLE_NORMAL);
   });
 }
@@ -69,7 +68,7 @@ export function boosterTrouble({ definition, world }: BuiltRoom, booster: BuiltB
   const { min, max } = box;
   const [x, z] = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2];
   const feet = vec3(x, max[1], z);
-  const isOnGround = world.trace(feet, vec3(x, min[1] - WARNING_LIMITS.gap, z), MINS, vec3(HULL_HALF_WIDTH, 1, HULL_HALF_WIDTH)).fraction < 1;
+  const isOnGround = world.trace(feet, vec3(x, min[1] - WARNING_LIMITS.gap, z), bodyOf(definition.settings).mins, vec3(HULL_HALF_WIDTH, 1, HULL_HALF_WIDTH)).fraction < 1;
   if (!isOnGround) return null;
   if (push[1] >= STANDABLE_NORMAL) return WARNING_TEXT.boosterWeak(NON_JUMP_VELOCITY);
   const { prestrafe } = definition.settings;

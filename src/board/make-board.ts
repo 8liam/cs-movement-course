@@ -32,6 +32,10 @@ export function makeLists(runs: readonly RunFile[]): Board['lists'] {
     '128': makeList(runs, '128'),
     '64-teleports': makeList(runs, '64-teleports'),
     '128-teleports': makeList(runs, '128-teleports'),
+    '66': makeList(runs, '66'),
+    '100': makeList(runs, '100'),
+    '66-teleports': makeList(runs, '66-teleports'),
+    '100-teleports': makeList(runs, '100-teleports'),
   };
 }
 

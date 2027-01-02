@@ -1,4 +1,5 @@
 import type { JudgeProblem } from './replay.config';
+import type { TickRate } from '../room/room.types';
 import type { ReplayHeader } from './replay-schema';
 
 /**
@@ -37,7 +38,7 @@ export interface JudgeOptions {
 }
 
 export type Judgement =
-  | ({ readonly ok: true; readonly tickRate: 64 | 128 } & Pick<PlayResult, 'ticks' | 'teleports' | 'falls' | 'stages' | 'checksum'>)
+  | ({ readonly ok: true; readonly tickRate: TickRate } & Pick<PlayResult, 'ticks' | 'teleports' | 'falls' | 'stages' | 'checksum'>)
   | { readonly ok: false; readonly reason: JudgeProblem; readonly message: string };
 
 export interface PlayResult {

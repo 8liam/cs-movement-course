@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { bundleCheck } from '../../src/lib/testing/check-bundle.ts';
 import { DEFAULTS, NEEDED, QUICK_MAPS, RUNS_FOLDER } from './check.config.ts';
+import { perSecond } from '../../src/lib/room/tick-rate.ts';
 
 const { values } = parseArgs({
   options: {
@@ -34,7 +35,7 @@ try {
       const words: unknown[] = [name, seed, answer.kind, joinedAfter?.toFixed(1) ?? '', (provenAfter ?? seconds).toFixed(1)];
       if (answer.kind === 'proven') {
         const shares = answer.measures.map(({ hardness, worked, tries: all }) => `${hardness} ${(worked / Math.max(1, all)).toFixed(3)}`);
-        words.push((answer.proof.ticks / tickRate).toFixed(2), shares.length === 0 ? '' : `${shares.join(', ')} (${seconds.toFixed(0)} s)`);
+        words.push((answer.proof.ticks / perSecond(tickRate)).toFixed(2), shares.length === 0 ? '' : `${shares.join(', ')} (${seconds.toFixed(0)} s)`);
       } else words.push('', answer.kind === 'open' ? `stage ${answer.stuck.map(({ stage }) => stage + 1).join(', ')}` : answer.message);
       console.log(`| ${words.join(' | ')} |`);
       if (answer.kind !== 'proven' && NEEDED.includes(name)) missing.add(name);

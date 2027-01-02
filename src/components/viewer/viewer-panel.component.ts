@@ -9,6 +9,7 @@ import { IconButton } from './icon';
 import { Scrubber } from './scrubber.component';
 import type { ScrubberHandlers } from './scrubber.component';
 import { MESSAGE_MS, SPEED_NAMES, VIEWER_TEXT } from './viewer.config';
+import { perSecond } from '../../lib/room/tick-rate';
 
 export interface PanelHandlers extends ScrubberHandlers {
   readonly onPlay: () => void;
@@ -127,7 +128,7 @@ export class ViewerPanel {
     const { track, name, time } = state;
     this.runner.textContent = name;
     this.time.textContent = time;
-    this.scrubber.show({ from: track.from, to: track.end, tickRate: track.replay.header.tickRate, marks: track.stages });
+    this.scrubber.show({ from: track.from, to: track.end, tickRate: perSecond(track.replay.header.tickRate), marks: track.stages });
   }
 
   /** From 0 to 1. At 0 nobody knows, and the bar only shows that something goes on. */

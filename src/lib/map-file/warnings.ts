@@ -1,11 +1,11 @@
-import { HULL_DUCK_HEIGHT, HULL_HALF_WIDTH, HULL_STAND_HEIGHT, STANDABLE_NORMAL, vec3 } from '@unsurf/cs-movement';
-import type { Brush, Vec3, World } from '@unsurf/cs-movement';
+import { HULL_HALF_WIDTH, STANDABLE_NORMAL, bodyOf, vec3 } from '@unsurf/cs-movement';
+import type { Brush, PlayerBody, Vec3, World } from '@unsurf/cs-movement';
 import type { Box, Convex, Point } from '../geometry/geometry.types';
 import type { BuiltRoom } from '../map/map.types';
 import { MoverWorld } from '../movers/mover-world';
 import { rampTurn } from '../room/ramp';
 import type { BuiltVolume } from '../room/room.types';
-import { tickRateOf } from '../room/tick-rate';
+import { perSecond, tickRateOf } from '../room/tick-rate';
 import { SPAWN_LIFT } from '../sandbox/sandbox.config';
 import { WARNING_LIMITS } from './map-file.config';
 import type { MapFile, MapPart, MapSpawn, MapZone, Problem } from './map-file.types';
@@ -13,10 +13,6 @@ import { boosterTrouble, isInWayOf, platformTroubles } from './mover-warnings';
 import { problemAt } from './problems';
 import { WARNING_TEXT } from './problems.config';
 import { subjectOf } from './subject';
-
-const MINS = vec3(-HULL_HALF_WIDTH, 0, -HULL_HALF_WIDTH);
-const STANDING = vec3(HULL_HALF_WIDTH, HULL_STAND_HEIGHT, HULL_HALF_WIDTH);
-const DUCKED = vec3(HULL_HALF_WIDTH, HULL_DUCK_HEIGHT, HULL_HALF_WIDTH);
 
 function bendsWrong(part: MapPart): boolean {
   if (part.type !== 'ramp') return false;
@@ -38,11 +34,14 @@ function isDoubtful({ faces }: Convex): boolean {
 class Lookout {
   /** Zones and spawns for which there were none left. */
   missed = 0;
+  /** Of the players of the map. */
+  readonly body: PlayerBody;
   private left: number = WARNING_LIMITS.positions;
   private readonly world: World;
 
-  constructor(world: World) {
+  constructor({ world, definition: { settings } }: BuiltRoom) {
     this.world = world;
+    this.body = bodyOf(settings);
   }
 
   /** Asked before each look, with all the positions it may need. */
@@ -54,18 +53,19 @@ class Lookout {
 
   isFree(feet: Vec3, maxs: Vec3): boolean {
     this.left--;
-    return this.world.isPositionFree(feet, MINS, maxs);
+    return this.world.isPositionFree(feet, this.body.mins, maxs);
   }
 }
 
 /** What is wrong with a spawn, or null. `world` has the platforms in it that are always there when a player comes. */
 function spawnTrouble(world: World, lookout: Lookout, { at: [x, y, z] }: MapSpawn, fallsBelow: number): string | null {
   const feet = vec3(x, y + SPAWN_LIFT, z);
+  const { mins, standMaxs } = lookout.body;
   if (y < fallsBelow) return WARNING_TEXT.spawnTooLow;
   if (!lookout.canTry(1)) return null;
-  if (!lookout.isFree(feet, STANDING)) return WARNING_TEXT.spawnBlocked;
+  if (!lookout.isFree(feet, standMaxs)) return WARNING_TEXT.spawnBlocked;
   if (world.isPointInWater(feet)) return null;
-  const { fraction, normal } = world.trace(feet, vec3(x, y - WARNING_LIMITS.drop, z), MINS, STANDING);
+  const { fraction, normal } = world.trace(feet, vec3(x, y - WARNING_LIMITS.drop, z), mins, standMaxs);
   return fraction < 1 && normal !== null && normal.y >= STANDABLE_NORMAL ? null : WARNING_TEXT.spawnInAir;
 }
 
@@ -81,18 +81,19 @@ function* spread(low: number, high: number): Generator<number> {
  */
 function isBlocked(world: World, lookout: Lookout, { min, max }: Box, fallsBelow: number): boolean {
   const { gap, zoneGrid } = WARNING_LIMITS;
-  const low: Point = [min[0] - HULL_HALF_WIDTH + gap, Math.max(min[1] - HULL_DUCK_HEIGHT + gap, fallsBelow), min[2] - HULL_HALF_WIDTH + gap];
+  const { duckHeight, duckMaxs } = lookout.body;
+  const low: Point = [min[0] - HULL_HALF_WIDTH + gap, Math.max(min[1] - duckHeight + gap, fallsBelow), min[2] - HULL_HALF_WIDTH + gap];
   const high: Point = [max[0] + HULL_HALF_WIDTH - gap, max[1] - gap, max[2] + HULL_HALF_WIDTH - gap];
   if (low[1] > high[1]) return true;
   if (!lookout.canTry(zoneGrid ** 3)) return false;
-  const isFree = (x: number, y: number, z: number): boolean => lookout.isFree(vec3(x, y, z), DUCKED);
+  const isFree = (x: number, y: number, z: number): boolean => lookout.isFree(vec3(x, y, z), duckMaxs);
   for (const y of spread(low[1], high[1])) {
     for (const x of spread(low[0], high[0])) for (const z of spread(low[2], high[2])) if (isFree(x, y, z)) return false;
   }
   const near = [...world.solids, ...world.ladders].filter(
     (brush: Brush) =>
       brush.max.x > low[0] - HULL_HALF_WIDTH && brush.min.x < high[0] + HULL_HALF_WIDTH &&
-      brush.max.y > low[1] && brush.min.y < high[1] + HULL_DUCK_HEIGHT &&
+      brush.max.y > low[1] && brush.min.y < high[1] + duckHeight &&
       brush.max.z > low[2] - HULL_HALF_WIDTH && brush.min.z < high[2] + HULL_HALF_WIDTH,
   );
   const spots = (axis: 0 | 1 | 2, edgeOf: (brush: Brush) => number, reach: number): number[] => {
@@ -167,7 +168,7 @@ function samePlaces({ solids, ladders, water, platforms, boosters }: BuiltRoom):
 function worldAtSpawn({ definition, world, platforms }: BuiltRoom): World {
   if (platforms.length === 0) return world;
   const moving = new MoverWorld(world, platforms);
-  moving.place(0, tickRateOf(definition));
+  moving.place(0, perSecond(tickRateOf(definition)));
   return moving;
 }
 
@@ -178,7 +179,7 @@ export function warningsOf(map: MapFile, room: BuiltRoom): Problem[] {
     warnings.push(problemAt(map, path, () => text));
   };
   const { killY, lowest = killY } = room.definition;
-  const lookout = new Lookout(room.world);
+  const lookout = new Lookout(room);
   const checkSpawn = (path: readonly PropertyKey[], world: World, spawn: MapSpawn, fallsBelow: number): void => {
     const text = spawnTrouble(world, lookout, spawn, fallsBelow) ?? (isInWayOf(room, spawn.at) ? WARNING_TEXT.platformInWay : null);
     if (text !== null) warn(path, text);

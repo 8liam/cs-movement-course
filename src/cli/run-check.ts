@@ -12,7 +12,7 @@ import { openMapFolder } from '../lib/map-folder/map-folder';
 import { MAPS_FOLDER } from '../lib/map-folder/map-folder.config';
 import { decodeReplay, encodeReplay, toReplayFile } from '../lib/replay/replay-codec';
 import { FILE_ENDING } from '../lib/replay/replay.config';
-import { tickRateOf } from '../lib/room/tick-rate';
+import { perSecond } from '../lib/room/tick-rate';
 import { seconds as timeText } from '../utils/format';
 import { notesText } from '../vite/project';
 import { PLUGIN_TEXT } from '../vite/vite.config';
@@ -20,6 +20,7 @@ import { PlainError } from './arguments';
 import type { Wish } from './arguments';
 import { CHECK_DEFAULTS, CHECK_TASK, CLI_TEXT, EXIT } from './cli.config';
 import { CHECK_WORDS } from './run-check.config';
+import { mapTickRate } from '../lib/map-file/lay-map';
 
 type CheckWish = Extract<Wish, { do: 'check' }>;
 
@@ -60,7 +61,7 @@ export async function runCheck(wish: CheckWish, { root, say, check = createNodeC
     const begun = performance.now();
     const onProgress = (progress: CheckProgress): void => {
       if (progress.kind !== 'proven') return;
-      say(CHECK_WORDS.proven(timeText(progress.proof.ticks / tickRateOf(map)), ((performance.now() - begun) / 1000).toFixed(1)));
+      say(CHECK_WORDS.proven(timeText(progress.proof.ticks / perSecond(mapTickRate(map))), ((performance.now() - begun) / 1000).toFixed(1)));
       if (measures) say(canMeasure(map) ? CHECK_WORDS.measuring : CHECK_WORDS.notMeasured);
     };
     // Each check has all threads.

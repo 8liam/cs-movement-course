@@ -24,7 +24,16 @@ function boardWith(lists: Partial<Record<ListId, readonly BoardEntry[]>>): Board
     rules: 1,
     isOpen: true,
     note: '',
-    lists: { '64': list('64'), '128': list('128'), '64-teleports': list('64-teleports'), '128-teleports': list('128-teleports') },
+    lists: {
+      '64': list('64'),
+      '128': list('128'),
+      '64-teleports': list('64-teleports'),
+      '128-teleports': list('128-teleports'),
+      '66': list('66'),
+      '100': list('100'),
+      '66-teleports': list('66-teleports'),
+      '100-teleports': list('100-teleports'),
+    },
   };
 }
 

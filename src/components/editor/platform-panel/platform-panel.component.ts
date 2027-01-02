@@ -4,6 +4,8 @@ import type { MapEditor } from '../../../lib/editor/map-editor';
 import { platformSpeed, platformsIn, roundOf } from '../../../lib/editor/mover-shape';
 import type { PlatformPart } from '../../../lib/editor/mover-shape';
 import { plain } from '../../../lib/editor-view/numbers';
+import { mapTickRate } from '../../../lib/map-file/lay-map';
+import type { TickRate } from '../../../lib/room/room.types';
 import { LiveText, button, el } from '../../../utils/dom';
 import { PLATFORM_TEXT, TIME_STEP } from './platform-panel.config';
 
@@ -44,9 +46,10 @@ export class PlatformPanel {
     // Without a platform nothing moves, and nobody could stop it.
     if (all.length === 0 && this.clock.seconds > 0) this.clock.stopAt(0);
     this.root.hidden = all.length === 0 || (chosen.length === 0 && this.clock.seconds === 0 && !this.clock.isPlaying);
-    this.round = Math.max(TIME_STEP, ...(chosen.length > 0 ? chosen : all).map(roundOf));
+    const tickRate = mapTickRate(map);
+    this.round = Math.max(TIME_STEP, ...(chosen.length > 0 ? chosen : all).map((part) => roundOf(part, tickRate)));
     const [only, another] = chosen;
-    this.facts.textContent = only === undefined || another !== undefined ? PLATFORM_TEXT.several : factsOf(only);
+    this.facts.textContent = only === undefined || another !== undefined ? PLATFORM_TEXT.several : factsOf(only, tickRate);
     this.slider.max = String(this.round);
     this.showTime();
   }
@@ -62,6 +65,6 @@ export class PlatformPanel {
   }
 }
 
-function factsOf(part: PlatformPart): string {
-  return PLATFORM_TEXT.facts(Math.round(platformSpeed(part)), plain(roundOf(part)));
+function factsOf(part: PlatformPart, tickRate: TickRate): string {
+  return PLATFORM_TEXT.facts(Math.round(platformSpeed(part)), plain(roundOf(part, tickRate)));
 }

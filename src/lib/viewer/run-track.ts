@@ -5,6 +5,7 @@ import type { Sandbox } from '../sandbox/sandbox';
 import type { SandboxEvents } from '../sandbox/sandbox.types';
 import { Snapshot } from './snapshot';
 import { LEAD_SECONDS, SNAPSHOT_TICKS } from './viewer.config';
+import { perSecond } from '../room/tick-rate';
 
 /** What came of a run, like `playReplay` says it. */
 export type TrackResult = Pick<PlayResult, 'finished' | 'ticks' | 'seconds' | 'teleports' | 'falls'>;
@@ -131,7 +132,7 @@ export class RunTrack {
     this.length = played;
     this.outcome = { finished: phase === 'finished', ticks, seconds: sandbox.seconds, teleports, falls };
     const lead = ticks > 0 ? played - ticks : 0;
-    this.firstTick = Math.max(0, Math.round(lead - LEAD_SECONDS * this.replay.header.tickRate));
+    this.firstTick = Math.max(0, Math.round(lead - LEAD_SECONDS * perSecond(this.replay.header.tickRate)));
     this.seek(this.firstTick);
   }
 }

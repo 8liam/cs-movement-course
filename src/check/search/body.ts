@@ -4,7 +4,7 @@ import type { PlayerController, Vec3 } from '@unsurf/cs-movement';
 type VecField = 'origin' | 'velocity' | 'groundNormal' | 'ladderNormal' | 'waterJumpVel' | 'landingVelocity' | 'prevPos' | 'currPos';
 type PlainField =
   | 'yaw' | 'pitch' | 'onGround' | 'surfaceFriction' | 'ducked' | 'ducking' | 'duckFlag' | 'duckHeld' | 'duckFrac' | 'duckSpeed'
-  | 'rawDuckPrev' | 'lastDuckTime' | 'fullDuckX' | 'fullDuckZ' | 'maxSpeed' | 'time' | 'onLadder' | 'waterLevel' | 'waterJumpTime'
+  | 'rawDuckPrev' | 'lastDuckTime' | 'fullDuckX' | 'fullDuckZ' | 'duckTimer' | 'maxSpeed' | 'time' | 'onLadder' | 'waterLevel' | 'waterJumpTime'
   | 'surfing' | 'surfedSinceGrounded' | 'landPunch' | 'stamina' | 'oldJump' | 'ladderJumpAllowedAt' | 'hasWalkMovedSinceLastJump'
   | 'fallVelocity' | 'groundTicksSinceLanding' | 'hasJumpedBefore' | 'stuckTicks' | 'blockedTicks';
 
@@ -41,6 +41,7 @@ export function copyBody(to: Body, from: Readonly<Body>): void {
   to.lastDuckTime = from.lastDuckTime;
   to.fullDuckX = from.fullDuckX;
   to.fullDuckZ = from.fullDuckZ;
+  to.duckTimer = from.duckTimer;
   to.maxSpeed = from.maxSpeed;
   to.time = from.time;
   to.onLadder = from.onLadder;
@@ -90,7 +91,7 @@ function blank(): Body {
   return {
     origin: vec3(), velocity: vec3(), groundNormal: vec3(), ladderNormal: vec3(), waterJumpVel: vec3(), landingVelocity: vec3(), prevPos: vec3(), currPos: vec3(),
     yaw: 0, pitch: 0, onGround: false, surfaceFriction: 1, ducked: false, ducking: false, duckFlag: false, duckHeld: false, duckFrac: 0, duckSpeed: 0,
-    rawDuckPrev: false, lastDuckTime: 0, fullDuckX: 0, fullDuckZ: 0, maxSpeed: 0, time: 0, onLadder: false, waterLevel: WATER_LEVEL.NotInWater, waterJumpTime: 0,
+    rawDuckPrev: false, lastDuckTime: 0, fullDuckX: 0, fullDuckZ: 0, duckTimer: 0, maxSpeed: 0, time: 0, onLadder: false, waterLevel: WATER_LEVEL.NotInWater, waterJumpTime: 0,
     surfing: false, surfedSinceGrounded: false, landPunch: 0, stamina: 0, oldJump: false, ladderJumpAllowedAt: 0, hasWalkMovedSinceLastJump: false,
     fallVelocity: 0, groundTicksSinceLanding: 0, hasJumpedBefore: false, stuckTicks: 0, blockedTicks: 0,
     input: { forward: false, back: false, left: false, right: false, jump: false, duck: false, walk: false, reset: false },

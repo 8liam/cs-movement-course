@@ -5,6 +5,7 @@ import type { ScoreEvent } from '../sandbox/sandbox.types';
 /** The movement settings in the corner of the screen. */
 export function describeMovement(movement: MovementSettings): string {
   return [
+    ...(movement.game === 'css' ? ['player of CS:S'] : []),
     `air accelerate ${movement.airAccelerate}`,
     `auto bhop ${movement.autobhop ? 'on' : 'off'}`,
     `takeoff clamp ${movement.bhopSpeedClamp ? '286' : movement.prestrafe === 'kzt' ? '380' : movement.prestrafe === 'skz' ? 'as SimpleKZ' : 'off'}`,

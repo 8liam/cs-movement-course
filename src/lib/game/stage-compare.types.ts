@@ -1,3 +1,4 @@
+import type { TickRate } from '../room/room.types';
 import type { RunKind } from './run-shelf.config';
 
 /** A run by its clock, in ticks. */
@@ -21,7 +22,7 @@ export interface Split {
   /** From 1. Null at the finish. */
   readonly stage: number | null;
   readonly ticks: number;
-  readonly tickRate: number;
+  readonly tickRate: TickRate;
   /** The other run at the same place, or null when there is none or its clock there is not known. */
   readonly than: number | null;
   readonly against: Against | null;
@@ -42,7 +43,7 @@ export interface StageRow {
 export interface StageTable {
   readonly rows: readonly StageRow[];
   readonly ticks: number;
-  readonly tickRate: number;
+  readonly tickRate: TickRate;
   /** The time of the other run, or null without one. */
   readonly than: number | null;
   readonly against: Against | null;

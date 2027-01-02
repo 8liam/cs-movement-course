@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { FREE_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
+import { FREE_MOVEMENT, KSF_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT, SURF_PRESPEED } from '../room/room.config';
 import { buildMap } from '../map/map';
 import { FIXTURE_TEXTS, mapWith, mustRead } from '../testing/map-files';
-import { layMap, roomOf } from './lay-map';
+import { tickRateOf } from '../room/tick-rate';
+import { layMap, mapTickRate, roomOf } from './lay-map';
 import { EDGE_ROOM, KILL_ROOM } from './map-file.config';
 import type { MapFile } from './map-file.types';
 
 const definitionOf = (more: Parameters<typeof mapWith>[0]): ReturnType<typeof roomOf> => roomOf('test', mapWith(more));
+
+const rateOf = (more: Parameters<typeof mapWith>[0]): number => tickRateOf(definitionOf(more));
 
 describe('what a file leaves out', () => {
   it.each([
@@ -17,11 +20,21 @@ describe('what a file leaves out', () => {
     ['skz', SKZ_MOVEMENT, undefined, true],
     ['vnl', STOCK_MOVEMENT, undefined, true],
     ['stock', STOCK_MOVEMENT, undefined, false],
+    ['ksf', KSF_MOVEMENT, SURF_PRESPEED, false],
   ] as const)('comes from the preset %s', (movement, settings, prespeed, checkpoints) => {
     const room = definitionOf({ movement });
     expect(room.settings).toEqual(settings);
     expect(room.prespeed).toBe(prespeed);
     expect(room.checkpoints).toBe(checkpoints);
+  });
+
+  it('has the tick rate of the preset, or else the usual one', () => {
+    expect(rateOf({ movement: 'surf' })).toBe(128);
+    expect(rateOf({ movement: 'ksf' })).toBe(66);
+    expect(rateOf({ movement: 'ksf', tickRate: 100 })).toBe(100);
+    // A preset that is written out is only its movement.
+    expect(rateOf({ movement: KSF_MOVEMENT })).toBe(128);
+    for (const map of [{ movement: 'surf' }, { movement: 'ksf' }, { movement: 'ksf', tickRate: 100 }] as const) expect(mapTickRate(map)).toBe(rateOf(map));
   });
 
   it('can be written over', () => {

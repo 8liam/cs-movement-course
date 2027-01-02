@@ -1,5 +1,6 @@
 import type { RunKind } from '../../lib/game/run-shelf.config';
 import type { Placing } from '../../lib/game/placing';
+import type { TickRate } from '../../lib/room/room.types';
 
 /** Somebody just finished their best run of this kind. */
 export interface Finish {
@@ -7,7 +8,7 @@ export interface Finish {
   /** Whether a run can be with or without teleports here. */
   readonly hasCheckpoints: boolean;
   readonly ticks: number;
-  readonly tickRate: number;
+  readonly tickRate: TickRate;
   readonly teleports: number;
   readonly falls: number;
   /** The best of this kind before, in seconds. */

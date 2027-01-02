@@ -3,9 +3,10 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { Point } from '../geometry/geometry.types';
+import { FREE_MOVEMENT } from '../room/room.config';
 import { mapWith } from '../testing/map-files';
 import { layMap } from './lay-map';
-import { PHYSICS_VERSION, RULES_VERSION } from '../sandbox/sandbox.config';
+import { LIBRARY_VERSION, PHYSICS_VERSION, RULES_VERSION } from '../sandbox/sandbox.config';
 import type { MapFile, MapPart, MapZone } from './map-file.types';
 import { hashInput, mapHash } from './map-hash';
 
@@ -44,6 +45,8 @@ describe('the hash', () => {
     ['the id and name of a zone', editZone('stage', { id: 'middle', name: 'Middle' })],
     ['the text and place of a sign', { ...BASE, signs: [{ ...SIGN, text: 'Bye', at: [999, 9000, 0] }] }],
     ['the usual tick rate, which older maps do not name', { ...BASE, tickRate: 128 }],
+    ['movement that is written out, as older maps do', { ...BASE, movement: FREE_MOVEMENT }],
+    ['the usual player, which older maps do not name', { ...BASE, movement: { ...FREE_MOVEMENT, game: 'csgo' } }],
     ['a default that is written out', { ...BASE, prespeed: null, checkpoints: false, fallsBelow: -600 }],
   ])('stays the same with another: %s', (_what, map) => {
     expect(mapHash(layMap(map))).toBe(HASH);
@@ -58,7 +61,10 @@ describe('the hash', () => {
     ['one part less', { ...BASE, parts: BASE.parts.slice(0, -1) }],
     ['the solids in another order', { ...BASE, parts: BASE.parts.toReversed() }],
     ['other movement', { ...BASE, movement: 'stock' }],
+    ['the player of another game', { ...BASE, movement: { ...FREE_MOVEMENT, game: 'css' } }],
     ['another tick rate', { ...BASE, tickRate: 64 }],
+    ['66 ticks', { ...BASE, tickRate: 66 }],
+    ['100 ticks', { ...BASE, tickRate: 100 }],
     ['a prespeed', { ...BASE, prespeed: 260 }],
     ['checkpoints', { ...BASE, checkpoints: true }],
     ['the height of a fall', { ...BASE, killY: -601 }],
@@ -107,6 +113,10 @@ describe('the hash', () => {
     expect(mapHash(layMap({ ...plain, fallsBelow: -500 }))).toBe(mapHash(layMap(plain)));
   });
 
+  it('says nothing that old maps did not say', () => {
+    expect(hashInput(layMap(BASE)).split('\n').slice(0, 5)).toEqual(['hash 1', 'physics 0.9.0', 'rules 2', 'movement 100 true false free false', 'score time']);
+  });
+
   it('changes with half a degree', () => {
     expect(mapHash(layMap(editPart('one', { yaw: 0.5 })))).not.toBe(HASH);
   });
@@ -122,6 +132,6 @@ describe('the hash', () => {
 
   it('knows the physics that is installed', () => {
     const { version } = z.object({ version: z.string() }).parse(JSON.parse(readFileSync(PHYSICS_PACKAGE, 'utf8')));
-    expect(PHYSICS_VERSION).toBe(version);
+    expect(LIBRARY_VERSION).toBe(version);
   });
 });

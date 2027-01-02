@@ -25,7 +25,8 @@ function sameMovement(a: MovementSettings | null, b: MovementSettings | null): b
     a.autobhop === b.autobhop &&
     a.bhopSpeedClamp === b.bhopSpeedClamp &&
     a.prestrafe === b.prestrafe &&
-    a.stamina === b.stamina
+    a.stamina === b.stamina &&
+    (a.game ?? 'csgo') === (b.game ?? 'csgo')
   );
 }
 

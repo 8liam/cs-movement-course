@@ -2,6 +2,9 @@ import { length } from '../geometry/vector';
 import type { Point } from '../geometry/geometry.types';
 import { LIMITS } from '../map-file/map-file.config';
 import type { MapPart, PartOf } from '../map-file/map-file.types';
+import { roundOf as ticksOfRound } from '../movers/platform-way';
+import type { TickRate } from '../room/room.types';
+import { perSecond } from '../room/tick-rate';
 import { plusPoint } from './exact';
 
 export type PlatformPart = PartOf<'platform'>;
@@ -16,9 +19,10 @@ export function platformSpeed({ travel, seconds }: Pick<PlatformPart, 'travel' |
   return length(travel) / seconds;
 }
 
-/** Seconds until it is where it began, and goes the same way again. */
-export function roundOf({ seconds, wait = 0 }: Pick<PlatformPart, 'seconds' | 'wait'>): number {
-  return 2 * (seconds + wait);
+/** Seconds until it is where it began, and goes the same way again. Its times are whole ticks, so it can be a little more or less than the file says. */
+export function roundOf({ seconds, wait = 0 }: Pick<PlatformPart, 'seconds' | 'wait'>, tickRate: TickRate): number {
+  const ticks = perSecond(tickRate);
+  return ticksOfRound({ seconds, wait }, ticks) / ticks;
 }
 
 /** The booster pushing more up or down. Level is left out of the file. */

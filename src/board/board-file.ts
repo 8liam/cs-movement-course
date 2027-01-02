@@ -1,14 +1,16 @@
 import * as z from 'zod/mini';
+import { _default as withDefault } from 'zod/mini';
 import { isMapId } from '../lib/map-file/read-map';
+import { TICK_RATES } from '../lib/room/room.config';
 import {
   BOARD_LIMITS,
   BOARD_VERSION,
   DAY_PATTERN,
+  FIRST_LIST_IDS,
   HASH_PATTERN,
   LIST_IDS,
   LOGIN_PATTERN,
   RUN_PATTERN,
-  TICK_RATES,
 } from './board-file.config';
 import { LONGEST_NAME, readName } from './board-map';
 
@@ -51,6 +53,8 @@ const listSchema = z.object({
   count: z.int().check(z.gte(0)),
   runs: z.array(entrySchema).check(z.maxLength(BOARD_LIMITS.shown)),
 });
+/** Boards from before there was this tick rate do not have it. */
+const laterListSchema = withDefault(listSchema, () => ({ count: 0, runs: [] }));
 
 export const boardSchema = z.object({
   version: z.literal(BOARD_VERSION),
@@ -63,7 +67,16 @@ export const boardSchema = z.object({
   /** Closed boards belong to an older version of the map or of the game. They stay, and take no more runs. */
   isOpen: z.boolean(),
   note: z.string().check(z.maxLength(BOARD_LIMITS.note)),
-  lists: z.object({ '64': listSchema, '128': listSchema, '64-teleports': listSchema, '128-teleports': listSchema }),
+  lists: z.object({
+    '64': listSchema,
+    '128': listSchema,
+    '64-teleports': listSchema,
+    '128-teleports': listSchema,
+    '66': laterListSchema,
+    '100': laterListSchema,
+    '66-teleports': laterListSchema,
+    '100-teleports': laterListSchema,
+  }),
 });
 export type Board = z.infer<typeof boardSchema>;
 
@@ -122,16 +135,17 @@ export function listOf({ tickRate, teleports }: Pick<JudgedRun, 'tickRate' | 'te
   return teleports === 0 ? `${tickRate}` : `${tickRate}-teleports`;
 }
 
-export function tickRateOf(list: ListId): (typeof TICK_RATES)[number] {
-  return list === '64' || list === '64-teleports' ? 64 : 128;
-}
-
 /** The list of a map for runs with or without teleports. */
 export function listIdOf(tickRate: JudgedRun['tickRate'], kind: 'pro' | 'tp'): ListId {
   return listOf({ tickRate, teleports: kind === 'pro' ? 0 : 1 });
 }
 
+/** Without the lists that came later and are empty. */
+function writtenLists(lists: Board['lists']): Partial<Board['lists']> {
+  return Object.fromEntries(Object.entries(lists).filter(([id, { count }]) => count > 0 || FIRST_LIST_IDS.some((first) => first === id)));
+}
+
 /** The text of any file here, so that a change to one run is a small change to a file. */
 export function fileText(content: Board | RunFile | PersonFile | OwnerFile | RemovedFile): string {
-  return `${JSON.stringify(content, null, 2)}\n`;
+  return `${JSON.stringify('lists' in content ? { ...content, lists: writtenLists(content.lists) } : content, null, 2)}\n`;
 }

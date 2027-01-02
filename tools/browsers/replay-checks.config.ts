@@ -11,3 +11,6 @@ export const RANDOM_PLAY = {
   /** Every key without the two for checkpoints. */
   keys: 127,
 } as const;
+
+/** Maps that are also played by the player of Counter-Strike: Source. */
+export const SOURCE_PLAY = { maps: ['surf', 'bhop', 'kz'], tickRates: [66, 100] } as const;

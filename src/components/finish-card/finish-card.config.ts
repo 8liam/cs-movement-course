@@ -1,5 +1,6 @@
 import { BOARD_LIMITS } from '../../board/board-file.config';
 import type { RunKind } from '../../lib/game/run-shelf.config';
+import { perSecond } from '../../lib/room/tick-rate';
 import { counted, gap, ordinal, seconds } from '../../utils/format';
 import type { Finish, FinishWords } from './finish-card.types';
 
@@ -35,30 +36,31 @@ function wordOf({ kind, hasCheckpoints }: Finish, about: 'record' | 'first' | 'b
   return hasCheckpoints ? FINISH_TEXT[`${about}Of`](kind) : FINISH_TEXT[about];
 }
 
-function againstRival(time: number, { login, ticks }: NonNullable<Finish['rival']>, tickRate: number): string {
-  const than = ticks / tickRate;
+function againstRival(time: number, { login, ticks }: NonNullable<Finish['rival']>, rate: number): string {
+  const than = ticks / rate;
   if (time === than) return FINISH_TEXT.asFast(login);
-  return time < than ? FINISH_TEXT.fasterThan(gap(time, than, tickRate), login) : FINISH_TEXT.slowerThan(gap(than, time, tickRate), login);
+  return time < than ? FINISH_TEXT.fasterThan(gap(time, than, rate), login) : FINISH_TEXT.slowerThan(gap(than, time, rate), login);
 }
 
 /** Everything that the card says. */
 export function wordsFor(finish: Finish): FinishWords {
   const { kind, hasCheckpoints, ticks, tickRate, teleports, falls, before, rival, placing, sending } = finish;
-  const time = ticks / tickRate;
+  const rate = perSecond(tickRate);
+  const time = ticks / rate;
   const isRecord = placing?.place === 1 && sending !== 'slower';
   const on = [...(teleports > 0 ? [counted(teleports, 'teleport')] : []), ...(falls > 0 ? [counted(falls, 'fall')] : [])];
   const lines = on.length === 0 ? [] : [`${on.join(', ')}.`];
   if (isRecord && placing.leader === null) lines.push(hasCheckpoints ? FINISH_TEXT.nobodyOf(kind) : FINISH_TEXT.nobody);
   else if (isRecord && placing.leader !== null) {
-    const by = gap(time, placing.leader.ticks / tickRate, tickRate);
+    const by = gap(time, placing.leader.ticks / rate, rate);
     lines.push(placing.leader === placing.own ? FINISH_TEXT.fasterThanOwn(by) : FINISH_TEXT.fasterThan(by, placing.leader.user.login));
   }
   else {
-    if (before !== undefined) lines.push(FINISH_TEXT.fasterThanBefore(gap(time, before, tickRate)));
+    if (before !== undefined) lines.push(FINISH_TEXT.fasterThanBefore(gap(time, before, rate)));
     if (placing !== null && sending !== 'slower') lines.push(placing.place === null ? FINISH_TEXT.behind : FINISH_TEXT.place(placing.place));
   }
   // A record is often one over the rival, and then it is said already.
-  if (rival !== null && !(isRecord && placing.leader?.user.login === rival.login)) lines.push(againstRival(time, rival, tickRate));
+  if (rival !== null && !(isRecord && placing.leader?.user.login === rival.login)) lines.push(againstRival(time, rival, rate));
   if (sending === 'too-long') lines.push(FINISH_TEXT.tooLong);
   if (sending === 'slower') lines.push(FINISH_TEXT.slower);
   return {

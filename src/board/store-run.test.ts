@@ -2,6 +2,7 @@ import { readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promi
 import { join } from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { emptyMap } from '../lib/map-file/empty-map';
 import { layMap } from '../lib/map-file/lay-map';
 import type { MapFile } from '../lib/map-file/map-file.types';
@@ -80,6 +81,27 @@ describe('a board', () => {
     expect(await send(1, 'mapper/hops', await runText(HOPS))).toBeNull();
     expect(await listed(HASH, '128')).toEqual(['person-1 174', 'person-2 187', 'person-3 187']);
     expect((await folder.board(HASH))?.lists['128'].count).toBe(3);
+  });
+
+  it('has lists for 66 and 100 ticks once there is a run, and reads older files without them', async () => {
+    const maps = { 'mapper/sixty': { ...HOPS, movement: 'ksf' }, 'mapper/hundred': { ...HOPS, movement: 'ksf', tickRate: 100 } } as const;
+    await repository.remove();
+    repository = await makeRepository({ 'mapper/hops': HOPS, ...maps });
+    folder = new BoardFolder(repository.root);
+    const filed = async (map: string): Promise<readonly string[]> => {
+      const text = await readFile(join(repository.root, 'boards', `${map}.json`), 'utf8');
+      return Object.keys(z.object({ lists: z.looseObject({}) }).parse(JSON.parse(text)).lists);
+    };
+    const first = ['64', '64-teleports', '128', '128-teleports'];
+    expect(await send(1, 'mapper/hops', await runText(HOPS))).toBeNull();
+    expect((await filed(HASH)).toSorted()).toEqual(first.toSorted());
+    expect((await boardOf(HASH)).lists['66']).toEqual({ count: 0, runs: [] });
+    for (const [name, rate] of [['mapper/sixty', '66'], ['mapper/hundred', '100']] as const) {
+      const hash = mapHash(layMap(maps[name]));
+      expect(await send(2, name, await runText(maps[name]))).toBeNull();
+      expect((await filed(hash)).toSorted()).toEqual([...first, rate].toSorted());
+      expect((await listed(hash, rate)).length).toBe(1);
+    }
   });
 
   it('goes by when a run came, and not by the number of its issue', async () => {
@@ -202,7 +224,7 @@ describe('a result', () => {
       { ...judged, run: { ...run, hash: '../../x' } },
       { ...judged, run: { ...run, map: '../maps' } },
       { ...judged, run: { ...run, ticks: -1 } },
-      { ...judged, run: { ...run, tickRate: 100 } },
+      { ...judged, run: { ...run, tickRate: 90 } },
       { ...judged, run: { ...run, data: 'a b' } },
       { version: 1, kind: 'refused', issue: 1, user: { id: 1, login: 'a' }, reason: 'because @you' },
       { version: 1, kind: 'refused', issue: 1, user: { id: 1, login: 'a' }, reason: 'constructor' },

@@ -1,7 +1,8 @@
 import type { PlayerController } from '@unsurf/cs-movement';
 import { describe, expect, it } from 'vitest';
-import { FREE_MOVEMENT, KZT_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../../lib/room/room.config';
+import { FREE_MOVEMENT, KSF_MOVEMENT, KZT_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../../lib/room/room.config';
 import { TICK_RATES } from '../../lib/room/room.config';
+import { perSecond } from '../../lib/room/tick-rate';
 import { PLAIN_ROOM } from '../../lib/testing/fixtures';
 import { roomSandbox } from '../../lib/testing/room-sandbox';
 import { Random } from '../moves/random';
@@ -24,14 +25,14 @@ function press({ input }: PlayerController, random: Random, rate: number): void 
   input.duck = random.chance(0.1);
 }
 
-const MOVEMENTS = { free: FREE_MOVEMENT, kzt: KZT_MOVEMENT, skz: SKZ_MOVEMENT, stock: STOCK_MOVEMENT } as const;
+const MOVEMENTS = { free: FREE_MOVEMENT, kzt: KZT_MOVEMENT, skz: SKZ_MOVEMENT, stock: STOCK_MOVEMENT, ksf: KSF_MOVEMENT } as const;
 
 describe.each(TICK_RATES)('a copy of a player at %i ticks', (rate) => {
   it.each(Object.entries(MOVEMENTS))('goes on in the same way: %s', (_name, movement) => {
     const [first, second] = [roomSandbox(PLAIN_ROOM), roomSandbox(PLAIN_ROOM)];
     for (const sandbox of [first, second]) sandbox.overrideMovement(movement);
     const [random, other] = [new Random(1), new Random(2)];
-    const dt = 1 / rate;
+    const dt = 1 / perSecond(rate);
     let turn = 0;
     let onGround = 0;
     for (let tick = 0; tick < SECONDS * rate; tick++) {
@@ -51,8 +52,8 @@ describe.each(TICK_RATES)('a copy of a player at %i ticks', (rate) => {
       second.player.yaw = first.player.yaw;
       Object.assign(second.player.input, first.player.input);
       for (const { player } of [first, second]) player.tick(dt);
-      const { origin, velocity, kztPrestrafe, simpleKz } = first.player;
-      expect(second.player).toMatchObject({ origin, velocity, kztPrestrafe, simpleKz });
+      const { origin, velocity, duckFrac, kztPrestrafe, simpleKz } = first.player;
+      expect(second.player).toMatchObject({ origin, velocity, duckFrac, kztPrestrafe, simpleKz });
       if (first.player.onGround) onGround++;
     }
     // Most of what there is to remember is about the ground and hops from it.

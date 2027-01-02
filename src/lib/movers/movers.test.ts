@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapFile, MapPart } from '../map-file/map-file.types';
 import { TICK_RATES } from '../room/room.config';
+import { perSecond } from '../room/tick-rate';
 import type { TickRate } from '../room/room.types';
 import { Sandbox } from '../sandbox/sandbox';
 import type { SandboxEvents } from '../sandbox/sandbox.types';
@@ -14,7 +15,7 @@ const WALL: MapPart = { id: 'wall', type: 'block', min: [300, 0, -400], max: [31
 
 function sandboxOf(rate: TickRate, parts: readonly MapPart[], more: Partial<Omit<MapFile, 'parts'>> = {}, events: SandboxEvents = {}): Sandbox {
   const sandbox = roomSandbox(moverRoom(parts, { tickRate: rate, ...more }), events);
-  sandbox.settings.tickRate = rate;
+  sandbox.settings.tickRate = perSecond(rate);
   return sandbox;
 }
 
@@ -49,6 +50,9 @@ describe('the way of a platform', () => {
 });
 
 describe.each(TICK_RATES)('a platform at %i ticks', (rate) => {
+  const real = perSecond(rate);
+  /** A way takes whole ticks, and at 66 a second is not a whole number of them. */
+  const speedOf = (units: number, seconds: number): number => (units * real) / Math.round(seconds * real);
   /** On top of it, after a moment to land. */
   function riding(plan: Parameters<typeof platform>[0], parts: readonly MapPart[] = []): Sandbox {
     const sandbox = sandboxOf(rate, [platform({ wait: 1, ...plan }), ...parts]);
@@ -67,7 +71,7 @@ describe.each(TICK_RATES)('a platform at %i ticks', (rate) => {
     let [highest, farthest] = [0, 0];
     run(sandbox, 10, () => {
       const { player } = sandbox;
-      const progress = progressAt({ ...platform({ travel }), wait: 1, offset: 0 }, sandbox.ticksSinceSpawn, rate);
+      const progress = progressAt({ ...platform({ travel }), wait: 1, offset: 0 }, sandbox.ticksSinceSpawn, real);
       expect(player.onGround).toBe(true);
       expect(player.horizontalSpeed).toBe(0);
       expect(player.origin.x).toBeCloseTo(travel[0] * progress, 6);
@@ -86,14 +90,14 @@ describe.each(TICK_RATES)('a platform at %i ticks', (rate) => {
     const { player } = sandbox;
     const from = player.origin.x;
     player.input.jump = true;
-    sandbox.tick(1 / rate);
+    sandbox.tick(1 / real);
     player.input.jump = false;
     expect(player.onGround).toBe(false);
-    expect(player.velocity.x).toBeCloseTo(256, 6);
-    while (!player.onGround) sandbox.tick(1 / rate);
+    expect(player.velocity.x).toBeCloseTo(speedOf(512, 2), 6);
+    while (!player.onGround) sandbox.tick(1 / real);
     expect(player.horizontalSpeed).toBeCloseTo(0, 6);
     // Straight up on it is straight down on it.
-    expect(player.origin.x).toBeCloseTo(progressAt({ ...platform(), wait: 1, offset: 0 }, sandbox.ticksSinceSpawn, rate) * 512, 6);
+    expect(player.origin.x).toBeCloseTo(progressAt({ ...platform(), wait: 1, offset: 0 }, sandbox.ticksSinceSpawn, real) * 512, 6);
     expect(player.origin.x).toBeGreaterThan(from + 100);
   });
 
@@ -104,11 +108,11 @@ describe.each(TICK_RATES)('a platform at %i ticks', (rate) => {
     const { player } = sandbox;
     const from = player.origin.y;
     player.input.jump = true;
-    sandbox.tick(1 / rate);
+    sandbox.tick(1 / real);
     player.input.jump = false;
     let top = 0;
     while (player.velocity.y > 0) {
-      sandbox.tick(1 / rate);
+      sandbox.tick(1 / real);
       top = player.origin.y - from;
     }
     return top;
@@ -124,8 +128,8 @@ describe.each(TICK_RATES)('a platform at %i ticks', (rate) => {
     put(sandbox, 0, 217, -136);
     run(sandbox, 1);
     player.input.right = true;
-    while (player.onGround) sandbox.tick(1 / rate);
-    expect(player.velocity.z).toBeCloseTo(-256, 6);
+    while (player.onGround) sandbox.tick(1 / real);
+    expect(player.velocity.z).toBeCloseTo(-speedOf(1024, 4), 6);
     expect(player.velocity.x).toBeGreaterThan(200);
   });
 
@@ -211,7 +215,7 @@ describe.each(TICK_RATES)('a platform at %i ticks', (rate) => {
     expect(sandbox.run).toMatchObject({ phase: 'running', stage: 1 });
     const { ticksSinceSpawn } = sandbox;
     put(sandbox, 0, -200, -350);
-    sandbox.tick(1 / rate);
+    sandbox.tick(1 / real);
     expect(sandbox.run).toMatchObject({ phase: 'running', stage: 1, falls: 1 });
     expect(sandbox.ticksSinceSpawn).toBe(ticksSinceSpawn + 1);
     sandbox.reset('player');
@@ -226,27 +230,32 @@ describe.each(TICK_RATES)('a platform at %i ticks', (rate) => {
     put(sandbox, 270, 1, -136);
     const before = sandbox.ticksSinceSpawn;
     run(sandbox, 1.25);
-    expect(sandbox.run).toMatchObject({ phase: 'running', stage: 1, falls: 1, ticks: 1.25 * rate });
-    expect(sandbox.ticksSinceSpawn).toBe(before + 1.25 * rate);
+    expect(sandbox.run).toMatchObject({ phase: 'running', stage: 1, falls: 1, ticks: Math.ceil(1.25 * real) });
+    expect(sandbox.ticksSinceSpawn).toBe(before + Math.ceil(1.25 * real));
     expect(sandbox.player.origin.z).toBeCloseTo(-350, 3);
   });
 
   it('takes a checkpoint along, and does not go back in time for it', () => {
     const sandbox = sandboxOf(rate, [platform({ travel: [512, 0, 0], wait: 1 })], { checkpoints: true });
+    const way = () => progressAt({ ...platform(), wait: 1, offset: 0 }, sandbox.ticksSinceSpawn, real) * 512;
     put(sandbox, 10, 17, -130);
     run(sandbox, 1.5);
     const { player } = sandbox;
     const [x, z] = [player.origin.x, player.origin.z];
-    expect(x).toBeCloseTo(10 + 128, 6);
+    const from = way();
+    expect(from).toBeCloseTo(128, -1);
+    expect(x).toBeCloseTo(10 + from, 6);
     expect(sandbox.setCheckpoint()).toBe(true);
     put(sandbox, 0, 1, -800);
     run(sandbox, 1);
     expect(sandbox.teleport()).toBe(true);
-    expect(player.origin.x).toBeCloseTo(x + 256, 6);
+    expect(way() - from).toBeCloseTo(256, -1);
+    expect(player.origin.x).toBeCloseTo(x + way() - from, 6);
     expect(player.origin.z).toBe(z);
     run(sandbox, 0.25);
     expect(player.onGround).toBe(true);
-    expect(player.origin.x).toBeCloseTo(x + 320, 6);
+    expect(way() - from).toBeCloseTo(320, -1);
+    expect(player.origin.x).toBeCloseTo(x + way() - from, 6);
   });
 
   it('keeps a player out of a checkpoint that it is in the place of', () => {
@@ -270,15 +279,17 @@ describe.each(TICK_RATES)('a platform at %i ticks', (rate) => {
     // In the middle of its ticks there are those of the first, who has been here for longer.
     run(first, 0.75);
     const second = new Sandbox(first.map);
-    second.settings.tickRate = rate;
+    second.settings.tickRate = real;
     put(second, 0, 17, -136);
-    run(second, 1.5, () => first.tick(1 / rate));
+    run(second, 0.5, () => first.tick(1 / real));
+    run(second, 1, () => first.tick(1 / real));
     expect(second.player.origin).toEqual(alone.player.origin);
     expect(first.player.origin.x).toBeGreaterThan(second.player.origin.x + 50);
   });
 });
 
 describe.each(TICK_RATES)('a booster at %i ticks', (rate) => {
+  const real = perSecond(rate);
   it('gives its speed once, however long someone is in it and however often they come', () => {
     const lane = booster({ min: [-64, 0, -600], max: [64, 32, -72], pitch: 0, speed: 700 });
     const sandbox = sandboxOf(rate, [lane]);
@@ -308,7 +319,7 @@ describe.each(TICK_RATES)('a booster at %i ticks', (rate) => {
     const top = topFrom(1);
     // 600 up against a gravity of 800.
     expect(top).toBeGreaterThan(600 ** 2 / 1600);
-    expect(top).toBeLessThan(600 ** 2 / 1600 + 8 + 600 / rate);
+    expect(top).toBeLessThan(600 ** 2 / 1600 + 8 + 600 / real);
     expect(Math.abs(topFrom(200) - top)).toBeLessThan(600 / rate + 1);
   });
 
@@ -316,11 +327,11 @@ describe.each(TICK_RATES)('a booster at %i ticks', (rate) => {
     const sandbox = sandboxOf(rate, [booster({ pitch: 0, speed: 400, min: [-64, 100, -200], max: [64, 300, -72] })]);
     put(sandbox, 0, 200, -100);
     Object.assign(sandbox.player.velocity, { x: 50, z: -900 });
-    sandbox.tick(1 / rate);
+    sandbox.tick(1 / real);
     expect(sandbox.player.velocity.z).toBeCloseTo(-900, 6);
     put(sandbox, 0, 200, -100);
     Object.assign(sandbox.player.velocity, { x: 50, z: 300 });
-    sandbox.tick(1 / rate);
+    sandbox.tick(1 / real);
     expect(sandbox.player.velocity.z).toBeCloseTo(-400, 6);
     expect(sandbox.player.velocity.x).toBeCloseTo(50, 6);
   });
@@ -331,7 +342,7 @@ describe.each(TICK_RATES)('a booster at %i ticks', (rate) => {
     sandbox.player.velocity.z = -3000;
     put(sandbox, 0, 200, -83);
     sandbox.player.velocity.z = -3000;
-    sandbox.tick(1 / rate);
+    sandbox.tick(1 / real);
     expect(sandbox.player.velocity.z).toBeCloseTo(-3500, 6);
   });
 
@@ -341,7 +352,7 @@ describe.each(TICK_RATES)('a booster at %i ticks', (rate) => {
     put(sandbox, 0, 1, -40);
     run(sandbox, 0.1);
     Object.assign(player.input, { forward: true, jump: true });
-    sandbox.tick(1 / rate);
+    sandbox.tick(1 / real);
     player.input.jump = false;
     run(sandbox, 1.5);
     expect(sandbox.jumps.state).toMatchObject({ takeoffs: 1, landings: 0 });

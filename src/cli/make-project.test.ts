@@ -7,7 +7,7 @@ import { readConfig } from '../lib/course-config/read-config';
 import { LIMITS } from '../lib/map-file/map-file.config';
 import { readMap } from '../lib/map-file/read-map';
 import { MODES } from '../lib/room/room.config';
-import { PHYSICS_VERSION } from '../lib/sandbox/sandbox.config';
+import { LIBRARY_VERSION } from '../lib/sandbox/sandbox.config';
 import { makeTestFolder } from '../lib/testing/dev-project';
 import type { TestFolder } from '../lib/testing/dev-project';
 import type { Wish } from './arguments';
@@ -47,7 +47,7 @@ describe('makeProject', () => {
     await make({ folder: 'a' });
     expect(JSON.parse(await read('a', 'package.json'))).toMatchObject({
       name: 'a',
-      dependencies: { 'cs-movement-course': OWN.version, '@unsurf/cs-movement': PHYSICS_VERSION, vite: expect.any(String) },
+      dependencies: { 'cs-movement-course': OWN.version, '@unsurf/cs-movement': LIBRARY_VERSION, vite: expect.any(String) },
     });
   });
 

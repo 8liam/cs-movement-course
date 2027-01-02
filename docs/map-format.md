@@ -38,9 +38,9 @@ The least size of anything is 0.01. That holds as well for what a part is cut in
 | `title` | 1 to 80 characters |
 | `mode` | `bhop`, `surf` or `kz`. Where it hangs in the hub, and what the editor offers first. It changes no physics |
 | `author` | Optional, at most 80 characters. Only shown |
-| `movement` | A [preset](#movement). Or an object with all of `airAccelerate`, `autobhop`, `bhopSpeedClamp`, `prestrafe`, `stamina`. `airAccelerate` goes from 0 to 10,000, `prestrafe` is `off`, `free`, `kzt` or `skz`, the others are `true` or `false` |
-| `tickRate` | Optional, 64 or 128. How many ticks a second this map is played with, by everybody. 128 when left out |
-| `prespeed` | Optional. Most horizontal speed in the start zone, 1 to 3,500. The `surf` preset has 260 when this is left out, `null` turns it off. Without one, a run-up and one jump out of the zone keep all their speed. A hop right after a landing, and flying back into the zone, are held to 250 |
+| `movement` | A [preset](#movement). Or an object with all of `airAccelerate`, `autobhop`, `bhopSpeedClamp`, `prestrafe`, `stamina`. `airAccelerate` goes from 0 to 10,000, `prestrafe` is `off`, `free`, `kzt` or `skz`, the others are `true` or `false`. It may also have a `game`: `csgo`, which is what it is when left out, or `css` for [the player of Counter-Strike: Source](#counter-strike-source) |
+| `tickRate` | Optional: 64, 66, 100 or 128. How many ticks a second this map is played with, by everybody. When left out it is 66 with the `ksf` preset and 128 with everything else. 66 is a name, as it is on servers: a tick takes 15 ms, so there are 66.67 of them in a second |
+| `prespeed` | Optional. Most horizontal speed in the start zone, 1 to 3,500. The `surf` and `ksf` presets have 260 when this is left out, `null` turns it off. Without one, a run-up and one jump out of the zone keep all their speed. A hop right after a landing, and flying back into the zone, are held to 250 |
 | `checkpoints` | Optional. Teleport checkpoints. On for `kz`, `kzt`, `skz` and `vnl` when left out. In a map without them the keys for them do nothing |
 | `spawn` | Feet position, `yaw`, and an optional `pitch` |
 | `parts` | Everything solid, moving platforms, ladders, water and boosters, in order |
@@ -59,8 +59,15 @@ The least size of anything is 0.01. That holds as well for what a part is cut in
 | `skz` | SimpleKZ of GOKZ | Yes, SimpleKZ itself has none | `skz`, about 276 with any key and a turn | 260: a fifth of the landing speed, and 200 |
 | `vnl` | Vanilla of GOKZ | No | `off` | 286 at most |
 | `stock` | The same as `vnl`, without checkpoints | No | `off` | 286 at most |
+| `ksf` | The surf servers of KSF, in Counter-Strike: Source. It limits the speed out of the start as `surf` does | Yes | `free` | 300 |
 
 `kzt` and `skz` are more than a prestrafe: ladders climb at 200 u/s and not at 156, and the ground accelerates as on those servers. GOKZ runs at 128 ticks, and so does a map here that names no other `tickRate`. The slope fix and the faster duck of SimpleKZ are not in the physics.
+
+### Counter-Strike: Source
+
+`"game": "css"` and the `ksf` preset have the player of Counter-Strike: Source. It is 62 units tall and 45 ducked, where the one of CS:GO is 72 and 54. Ducking takes 0.4 seconds and standing up 0.2. There is no jump while the player stands up. Without auto bhop, a jump key that went down in that time has to be pressed again. Ground friction is 4 and acceleration 10, which is what the public Source SDK has as the defaults.
+
+`ksf` has an `airAccelerate` of 150 and 66 ticks. Most KSF servers run at 66, and two at 100: write `"tickRate": 100` for those. KSF does not publish its settings. The 150 is what players report, and the 260 out of the start is the one of the `surf` preset. The sizes were looked up, and the heights of jumps match [Valve's table for Counter-Strike: Source](https://developer.valvesoftware.com/wiki/Dimensions_(Half-Life_2_and_Counter-Strike:_Source)). How high the eyes of a ducked player are, 47, has no source.
 
 Unknown keys are errors, so a spelling mistake is found and nothing is dropped in silence. Everything in the three lists has an `id`, and may have a `name` of at most 80 characters for the person who edits it. An `id` follows the rule for the id of a map and is used once in the whole file: a zone may not have the `id` of a part. A key that is written twice in the same `{ }` is an error too, because JSON would drop the first without a word.
 
@@ -223,13 +230,15 @@ What the file does not say comes from the rest of it:
 
 A replay and a board belong to one version of a map. The hash is SHA-256, in hex, over one canonical text of everything that decides a run and nothing else:
 
-- the version of the hash itself, the exact version of `@unsurf/cs-movement`, and the version of the rules that the sandbox adds: the clock, stages, falls, checkpoints and the start
-- `tickRate`, but only when it is 64, so that maps from before there was a choice keep their hash
+- the version of the hash itself, the version of the physics, and the version of the rules that the sandbox adds: the clock, stages, falls, checkpoints and the start
+- `tickRate`, but only when it is not 128, and `game`, but only when it is not `csgo`, so that maps from before there was a choice keep their hash
 - the movement settings, whether there is a clock, `prespeed`, `checkpoints`, `killY` and `fallsBelow`, with the defaults filled in. `fallsBelow` counts only in a map with stages
 - the spawn, and every solid, ladder and body of water as its bounds and brush planes, in order
 - only when the map has any: the version of the rules for platforms and boosters, each platform with its way and its times, and each booster with its direction and speed. So maps from before 0.6.0 keep their hash
 - the zones, with the spawn, `fallsBelow` and `isWarp` of each stage
 - the edge of the map, only its X and Z, because leaving it to a side is a fall and leaving it over the top is not
+
+The version of the physics is the last version of `@unsurf/cs-movement` that changed how an older map plays: 0.9.0. A newer one that only adds something, such as 0.10.0 with Counter-Strike: Source, is not in the hash. Maps keep their boards through it. `PHYSICS_VERSION` is the one in the hash, and `LIBRARY_VERSION` the one that is installed.
 
 Each of these is one line of words with a space between them, and numbers are written the way JavaScript does. `hashInput` gives the text.
 
@@ -242,9 +251,11 @@ Four numbers can change, each for a reason of its own.
 | What changes | What happens to maps and boards |
 | --- | --- |
 | `version` of a file | Every version keeps its reader, so an old file stays readable. A package that is older than the file says to update |
-| The physics, `@unsurf/cs-movement` | Every map gets a new hash, and so a new board. The old boards stay for the old version, if [anybody has a run on them](leaderboard.md#versions-of-a-map) |
+| What `@unsurf/cs-movement` does in a map that could be made before | Every map gets a new hash, and so a new board. The old boards stay for the old version, if [anybody has a run on them](leaderboard.md#versions-of-a-map) |
 | The rules of a run: the clock, stages, falls, checkpoints, the start | The same |
 | The way the text of the hash is put together | The same |
+
+The `ksf` preset, `game`, and 66 and 100 ticks came after 0.6.0. A package that does not know them refuses the map with an error, and `version` stayed 1.
 
 Platforms and boosters came with 0.6.0, and `version` stayed 1, because nothing about older maps changed. An older package does not know the two types. It refuses such a map with an error at the part, like `Part "ferry": type has to be block, wedge, hull, column, stairs, window, ramp, ladder or water. It is "platform".` It never plays the map without them. Update the package to play it.
 

@@ -1,4 +1,6 @@
+import { GAMES } from '@unsurf/cs-movement';
 import * as z from 'zod/mini';
+import { TICK_RATES } from '../room/room.config';
 import { FILE_FORMAT, REPLAY_LIMITS, REPLAY_VERSION } from './replay.config';
 
 const movementSchema = z.strictObject({
@@ -7,6 +9,7 @@ const movementSchema = z.strictObject({
   bhopSpeedClamp: z.boolean(),
   prestrafe: z.enum(['off', 'free', 'kzt', 'skz']),
   stamina: z.boolean(),
+  game: z.exactOptional(z.enum(GAMES)),
 });
 
 export const headerSchema = z.strictObject({
@@ -15,7 +18,7 @@ export const headerSchema = z.strictObject({
   map: z.string().check(z.minLength(1), z.maxLength(REPLAY_LIMITS.map)),
   hash: z.string().check(z.regex(/^[0-9a-f]{64}$/)),
   physics: z.string().check(z.minLength(1), z.maxLength(REPLAY_LIMITS.version)),
-  tickRate: z.union([z.literal(64), z.literal(128)]),
+  tickRate: z.union(TICK_RATES.map((rate) => z.literal(rate))),
   /** Degrees for one count of the mouse. */
   unit: z.number().check(z.positive(), z.lte(REPLAY_LIMITS.unit)),
   ticks: z.int().check(z.gte(1), z.lte(REPLAY_LIMITS.ticks)),

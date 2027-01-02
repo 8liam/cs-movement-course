@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest';
 import { roomOf } from '../map-file/lay-map';
 import { buildRoom } from '../map/map';
+import { FREE_MOVEMENT } from '../room/room.config';
 import { SPAWN_LIFT } from '../sandbox/sandbox.config';
 import { mapWith } from '../testing/map-files';
 import { feetBelow } from './play-spot';
 import { EYE_HEIGHT } from './playtest.config';
 
 const map = mapWith();
-const room = { ...buildRoom(roomOf('test', map)), definition: { killY: -500 } };
+const room = { ...buildRoom(roomOf('test', map)), definition: { killY: -500, settings: FREE_MOVEMENT } };
 
 it('puts the feet on the floor below the camera', () => {
   const feet = feetBelow(room, [10, 400, 20]);

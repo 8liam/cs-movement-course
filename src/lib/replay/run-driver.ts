@@ -2,7 +2,7 @@ import type { PlayerController } from '@unsurf/cs-movement';
 import { ViewAngles } from '../input/view-angles';
 import type { SandboxMap } from '../map/map.types';
 import type { TickRate } from '../room/room.types';
-import { tickRateOf } from '../room/tick-rate';
+import { perSecond, tickRateOf } from '../room/tick-rate';
 import { Sandbox } from '../sandbox/sandbox';
 import type { SandboxEvents } from '../sandbox/sandbox.types';
 import { CHECKPOINT_BIT, KEY_BITS, TELEPORT_BIT } from './replay.config';
@@ -49,7 +49,7 @@ export class RunDriver {
     this.sandbox = new Sandbox(map, {
       ...events,
       onRoomChange: (room) => {
-        this.sandbox.settings.tickRate = this.tickRate;
+        this.sandbox.settings.tickRate = perSecond(this.tickRate);
         events.onRoomChange?.(room);
       },
       onPlace: (placement) => {
@@ -57,7 +57,7 @@ export class RunDriver {
         events.onPlace?.(placement);
       },
     });
-    this.sandbox.settings.tickRate = this.tickRate;
+    this.sandbox.settings.tickRate = perSecond(this.tickRate);
   }
 
   get tickRate(): TickRate {
@@ -92,6 +92,6 @@ export class RunDriver {
     }
     const { input } = sandbox.player;
     for (const key of KEYS) input[key] = (keys & KEY_BITS[key]) !== 0;
-    sandbox.tick(1 / this.tickRate);
+    sandbox.tick(1 / sandbox.settings.tickRate);
   }
 }

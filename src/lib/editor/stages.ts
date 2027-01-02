@@ -1,5 +1,7 @@
-import { HULL_HALF_WIDTH, HULL_STAND_HEIGHT, STANDABLE_NORMAL, World, vec3 } from '@unsurf/cs-movement';
+import { HULL_HALF_WIDTH, HULL_STAND_HEIGHT, STANDABLE_NORMAL, World, bodyOf, vec3 } from '@unsurf/cs-movement';
+import type { PlayerBody } from '@unsurf/cs-movement';
 import type { Box, Point } from '../geometry/geometry.types';
+import { movementOf } from '../map-file/lay-map';
 import type { MapFile, MapSpawn, StageZone } from '../map-file/map-file.types';
 import { SPAWN_LIFT } from '../sandbox/sandbox.config';
 import { laidPart, middleOf } from './bounds';
@@ -9,8 +11,6 @@ import { snap, tidy } from './exact';
 import { SPAWN_DROP, SPAWN_SPOTS, SPAWN_STEP, SPAWN_TURN } from './stages.config';
 import { plainYaw } from './turn-thing';
 
-const MINS = vec3(-HULL_HALF_WIDTH, 0, -HULL_HALF_WIDTH);
-const MAXS = vec3(HULL_HALF_WIDTH, HULL_STAND_HEIGHT, HULL_HALF_WIDTH);
 const DEGREES = 180 / Math.PI;
 
 export interface NumberedStage {
@@ -56,12 +56,12 @@ function worldAround(map: MapFile, { min, max }: Box): World {
 }
 
 /** Where someone stands who comes down at x and z in a box. Null when there is no floor or no room. */
-function floorIn(world: World, { min, max }: Box, x: number, z: number): Point | null {
+function floorIn(world: World, { mins, standMaxs }: PlayerBody, { min, max }: Box, x: number, z: number): Point | null {
   // From the top of the box, or from its bottom where the top is inside of something.
   for (const y of [max[1], min[1] + SPAWN_LIFT]) {
     const feet = vec3(x, y, z);
-    if (!world.isPositionFree(feet, MINS, MAXS)) continue;
-    const { fraction, normal, endPos } = world.trace(feet, vec3(x, min[1] - SPAWN_DROP, z), MINS, MAXS);
+    if (!world.isPositionFree(feet, mins, standMaxs)) continue;
+    const { fraction, normal, endPos } = world.trace(feet, vec3(x, min[1] - SPAWN_DROP, z), mins, standMaxs);
     if (fraction < 1 && normal !== null && normal.y >= STANDABLE_NORMAL) return [x, snap(endPos.y, SPAWN_STEP), z];
   }
   return null;
@@ -77,11 +77,12 @@ function spotsAlong(low: number, high: number): readonly number[] {
 /** Where a player stands in a new stage: on the floor closest to its middle. Where there is none, in the middle. */
 export function standIn(map: MapFile, box: Box): Point {
   const world = worldAround(map, box);
+  const body = bodyOf(movementOf(map));
   const [x, , z] = middleOf(box);
   const spots = spotsAlong(box.min[0], box.max[0]).flatMap((a) => spotsAlong(box.min[2], box.max[2]).map((b) => [a, b] as const));
   const far = ([a, b]: readonly [number, number]): number => Math.hypot(a - x, b - z);
   for (const [a, b] of spots.toSorted((one, other) => far(one) - far(other))) {
-    const feet = floorIn(world, box, a, b);
+    const feet = floorIn(world, body, box, a, b);
     if (feet !== null) return feet;
   }
   return [x, box.min[1], z];

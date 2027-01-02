@@ -1,4 +1,6 @@
 import type { StageRow, StageTable } from '../../lib/game/stage-compare.types';
+import type { TickRate } from '../../lib/room/room.types';
+import { perSecond } from '../../lib/room/tick-rate';
 import { difference, seconds } from '../../utils/format';
 import type { ComparedTime } from './stage-table.types';
 
@@ -19,9 +21,10 @@ export const TABLE_TEXT = {
 export const SHOWN_ROWS = 12;
 
 /** A time against another one, with a sign and a colour. */
-export function compare(ticks: number, than: number, tickRate: number): ComparedTime {
+export function compare(ticks: number, than: number, tickRate: TickRate): ComparedTime {
+  const rate = perSecond(tickRate);
   return {
-    text: difference(ticks / tickRate, than / tickRate, tickRate),
+    text: difference(ticks / rate, than / rate, rate),
     state: ticks < than ? 'ahead' : ticks > than ? 'behind' : 'even',
   };
 }
@@ -38,6 +41,6 @@ export function rowsToShow({ rows }: StageTable): readonly StageRow[] {
   return rows.filter((row) => shown.has(row));
 }
 
-export function timeOf(ticks: number, tickRate: number): string {
-  return seconds(ticks / tickRate);
+export function timeOf(ticks: number, tickRate: TickRate): string {
+  return seconds(ticks / perSecond(tickRate));
 }

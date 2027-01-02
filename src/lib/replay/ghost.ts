@@ -2,6 +2,7 @@ import type { BuiltRoom } from '../map/map.types';
 import { GHOST_TICKS_PER_FRAME } from './ghost.config';
 import { ReplayPlayer } from './replay-player';
 import type { Replay } from './replay.types';
+import { perSecond } from '../room/tick-rate';
 
 /** Where to draw it: the middle of its feet, and how tall it is. */
 export interface GhostSpot {
@@ -32,7 +33,7 @@ export class Ghost {
 
   /** Call once a frame, with the clock of the player in seconds. At 0 it gets ready. False while it is catching up. */
   follow(clock: number): boolean {
-    const time = this.lead + Math.max(0, clock) * this.replay.header.tickRate;
+    const time = this.lead + Math.max(0, clock) * perSecond(this.replay.header.tickRate);
     const target = Math.ceil(time);
     if (target < this.player.ticks) this.player = new ReplayPlayer(this.room, this.replay);
     for (let count = 0; count < GHOST_TICKS_PER_FRAME && this.player.ticks < target; count++) {

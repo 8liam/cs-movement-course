@@ -48,12 +48,14 @@ function zoneLines(name: string, zones: readonly Box[]): string[] {
 export function hashInput({ definition, spawn, solids, ladders, water, platforms, boosters, zones, stages, bounds }: BuiltRoom, { physics, rules }: Versions = INSTALLED): string {
   const { settings, score, prespeed, checkpoints = false, killY, lowest = killY } = definition;
   const tickRate = tickRateOf(definition);
-  const { airAccelerate, autobhop, bhopSpeedClamp, prestrafe, stamina } = settings;
+  const { airAccelerate, autobhop, bhopSpeedClamp, prestrafe, stamina, game = 'csgo' } = settings;
   return [
     line('hash', HASH_VERSION),
     line('physics', physics),
     line('rules', rules),
     line('movement', airAccelerate, autobhop, bhopSpeedClamp, prestrafe, stamina),
+    // Only where it is another one, so that maps from before there was a choice keep their hash.
+    ...(game === 'csgo' ? [] : [line('game', game)]),
     // Only where it is another one, so that maps from before 0.5.0 keep their hash.
     ...(tickRate === DEFAULT_TICK_RATE ? [] : [line('tickRate', tickRate)]),
     line('score', score),

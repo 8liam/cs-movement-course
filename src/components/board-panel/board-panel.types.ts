@@ -1,6 +1,7 @@
 import type { Board, BoardEntry } from '../../board/board-file';
 import type { RunKind } from '../../lib/game/run-shelf.config';
 import type { KeptRun } from '../../lib/game/run-shelf';
+import type { TickRate } from '../../lib/room/room.types';
 
 export interface BoardPanelHandlers {
   readonly onList: (list: RunKind) => void;
@@ -34,7 +35,7 @@ export type BoardPanelState =
   | {
       readonly kind: 'board';
       readonly board: Board;
-      readonly tickRate: 64 | 128;
+      readonly tickRate: TickRate;
       readonly hasCheckpoints: boolean;
       /** The list that is open. */
       readonly list: RunKind;

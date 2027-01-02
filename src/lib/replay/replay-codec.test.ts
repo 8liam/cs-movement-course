@@ -163,7 +163,7 @@ describe('a replay from a stranger', () => {
     ['an endless unit', bytesOf(JSON.stringify({ ...HEADER }).replace('0.033', '1e999'), TRACKS)],
     ['no unit', header({ unit: 0 })],
     ['a unit that is too big', header({ unit: 1.01 })],
-    ['an odd tick rate', header({ tickRate: 100 })],
+    ['an odd tick rate', header({ tickRate: 90 })],
     ['a hash that is none', header({ hash: 'x' })],
     ['a key nobody knows', header({ origin: [1, 2, 3] })],
     ['movement with a number for a flag', header({ movement: { airAccelerate: 1, autobhop: 1, bhopSpeedClamp: true, prestrafe: 'off', stamina: true } })],

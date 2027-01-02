@@ -21,7 +21,7 @@ import { ReplayError } from '../replay/replay-error';
 import { REPLAY_MESSAGES } from '../replay/replay.config';
 import { HUB_ID } from '../room/room.config';
 import type { RoomId } from '../room/room.types';
-import { tickRateOf } from '../room/tick-rate';
+import { perSecond, tickRateOf } from '../room/tick-rate';
 import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
 import { FollowCamera } from './follow-camera';
 import { Orbit } from './orbit';
@@ -422,7 +422,7 @@ export class Viewer {
   }
 
   private drawRun(track: RunTrack, elapsed: number, seconds: number): void {
-    const between = this.isPlaying ? this.loop.advance(elapsed * this.speed, track.replay.header.tickRate, () => track.step()) : 1;
+    const between = this.isPlaying ? this.loop.advance(elapsed * this.speed, perSecond(track.replay.header.tickRate), () => track.step()) : 1;
     const alpha = track.isOver ? 1 : between;
     const { sandbox } = track;
     sandbox.settings.fov = fovFor(this.aspect);

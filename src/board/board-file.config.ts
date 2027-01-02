@@ -14,9 +14,10 @@ export const FILE_EXTENSION = '.json';
 /** The branch that the boards are read from and written to. */
 export const BOARD_BRANCH = 'main';
 
-export const TICK_RATES = [64, 128] as const;
-/** 64 and 128 ticks have boards of their own, and so do runs with and without teleports. */
-export const LIST_IDS = ['64', '128', '64-teleports', '128-teleports'] as const;
+/** Every tick rate has boards of its own, and so do runs with and without teleports. */
+export const LIST_IDS = ['64', '128', '64-teleports', '128-teleports', '66', '100', '66-teleports', '100-teleports'] as const;
+/** In every board file, with or without runs. The others came later and are only there with runs, so that old files stay as they are. */
+export const FIRST_LIST_IDS = ['64', '128', '64-teleports', '128-teleports'] as const satisfies readonly (typeof LIST_IDS)[number][];
 
 /** The most characters that GitHub takes in the body of an issue. */
 export const ISSUE_BODY_LIMIT = 65_536;

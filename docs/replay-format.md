@@ -30,11 +30,11 @@ A header, as JSON. A key that is not in this list is an error:
 | `version` | `1` |
 | `map` | id of the map, for people, 1 to 200 characters. The hash decides |
 | `hash` | hash of the map that was played, 64 hex digits in lower case |
-| `physics` | exact version of `@unsurf/cs-movement` |
-| `tickRate` | 64 or 128, as the map has it |
+| `physics` | version of the physics, as it is in [the hash](map-format.md#the-hash) |
+| `tickRate` | 64, 66, 100 or 128, as the map has it |
 | `unit` | degrees for one count, more than 0 and at most 1 |
 | `ticks` | how many ticks there are |
-| `movement` | only when the player changed the movement settings, and then all five of them. Such a run can be watched, and has no place on a board |
+| `movement` | only when the player changed the movement settings, and then all five of them, and `game` when it is `css`. Such a run can be watched, and has no place on a board |
 
 Then three tracks, one after the other. Each covers exactly `ticks` ticks:
 
@@ -50,7 +50,7 @@ A JSON object should not have the same key twice. If the header or the file does
 
 ## Changing the format
 
-Any new key, bit or track needs a new `version`. A reader looks at the version first and picks the decoder that belongs to it. A decoder never guesses: what it does not know is an error. A version that is newer than the reader is an error that says to update. The file around a replay has a `version` of its own, with the same rule.
+Any new key, bit or track needs a new `version`. A reader looks at the version first and picks the decoder that belongs to it. A decoder never guesses: what it does not know is an error. A version that is newer than the reader is an error that says to update. 66 and 100 ticks and `game` were added without one: no older replay reads in another way. A package from before them calls such a replay damaged, and not too new. That is seen where somebody picks the KSF settings on an older map and shares the run with a site that was not updated. The file around a replay has a `version` of its own, with the same rule.
 
 ## Reading one from a stranger
 
@@ -72,7 +72,7 @@ The official time is the clock in ticks. It is continuous: the tick in which the
 - The speed limits of the start hold for the tick that leaves it too. Speed gained in the air after that tick is the player's.
 - The clock at a stage has the tick in it that reached the stage.
 
-Seconds are ticks divided by the tick rate, which a computer does exactly for 64 and 128. The game shows two digits and always rounds up, so no run looks faster than it was. Compare ticks and not the digits.
+Seconds are ticks divided by the tick rate, which a computer does exactly for 64 and 128. At 66 a tick is 15 ms. At 66 and 100 the result can be off by far less than a tick, and the two digits are still the right ones. The game shows two digits and always rounds up, so no run looks faster than it was. Compare ticks and not the digits.
 
 `playReplay` also gives the clock at each stage, the falls, the teleports, the tick in which the clock started, and a checksum over the position, speed and view after every tick. The checksum is for finding differences, such as a browser that plays a run in another way. It has 32 bits and anyone can compute it, so it proves nothing.
 
@@ -98,7 +98,7 @@ The answer is `{ ok: true, ticks, tickRate, teleports, falls, stages, checksum }
 
 There is no limit on how fast the view turns. Fast flicks are legal.
 
-The physics goes differently at 64 and 128 ticks, and ticks of one are not ticks of the other. So [the map decides](map-format.md), and all its runs can be compared. Before 0.5.0 players chose the rate. Such a run at another rate than the map has can still be watched, but it gets no place on a board, and the game drops it as a best run. A best time from before 0.5.0 that no kept run stands for goes too, because nobody can tell its rate.
+The physics goes differently at each tick rate, and ticks of one are not ticks of the other. So [the map decides](map-format.md), and all its runs can be compared. Before 0.5.0 players chose the rate. Such a run at another rate than the map has can still be watched, but it gets no place on a board, and the game drops it as a best run. A best time from before 0.5.0 that no kept run stands for goes too, because nobody can tell its rate.
 
 ## How long a link gets
 

@@ -48,7 +48,7 @@ It ends with 0 when it finds no run, because that says nothing certain about the
 
 `cs-movement-course` and `@unsurf/cs-movement` are exact versions in a project.
 
-The plan said "the newest physics when the project is made". That can not be right by itself. The package depends on one exact version of the physics, and that version is in the hash of every map. A project with a newer one would have two copies, the game would still play with the older, and the number in `package.json` would be a lie. So a new project gets the version its `cs-movement-course` depends on. New physics arrives with a new version of this package, after the tests here have run with it.
+The plan said "the newest physics when the project is made". That can not be right by itself. The package depends on one exact version of the physics, and the hash of every map says [which physics it is for](map-format.md#the-hash). A project with a newer one would have two copies, the game would still play with the older, and the number in `package.json` would be a lie. So a new project gets the version its `cs-movement-course` depends on. New physics arrives with a new version of this package, after the tests here have run with it.
 
 An update of `cs-movement-course` can leave the old number behind. Then `dev`, `build` and `preview` say so and print the command that puts it right. The game plays with the right one in any case.
 

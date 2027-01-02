@@ -11,7 +11,8 @@ import type { Hit, Ray } from '../editor/pick';
 import { nameOf, thingsOf } from '../editor/things';
 import { Stage } from '../render/stage';
 import type { View } from '../render/stage.types';
-import { DEFAULT_TICK_RATE } from '../room/room.config';
+import { mapTickRate } from '../map-file/lay-map';
+import { perSecond } from '../room/tick-rate';
 import { el } from '../../utils/dom';
 import { clamp } from '../../utils/clamp';
 import { EditorCamera } from './camera';
@@ -415,7 +416,7 @@ export class Viewport {
       this.markers.show(editor, this.showsZones);
     }
     camera.toView(this.view);
-    this.view.tickRate = editor.map.tickRate ?? DEFAULT_TICK_RATE;
+    this.view.tickRate = perSecond(mapTickRate(editor.map));
     this.view.ticks = clock.seconds * this.view.tickRate;
     this.stage.render(this.view, clock.seconds);
     this.drawSheet();

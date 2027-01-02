@@ -1,4 +1,4 @@
-import { KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../../lib/room/room.config';
+import { KSF_MOVEMENT, KZT_MOVEMENT, KZ_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../../lib/room/room.config';
 import type { MovementSettings, Prestrafe } from '../../lib/room/room.types';
 
 export const AIR_ACCELERATE_RANGE = { min: 1, max: 200, step: 1 } as const;
@@ -10,6 +10,7 @@ export const PRESETS: readonly { label: string; movement: MovementSettings | nul
   { label: 'KZ', movement: KZ_MOVEMENT },
   { label: 'KZTimer', movement: KZT_MOVEMENT },
   { label: 'SimpleKZ', movement: SKZ_MOVEMENT },
+  { label: 'KSF', movement: KSF_MOVEMENT },
 ];
 
 export const TOGGLES = [

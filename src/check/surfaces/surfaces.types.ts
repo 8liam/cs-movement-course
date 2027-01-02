@@ -1,5 +1,5 @@
 import type { Point } from '../../lib/geometry/geometry.types';
-import type { BuiltPlatform, TickRate } from '../../lib/room/room.types';
+import type { BuiltPlatform } from '../../lib/room/room.types';
 import type { Slope } from '../hand/pro-bot.types';
 import type { RiddenSlope } from '../hand/slope-line';
 
@@ -83,7 +83,8 @@ export interface Lift extends Named {
   readonly tiles: readonly Tile[];
   readonly spots: readonly Point[];
   readonly way: BuiltPlatform;
-  readonly tickRate: TickRate;
+  /** How many there really are in a second. */
+  readonly tickRate: number;
 }
 
 export type Surface = Floor | Face | Ladder | Pool | Goal | Boost | Lift;

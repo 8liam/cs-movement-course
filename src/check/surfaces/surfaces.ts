@@ -1,13 +1,12 @@
-import { HULL_HALF_WIDTH, vec3 } from '@unsurf/cs-movement';
+import { HULL_HALF_WIDTH, bodyOf, vec3 } from '@unsurf/cs-movement';
 import type { Box, Convex, Point } from '../../lib/geometry/geometry.types';
 import { dot } from '../../lib/geometry/vector';
 import type { BuiltRoom } from '../../lib/map/map.types';
-import { tickRateOf } from '../../lib/room/tick-rate';
+import { perSecond, tickRateOf } from '../../lib/room/tick-rate';
 import { rideable } from '../hand/slope-line';
 import type { RiddenSlope } from '../hand/slope-line';
 import { DEGREES_TO_RADIANS } from '../hand/steering';
 import { feetOn, isOver } from './flat';
-import { DUCK_MAXS, DUCK_MINS } from './hull';
 import { reversed, ridgesOf } from './ridges';
 import { RIDGE, SAME, SPOTS, STANDABLE } from './surfaces.config';
 import type { Boost, Face, Flat, Floor, Goal, Ladder, Lift, Pool, Surface, Surfaces, Tile } from './surfaces.types';
@@ -143,9 +142,10 @@ function ladderOf(box: Box, hasRoom: HasRoom): Unnamed<Ladder> {
 /** Everything in a room that a player can do something with. Read from its geometry alone. */
 export function surfacesOf(room: BuiltRoom): Surfaces {
   const at = vec3();
+  const { mins, duckMaxs } = bodyOf(room.definition.settings);
   const hasRoom: HasRoom = ([x, y, z]) => {
     [at.x, at.y, at.z] = [x, y, z];
-    return room.world.isPositionFree(at, DUCK_MINS, DUCK_MAXS);
+    return room.world.isPositionFree(at, mins, duckMaxs);
   };
   const ridges = ridgesOf(room.solids);
   const both = ridges.flatMap((slope) => [slope, reversed(slope)]);
@@ -158,7 +158,7 @@ export function surfacesOf(room: BuiltRoom): Surfaces {
     ...room.stages.map(({ zone: { min, max } }, index): Unnamed<Goal> => ({ kind: 'goal', min, max, stage: index, middle: centre({ min, max }) })),
     ...room.zones.finish.map(({ min, max }): Unnamed<Goal> => ({ kind: 'goal', min, max, stage: room.stages.length, middle: centre({ min, max }) })),
   ];
-  const tickRate = tickRateOf(room.definition);
+  const tickRate = perSecond(tickRateOf(room.definition));
   const found: readonly (Unnamed<Floor> | Unnamed<Face> | Unnamed<Ladder> | Unnamed<Pool> | Unnamed<Goal> | Unnamed<Boost> | Unnamed<Lift>)[] = [
     ...grouped(tilesOf(room.solids)).flatMap((tiles) => floorOf(tiles, hasRoom) ?? []),
     ...faces,

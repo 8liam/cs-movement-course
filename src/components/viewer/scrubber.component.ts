@@ -13,6 +13,7 @@ export interface ScrubberHandlers {
 export interface Stretch {
   readonly from: number;
   readonly to: number;
+  /** How many there really are in a second. */
   readonly tickRate: number;
   /** Ticks at which a stage began. */
   readonly marks: readonly number[];

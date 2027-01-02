@@ -1,6 +1,8 @@
 import { BOARD_LIMITS } from '../../board/board-file.config';
 import type { SourceProblem } from '../../board/board-source';
 import type { RunKind } from '../../lib/game/run-shelf.config';
+import type { TickRate } from '../../lib/room/room.types';
+import { perSecond } from '../../lib/room/tick-rate';
 import { ordinal, seconds } from '../../utils/format';
 
 /** Runs in sight. The others are in the repository. */
@@ -9,7 +11,7 @@ export const ROWS_SHOWN = 10;
 export const BOARD_TEXT = {
   title: 'Leaderboard',
   /** Boards from before 0.4.0 have no version. */
-  about: (tickRate: number, version: number | undefined) => `${version === undefined ? '' : `Version ${version} of the map. `}${tickRate} ticks.`,
+  about: (tickRate: TickRate, version: number | undefined) => `${version === undefined ? '' : `Version ${version} of the map. `}${tickRate} ticks.`,
   loading: 'Looking for the leaderboard of this map.',
   empty: 'Nobody is on this list yet.',
   watch: 'Watch',
@@ -61,9 +63,9 @@ export const SENT_TEXT = {
   notYet: 'not on the leaderboard yet',
 } as const;
 
-/** Ticks divided by a tick rate are exact, and are rounded up as everywhere. */
-export function timeOf(ticks: number, tickRate: number): string {
-  return seconds(ticks / tickRate);
+/** Rounded up as everywhere. */
+export function timeOf(ticks: number, tickRate: TickRate): string {
+  return seconds(ticks / perSecond(tickRate));
 }
 
 export function moreRuns(count: number): string {

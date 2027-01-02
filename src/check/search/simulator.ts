@@ -4,7 +4,7 @@ import type { Turn } from '../../lib/input/view-angles';
 import { DEGREES_PER_COUNT } from '../../lib/input/view-angles.config';
 import type { BuiltRoom } from '../../lib/map/map.types';
 import { RunDriver, heldKeys } from '../../lib/replay/run-driver';
-import { tickRateOf } from '../../lib/room/tick-rate';
+import { perSecond, tickRateOf } from '../../lib/room/tick-rate';
 import { SPAWN_LIFT } from '../../lib/sandbox/sandbox.config';
 import type { RunState } from '../../lib/sandbox/sandbox.types';
 import { AT_REST, press, rest } from '../hand/fingers';
@@ -62,6 +62,7 @@ export type Outcome =
  */
 export class Simulator {
   readonly room: BuiltRoom;
+  /** How many there really are in a second. */
   readonly tickRate: number;
   private readonly driver: RunDriver;
   private readonly pilot: Pilot;
@@ -71,7 +72,7 @@ export class Simulator {
 
   constructor(room: BuiltRoom) {
     this.room = room;
-    this.tickRate = tickRateOf(room.definition);
+    this.tickRate = perSecond(tickRateOf(room.definition));
     this.dt = 1 / this.tickRate;
     this.driver = new RunDriver({
       map: { rooms: [room] },

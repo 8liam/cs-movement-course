@@ -57,7 +57,7 @@ export const LIMITS = {
   platformSpeed: 3500,
 } as const;
 
-export const PRESETS = ['bhop', 'surf', 'kz', 'kzt', 'skz', 'vnl', 'stock'] as const;
+export const PRESETS = ['bhop', 'surf', 'kz', 'kzt', 'skz', 'vnl', 'stock', 'ksf'] as const;
 export const SURFACES = ['block', 'floor', 'wall', 'start', 'goal', 'glass'] as const;
 /** The side at which something is highest. */
 export const RISES = ['north', 'south', 'west', 'east'] as const;
@@ -75,7 +75,7 @@ export const MIST_ROOM = { top: 200, bottom: -100 } as const;
 /** In this order a file is written, whatever it is a part of. */
 export const KEY_ORDER = [
   'version', 'title', 'mode', 'author', 'movement', 'tickRate', 'prespeed', 'checkpoints', 'killY',
-  'airAccelerate', 'autobhop', 'bhopSpeedClamp', 'prestrafe', 'stamina',
+  'airAccelerate', 'autobhop', 'bhopSpeedClamp', 'prestrafe', 'stamina', 'game',
   'id', 'type', 'name', 'text', 'at', 'yaw', 'pitch', 'on', 'size', 'align', 'tone',
   'min', 'max', 'rise', 'low', 'steps', 'hole', 'points', 'radius', 'height', 'sides',
   'face', 'length', 'fall', 'fallAtEnd', 'turn', 'width', 'steepness', 'back', 'speed', 'travel', 'seconds', 'wait', 'offset', 'surface',

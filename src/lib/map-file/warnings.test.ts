@@ -27,6 +27,13 @@ it('has nothing to say about a good map', () => {
   expect(warnings(BASE)).toEqual([]);
 });
 
+it('goes by the size of the player', () => {
+  // Room for 62 units and not for 72.
+  const parts = [{ id: 'roof', type: 'block', min: [-256, 66, -60], max: [256, 80, 256] }] as const;
+  expect(warnings(mapWith({ parts })).map(({ path }) => path)).toEqual(['spawn']);
+  expect(warnings(mapWith({ parts, movement: 'ksf' }))).toEqual([]);
+});
+
 describe('a bend', () => {
   it.each([['left', 20, 1], ['left', -20, 0], ['right', -20, 1], ['right', 20, 0]] as const)('with a face on the %s and a turn of %i gives %i', (face, turn, count) => {
     const found = withPart({ id: 'it', ...RAMP, face, turn });

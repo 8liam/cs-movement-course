@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, HULL_DUCK_HEIGHT, HULL_HALF_WIDTH, HULL_STAND_HEIGHT, PlayerController, cos, resetKztPrestrafe, resetSimpleKz, set, sin, vec3 } from '@unsurf/cs-movement';
+import { DEFAULT_SETTINGS, HULL_HALF_WIDTH, PlayerController, bodyOf, cos, resetKztPrestrafe, resetSimpleKz, set, sin, vec3 } from '@unsurf/cs-movement';
 import type { Settings, Vec3 } from '@unsurf/cs-movement';
 import { HALF_TURN } from '../geometry/geometry.config';
 import type { Box, Point } from '../geometry/geometry.types';
@@ -9,7 +9,7 @@ import { isFacing } from '../room/portal';
 import { HUB_ID } from '../room/room.config';
 import type { MovementSettings, RoomId, Spawn, ZoneKind } from '../room/room.types';
 import { JumpTracker } from './jump-tracker';
-import { FEELS, MIN_JUMP_DISTANCE, SPAWN_LIFT } from './sandbox.config';
+import { MIN_JUMP_DISTANCE, SPAWN_LIFT, feelOf } from './sandbox.config';
 import { StartRules } from './start-rules';
 import type { Checkpoint, ResetReason, RunState, SandboxEvents } from './sandbox.types';
 
@@ -26,7 +26,8 @@ export function applyMovement(settings: Settings, movement: MovementSettings): v
   settings.autobhop = movement.autobhop;
   settings.bhopSpeedClamp = movement.bhopSpeedClamp;
   settings.noPrestrafe = movement.prestrafe !== 'free';
-  const { kztPrestrafe, simpleKz, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } = FEELS[movement.prestrafe];
+  settings.game = movement.game ?? 'csgo';
+  const { kztPrestrafe, simpleKz, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } = feelOf(movement);
   Object.assign(settings, { kztPrestrafe, simpleKz, maxJumpSpeed, friction, accelerate, ladderScaleSpeed } satisfies Partial<Settings>);
   settings.stamina.enabled = movement.stamina;
 }
@@ -78,7 +79,7 @@ export class Sandbox {
     return this.run.phase === 'finished' && this.isAtStart();
   }
 
-  /** The clock in seconds, exactly: both tick rates are powers of two. */
+  /** The clock in seconds. Exact at 64 and 128 ticks, and as close as a number gets at the others. */
   get seconds(): number {
     return this.run.ticks / this.settings.tickRate;
   }
@@ -221,9 +222,8 @@ export class Sandbox {
     const { movers, ticksSinceSpawn, settings: { tickRate } } = this;
     if (movers === null) return at;
     const spot = footing === null ? vec3(...at) : movers.follow(vec3(...at), footing, ticksSinceSpawn, tickRate);
-    const half = HULL_HALF_WIDTH;
-    const maxs = vec3(half, ducked ? HULL_DUCK_HEIGHT : HULL_STAND_HEIGHT, half);
-    return movers.isFree(spot, vec3(-half, 0, -half), maxs, ticksSinceSpawn, tickRate) ? [spot.x, spot.y, spot.z] : null;
+    const { mins, standMaxs, duckMaxs } = bodyOf(this.settings);
+    return movers.isFree(spot, mins, ducked ? duckMaxs : standMaxs, ticksSinceSpawn, tickRate) ? [spot.x, spot.y, spot.z] : null;
   }
 
   tick(dt: number): void {
@@ -233,7 +233,7 @@ export class Sandbox {
       this.reset('player');
       return;
     }
-    const tickRate = Math.round(1 / dt);
+    const tickRate = 1 / dt;
     if (movers?.beforeTick(player, Math.round(player.time * tickRate), tickRate) === false) {
       // Crushed. The tick counts all the same, for the clock and for the platforms.
       player.time += dt;
@@ -256,7 +256,7 @@ export class Sandbox {
   /** Only the physics of a tick, without clock, zones and falls. For a search that puts a player back. */
   tickBody(dt: number): void {
     const { player, movers } = this;
-    const tickRate = Math.round(1 / dt);
+    const tickRate = 1 / dt;
     movers?.beforeTick(player, Math.round(player.time * tickRate), tickRate);
     player.tick(dt);
   }

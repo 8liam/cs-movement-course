@@ -6,6 +6,7 @@ import type { Sandbox } from '../sandbox/sandbox';
 import type { SandboxEvents } from '../sandbox/sandbox.types';
 import { aimView } from './aim-view';
 import type { KeptRun } from './run-shelf';
+import { perSecond } from '../room/tick-rate';
 
 export interface WatchEvents extends SandboxEvents {
   /** The run came to its finish, or to the end of its keys. */
@@ -42,7 +43,7 @@ export class Watch {
   /** Plays on for a frame and points the camera. */
   draw(view: View, elapsed: number, fov: number): void {
     const { player } = this;
-    const between = this.loop.advance(elapsed, player.replay.header.tickRate, () => {
+    const between = this.loop.advance(elapsed, perSecond(player.replay.header.tickRate), () => {
       if (player.isOver) return;
       this.events.beforeTick?.(player.sandbox);
       player.step();

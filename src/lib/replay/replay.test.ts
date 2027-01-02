@@ -3,16 +3,17 @@ import type { PlayerController } from '@unsurf/cs-movement';
 import { describe, expect, it } from 'vitest';
 import { buildMap, buildRoom } from '../map/map';
 import type { BuiltRoom } from '../map/map.types';
-import { FREE_MOVEMENT, KZT_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../room/room.config';
-import type { MovementSettings, RoomDefinition } from '../room/room.types';
+import { FREE_MOVEMENT, KSF_MOVEMENT, KZT_MOVEMENT, SKZ_MOVEMENT, STOCK_MOVEMENT } from '../room/room.config';
+import type { MovementSettings, RoomDefinition, TickRate } from '../room/room.types';
 import { TICK_RATES } from '../room/room.config';
+import { perSecond } from '../room/tick-rate';
 import { DASH_ROOM, HOP_ROOM, SURF_ROOM } from '../testing/fixtures';
 import { seededRandom } from '../testing/fuzz';
 import { CourseHands, REPLAY_ROOM } from '../testing/replay-course';
 import type { Seen } from '../testing/replay-course';
 import { LiveRun } from './live-run';
 import { playReplay } from './play-replay';
-import { PHYSICS_VERSION } from '../sandbox/sandbox.config';
+import { LIBRARY_VERSION } from '../sandbox/sandbox.config';
 import { ALL_KEYS } from './replay.config';
 import { decodeReplay, encodeReplay } from './replay-codec';
 import { ReplayPlayer } from './replay-player';
@@ -29,6 +30,7 @@ const MOVEMENTS: readonly (readonly [string, MovementSettings])[] = [
   ['kzt', KZT_MOVEMENT],
   ['skz', SKZ_MOVEMENT],
   ['stock', STOCK_MOVEMENT],
+  ['ksf', KSF_MOVEMENT],
 ];
 
 /** Everything about a player that anyone could see, as exact numbers. */
@@ -62,7 +64,7 @@ interface Played {
 }
 
 /** Plays the course by hand, after a mess that must leave no trace in the run. */
-function playCourse(course: BuiltRoom, movement: MovementSettings | null, tickRate: 64 | 128, seed: number): Played {
+function playCourse(course: BuiltRoom, movement: MovementSettings | null, tickRate: TickRate, seed: number): Played {
   const room: BuiltRoom = { ...course, definition: { ...course.definition, tickRate } };
   let path: number[][] = [];
   let isFresh = false;
@@ -79,9 +81,9 @@ function playCourse(course: BuiltRoom, movement: MovementSettings | null, tickRa
       onPlace: ({ isSpawn }) => {
         isFresh ||= isSpawn;
       },
-      onStage: (_, seconds) => stages.push(seconds * tickRate),
+      onStage: (_, seconds) => stages.push(Math.round(seconds * perSecond(tickRate))),
       onScore: ({ value }) => {
-        clock = value * tickRate;
+        clock = Math.round(value * perSecond(tickRate));
       },
       onReplay: (replay) => replays.push(replay),
     },
@@ -120,8 +122,8 @@ function versionIn(file: string, pattern: RegExp): string | undefined {
 
 describe('the physics version', () => {
   it('is the one that is installed and the one this package asks for', () => {
-    expect(versionIn('node_modules/@unsurf/cs-movement/package.json', /"version": "([^"]+)"/)).toBe(PHYSICS_VERSION);
-    expect(versionIn('package.json', /"@unsurf\/cs-movement": "([^"]+)"/)).toBe(PHYSICS_VERSION);
+    expect(versionIn('node_modules/@unsurf/cs-movement/package.json', /"version": "([^"]+)"/)).toBe(LIBRARY_VERSION);
+    expect(versionIn('package.json', /"@unsurf\/cs-movement": "([^"]+)"/)).toBe(LIBRARY_VERSION);
   });
 });
 
@@ -139,7 +141,7 @@ describe.each(TICK_RATES)('a run at %i ticks', (tickRate) => {
     const again = buildRoom(REPLAY_ROOM);
     expect(firstDifference(again, decoded, path)).toBeNull();
     const result = playReplay(again, decoded, { hash: HASH });
-    expect(result).toMatchObject({ finished: true, ticks: clock, seconds: clock / tickRate, teleports: 1, falls: 1, stages });
+    expect(result).toMatchObject({ finished: true, ticks: clock, seconds: clock / perSecond(tickRate), teleports: 1, falls: 1, stages });
     expect(result.firstTickRunning).toBe(replay.header.ticks - clock);
     expect(playReplay(room, replay, { hash: HASH }).checksum).toBe(result.checksum);
   });

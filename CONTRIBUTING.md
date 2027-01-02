@@ -9,7 +9,7 @@ Thanks for looking. You can help without writing code too: a map that the editor
 
 ## Set it up
 
-You need Node 22.18 or newer. Clone the repository and type `npm install`. `npm run dev` opens a sample map with hops, a pool, a ladder and a surf ramp. Change [`playground/rooms/sample`](playground/rooms/sample) and the page reloads. `?rooms=2` makes a hub with two maps, `?map=kz` opens a level from [`fixtures/maps`](fixtures/maps), `?maps=bhop,kz,surf-orbit` makes a course of several, and `?edit=new-bhop` opens the editor.
+You need Node 22.18 or newer. Clone the repository and type `npm install`. `npm run dev` opens a sample map with hops, a pool, a ladder and a surf ramp. Change [`playground/rooms/sample`](playground/rooms/sample) and the page reloads. `?rooms=2` makes a hub with two maps, `?map=kz` opens a level from [`fixtures/maps`](fixtures/maps) or [`fixtures/imported`](fixtures/imported), `?maps=bhop,kz,surf-orbit` makes a course of several, and `?edit=new-bhop` opens the editor.
 
 | Command | What it does |
 | --- | --- |
